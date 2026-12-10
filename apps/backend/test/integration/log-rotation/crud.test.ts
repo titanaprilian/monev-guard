@@ -1,14 +1,17 @@
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { MIN_LOG_ROTATION_FIELD_LENGTH } from '@repo/contracts';
 import { logRotationEntries, refreshTokens, users } from '@repo/db';
 import { buildApp, request, type App } from '../../utils/app';
 import { authHeaders, registerUser, type AuthResult } from '../../utils/auth';
 import { db } from '../../utils/db';
 
+const MIN = MIN_LOG_ROTATION_FIELD_LENGTH;
+const long = (label: string) => `${label} ${'x'.repeat(MIN)}`;
 const valid = {
-  activityLog: '  Reviewed PRs  ',
-  lessonLearned: 'Small diffs help',
-  obstacles: 'None',
+  activityLog: `  ${long('Reviewed PRs')}  `,
+  lessonLearned: long('Small diffs help'),
+  obstacles: long('None'),
 };
 
 describe('/log-rotations integration', () => {
@@ -73,9 +76,9 @@ describe('/log-rotations integration', () => {
     const second = await create(user);
 
     expect(first.status).toBe(200);
-    expect(
-      (first.body as { data: { activityLog: string } }).data.activityLog
-    ).toBe('Reviewed PRs');
+    expect(first.body).toMatchObject({
+      data: { activityLog: long('Reviewed PRs') },
+    });
     expect(entryFrom(first).position).toBeLessThan(entryFrom(second).position);
 
     const list = await request(app, {
@@ -105,6 +108,46 @@ describe('/log-rotations integration', () => {
     }
   );
 
+  it.each(['activityLog', 'lessonLearned', 'obstacles'])(
+    'rejects %s shorter than the minimum on create and edit with 400',
+    async (field) => {
+      const user = await registerUser(app);
+      const short = 'a'.repeat(MIN - 1);
+
+      const bad = await create(user, { ...valid, [field]: `  ${short}  ` });
+      expect(bad.status).toBe(400);
+      expect(bad.body).toMatchObject({
+        error: {
+          message: expect.stringContaining(
+            `${field} must be at least ${MIN} characters`
+          ),
+        },
+      });
+
+      const entry = entryFrom(await create(user));
+      const patch = await request(app, {
+        method: 'PATCH',
+        path: `/log-rotations/${entry.id}`,
+        headers: authHeaders(user.accessToken),
+        body: { [field]: short },
+      });
+      expect(patch.status).toBe(400);
+    }
+  );
+
+  it('accepts exactly 100 trimmed characters and counts internal whitespace', async () => {
+    const user = await registerUser(app);
+    const value = `${'a'.repeat(50)}\n${'b'.repeat(49)}`;
+
+    const res = await create(user, {
+      ...valid,
+      activityLog: `  ${value}  `,
+    });
+    expect(res.status).toBe(200);
+    expect(value).toHaveLength(MIN);
+    expect(res.body).toMatchObject({ data: { activityLog: value } });
+  });
+
   it('edits fields with trimming', async () => {
     const user = await registerUser(app);
     const entry = entryFrom(await create(user));
@@ -112,12 +155,12 @@ describe('/log-rotations integration', () => {
       method: 'PATCH',
       path: `/log-rotations/${entry.id}`,
       headers: authHeaders(user.accessToken),
-      body: { obstacles: ' Flaky CI ' },
+      body: { obstacles: ` ${long('Flaky CI')} ` },
     });
     expect(res.status).toBe(200);
-    expect((res.body as { data: { obstacles: string } }).data.obstacles).toBe(
-      'Flaky CI'
-    );
+    expect(res.body).toMatchObject({
+      data: { obstacles: long('Flaky CI') },
+    });
   });
 
   it('resets a used entry to the end of the queue', async () => {
@@ -176,7 +219,7 @@ describe('/log-rotations integration', () => {
       method: 'PATCH',
       path: `/log-rotations/${entry.id}`,
       headers: authHeaders(other.accessToken),
-      body: { obstacles: 'hijack' },
+      body: { obstacles: long('hijack') },
     });
     expect(patch.status).toBe(404);
 
@@ -192,7 +235,7 @@ describe('/log-rotations integration', () => {
 
     const stillThere = await db.select().from(logRotationEntries);
     expect(stillThere).toHaveLength(1);
-    expect(stillThere[0]!.obstacles).toBe('None');
+    expect(stillThere[0]!.obstacles).toBe(long('None'));
   });
 
   it('deletes own entries and cascades on user removal', async () => {

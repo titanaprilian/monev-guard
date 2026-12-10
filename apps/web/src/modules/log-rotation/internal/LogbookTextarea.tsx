@@ -6,24 +6,48 @@ type LogbookTextareaProps = Omit<ComponentProps<'textarea'>, 'id'> & {
   id: string;
   label: string;
   error?: string;
+  counter?: { current: number; minimum: number };
 };
 
 export function LogbookTextarea({
   id,
   label,
   error,
+  counter,
   className,
   rows = 3,
   ...props
 }: LogbookTextareaProps) {
+  const descriptionId = error
+    ? `${id}-error`
+    : counter
+      ? `${id}-counter`
+      : undefined;
+
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {counter && (
+          <span
+            id={`${id}-counter`}
+            aria-live="polite"
+            className={cn(
+              'text-xs mono tabular-nums',
+              counter.current < counter.minimum
+                ? 'text-[var(--error)]'
+                : 'text-muted'
+            )}
+          >
+            {counter.current} / {counter.minimum} min
+          </span>
+        )}
+      </div>
       <textarea
         id={id}
         rows={rows}
         aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={descriptionId}
         className={cn(
           'flex w-full rounded border border-c bg-card px-3 py-2 text-sm text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)]',
           className

@@ -5,6 +5,7 @@ import {
   InvalidLogRotationInputError,
   LogRotationEntryNotFoundError,
   MAX_LOG_ROTATION_BULK_ENTRIES,
+  MIN_LOG_ROTATION_FIELD_LENGTH,
   type BulkCreateLogRotationEntriesInput,
   type CreateLogRotationEntryInput,
   type DeleteLogRotationEntryInput,
@@ -28,6 +29,11 @@ function parseTextField(field: TextField, raw: unknown): string {
   if (!value) {
     throw new InvalidLogRotationInputError(
       `${FIELD_LABELS[field]} is required`
+    );
+  }
+  if (value.length < MIN_LOG_ROTATION_FIELD_LENGTH) {
+    throw new InvalidLogRotationInputError(
+      `${FIELD_LABELS[field]} must be at least ${MIN_LOG_ROTATION_FIELD_LENGTH} characters`
     );
   }
   return value;

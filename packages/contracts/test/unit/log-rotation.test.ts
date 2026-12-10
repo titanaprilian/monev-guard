@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   InvalidLogRotationInputError,
   LogRotationEntryNotFoundError,
+  MIN_LOG_ROTATION_FIELD_LENGTH,
 } from '../../src/log-rotation';
+
+describe('log rotation limits', () => {
+  it('requires 100 trimmed characters per field', () => {
+    expect(MIN_LOG_ROTATION_FIELD_LENGTH).toBe(100);
+  });
+});
 
 describe('log rotation errors', () => {
   it('carries the validation message', () => {

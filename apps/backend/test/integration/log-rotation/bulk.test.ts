@@ -1,12 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { MAX_LOG_ROTATION_BULK_ENTRIES } from '@repo/contracts';
+import {
+  MAX_LOG_ROTATION_BULK_ENTRIES,
+  MIN_LOG_ROTATION_FIELD_LENGTH,
+} from '@repo/contracts';
 import { buildApp, request, type App } from '../../utils/app';
 import { authHeaders, registerUser, type AuthResult } from '../../utils/auth';
 
+const MIN = MIN_LOG_ROTATION_FIELD_LENGTH;
+const long = (label: string) => `${label} ${'x'.repeat(MIN)}`;
 const makePayload = (label: string) => ({
-  activityLog: label,
-  lessonLearned: `Lesson for ${label}`,
-  obstacles: 'None',
+  activityLog: long(label),
+  lessonLearned: long(`Lesson for ${label}`),
+  obstacles: long('None'),
 });
 
 const makeBulkEntries = (labels: string[]) =>
@@ -83,15 +88,19 @@ describe('/log-rotations/bulk integration', () => {
     expect(created).toHaveLength(3);
     expect(created.map((entry) => entry.position)).toEqual([3, 4, 5]);
     expect(created.every((entry) => entry.used === false)).toBe(true);
-    expect(created.map((entry) => entry.activityLog)).toEqual(['A', 'B', 'C']);
+    expect(created.map((entry) => entry.activityLog)).toEqual([
+      long('A'),
+      long('B'),
+      long('C'),
+    ]);
 
     const listed = entriesFrom(await list(user));
     expect(listed.map((entry) => entry.activityLog)).toEqual([
-      'Existing one',
-      'Existing two',
-      'A',
-      'B',
-      'C',
+      long('Existing one'),
+      long('Existing two'),
+      long('A'),
+      long('B'),
+      long('C'),
     ]);
     expect(listed.map((entry) => entry.position)).toEqual([1, 2, 3, 4, 5]);
   });
@@ -100,18 +109,18 @@ describe('/log-rotations/bulk integration', () => {
     const user = await registerUser(app, { role: 'user' });
     const res = await bulk(user, [
       {
-        activity_log: '  Snake activity  ',
-        lesson_learned: ' Snake lesson ',
-        obstacles: ' Snake obstacles ',
+        activity_log: `  ${long('Snake activity')}  `,
+        lesson_learned: ` ${long('Snake lesson')} `,
+        obstacles: ` ${long('Snake obstacles')} `,
       },
     ]);
     expect(res.status).toBe(200);
 
     const [created] = entriesFrom(res);
     expect(created).toMatchObject({
-      activityLog: 'Snake activity',
-      lessonLearned: 'Snake lesson',
-      obstacles: 'Snake obstacles',
+      activityLog: long('Snake activity'),
+      lessonLearned: long('Snake lesson'),
+      obstacles: long('Snake obstacles'),
     });
   });
 
@@ -141,17 +150,45 @@ describe('/log-rotations/bulk integration', () => {
 
     const res = await bulk(user, [
       makePayload('Valid one'),
-      { activityLog: 'Missing lesson', lessonLearned: '   ', obstacles: 'x' },
+      {
+        activityLog: long('Missing lesson'),
+        lessonLearned: '   ',
+        obstacles: long('x'),
+      },
       makePayload('Valid two'),
     ]);
     expect(res.status).toBe(400);
-    expect(
-      (res.body as { error: { message: string } }).error.message
-    ).toContain('Entry 2: lessonLearned is required');
+    expect(res.body).toMatchObject({
+      error: {
+        message: expect.stringContaining('Entry 2: lessonLearned is required'),
+      },
+    });
 
     const listed = entriesFrom(await list(user));
-    expect(listed.map((entry) => entry.activityLog)).toEqual(['Kept']);
+    expect(listed.map((entry) => entry.activityLog)).toEqual([long('Kept')]);
     expect(listed.map((entry) => entry.position)).toEqual([1]);
+  });
+
+  it('rejects a batch with a field under the minimum and inserts nothing', async () => {
+    const user = await registerUser(app, { role: 'user' });
+
+    const res = await bulk(user, [
+      makePayload('Valid'),
+      {
+        activityLog: long('Short lesson'),
+        lessonLearned: 'a'.repeat(MIN - 1),
+        obstacles: long('Short lesson'),
+      },
+    ]);
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      error: {
+        message: expect.stringContaining(
+          `Entry 2: lessonLearned must be at least ${MIN} characters`
+        ),
+      },
+    });
+    expect(entriesFrom(await list(user))).toEqual([]);
   });
 
   it('scopes bulk entries to the authenticated user only', async () => {
@@ -162,11 +199,11 @@ describe('/log-rotations/bulk integration', () => {
     await bulk(second, [makePayload('Second user A')]);
 
     expect(entriesFrom(await list(first)).map((e) => e.activityLog)).toEqual([
-      'First user A',
-      'First user B',
+      long('First user A'),
+      long('First user B'),
     ]);
     expect(entriesFrom(await list(second)).map((e) => e.activityLog)).toEqual([
-      'Second user A',
+      long('Second user A'),
     ]);
   });
 });
