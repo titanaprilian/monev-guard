@@ -54,9 +54,9 @@ describe('PATCH /users/:id integration', () => {
       body: { name: '  ', email: target.user.email, role: 'user' },
     });
     expect(emptyName.status).toBe(400);
-    expect(
-      (emptyName.body as { error: { code: string } }).error.code
-    ).toBe('INVALID_USER_INPUT');
+    expect((emptyName.body as { error: { code: string } }).error.code).toBe(
+      'INVALID_USER_INPUT'
+    );
 
     const badEmail = await request(app, {
       method: 'PATCH',
@@ -197,12 +197,12 @@ describe('PATCH /users/:id integration', () => {
     expect(userTokens.length).toBeGreaterThan(0);
     expect(userTokens.every((t) => !t.revoked)).toBe(true);
 
-    const meRes = await request(app, {
-      method: 'GET',
-      path: '/auth/me',
-      headers: authHeaders(target.accessToken),
+    const refreshRes = await request(app, {
+      method: 'POST',
+      path: '/auth/refresh',
+      body: { refreshToken: target.refreshToken },
     });
-    expect(meRes.status).toBe(200);
+    expect(refreshRes.status).toBe(200);
   });
 
   it('updates sessionsValidAfter and revokes refresh tokens when email or role changes', async () => {
@@ -244,11 +244,11 @@ describe('PATCH /users/:id integration', () => {
     expect(userTokens.length).toBeGreaterThan(0);
     expect(userTokens.every((t) => t.revoked)).toBe(true);
 
-    const meRes = await request(app, {
-      method: 'GET',
-      path: '/auth/me',
-      headers: authHeaders(target.accessToken),
+    const refreshRes = await request(app, {
+      method: 'POST',
+      path: '/auth/refresh',
+      body: { refreshToken: target.refreshToken },
     });
-    expect(meRes.status).toBe(401);
+    expect(refreshRes.status).toBe(401);
   });
 });

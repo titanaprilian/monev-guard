@@ -39,7 +39,8 @@ function parseName(rawName: unknown): string {
 }
 
 function parseEmail(rawEmail: unknown): string {
-  const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+  const email =
+    typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
   if (!email || !EMAIL_PATTERN.test(email)) {
     throw new InvalidUserInputError('valid email is required');
   }

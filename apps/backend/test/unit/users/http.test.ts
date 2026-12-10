@@ -454,9 +454,9 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       })
     );
     expect(badRes.status).toBe(400);
-    expect(((await badRes.json()) as { error: { code: string } }).error.code).toBe(
-      'INVALID_USER_INPUT'
-    );
+    expect(
+      ((await badRes.json()) as { error: { code: string } }).error.code
+    ).toBe('INVALID_USER_INPUT');
 
     const notFoundRes = await app.handle(
       new Request('http://localhost/users/missing', {
@@ -493,7 +493,8 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     );
     expect(conflictEmailRes.status).toBe(409);
     expect(
-      ((await conflictEmailRes.json()) as { error: { code: string } }).error.code
+      ((await conflictEmailRes.json()) as { error: { code: string } }).error
+        .code
     ).toBe('EMAIL_ALREADY_EXISTS');
 
     const selfDemoteRes = await app.handle(

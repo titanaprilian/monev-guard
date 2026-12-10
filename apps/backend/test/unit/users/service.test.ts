@@ -404,9 +404,9 @@ describe('UsersService (unit)', () => {
       const idx = selectCall++;
       return {
         from: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue(
-            idx === 0 ? [targetRow] : [{ id: 'u-other' }]
-          ),
+          where: vi
+            .fn()
+            .mockResolvedValue(idx === 0 ? [targetRow] : [{ id: 'u-other' }]),
         }),
       };
     });
