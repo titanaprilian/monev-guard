@@ -175,12 +175,18 @@ async function executeMonevFetch(
   }
 }
 
+export const DEFAULT_BROWSER_USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+export const DEFAULT_ACCEPT_LANGUAGE = 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7';
+
 function buildMonevHeaders(
   webOrigin: string,
   options: MonevRequestOptions
 ): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    'Accept-Language': DEFAULT_ACCEPT_LANGUAGE,
+    'User-Agent': DEFAULT_BROWSER_USER_AGENT,
     Origin: webOrigin,
     Referer: `${webOrigin}/`,
     Authorization: `Bearer ${options.accessToken}`,
