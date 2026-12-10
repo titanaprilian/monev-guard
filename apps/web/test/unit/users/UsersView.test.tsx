@@ -795,7 +795,9 @@ describe('UsersView', () => {
     expect(dialog).toHaveTextContent(/revokes active sessions/i);
 
     await user.click(screen.getByRole('button', { name: /delete user/i }));
-    expect(screen.getByRole('button', { name: /deleting\.\.\./i })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /deleting\.\.\./i })
+    ).toBeDisabled();
 
     resolveDelete?.({ data: { data: { success: true } }, error: null });
 

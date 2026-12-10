@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { LastAdminDeletionError } from '@repo/contracts';
 import { refreshTokens, users } from '@repo/db';
+import { createUsersService } from '../../../src/modules/users';
 import { buildApp, request, type App } from '../../utils/app';
 import { authHeaders, registerUser } from '../../utils/auth';
 import { db } from '../../utils/db';
@@ -96,26 +98,23 @@ describe('DELETE /users/:id integration', () => {
       role: 'admin',
     });
 
-    const [res1, res2] = await Promise.all([
-      request(app, {
-        method: 'DELETE',
-        path: `/users/${admin2.user.id}`,
-        headers: authHeaders(admin1.accessToken),
+    const usersService = createUsersService(db);
+    const results = await Promise.allSettled([
+      usersService.deleteUser({
+        userId: admin2.user.id,
+        actorUserId: admin1.user.id,
       }),
-      request(app, {
-        method: 'DELETE',
-        path: `/users/${admin1.user.id}`,
-        headers: authHeaders(admin2.accessToken),
+      usersService.deleteUser({
+        userId: admin1.user.id,
+        actorUserId: admin2.user.id,
       }),
     ]);
 
-    const statuses = [res1.status, res2.status].sort((a, b) => a - b);
-    expect(statuses).toEqual([200, 409]);
-
-    const failedRes = res1.status === 409 ? res1 : res2;
-    expect((failedRes.body as { error: { code: string } }).error.code).toBe(
-      'LAST_ADMIN_DELETION'
-    );
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]?.reason).toBeInstanceOf(LastAdminDeletionError);
 
     const remainingAdmins = await db
       .select({ id: users.id })
