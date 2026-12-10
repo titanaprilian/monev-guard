@@ -1,0 +1,104 @@
+# Monorepo Starter
+
+A TypeScript monorepo starter built with [Bun](https://bun.sh), [Elysia](https://elysiajs.com), Vite, React, TanStack Router, and Drizzle ORM, structured around a Deep Modules architecture.
+
+## Repository structure
+
+- `apps/backend`: Elysia HTTP API server (`@repo/backend`) with Eden RPC type exports.
+- `apps/web`: Vite, React, and TanStack Router frontend (`@repo/web`).
+- `packages/contracts`: Shared TypeScript domain interfaces, input/output types, and error classes (`@repo/contracts`).
+- `packages/db`: Drizzle ORM schema, PostgreSQL client, migrations, and seed script (`@repo/db`).
+- `packages/config-vitest`: Shared Vitest configurations for Node and React/jsdom (`@repo/config-vitest`).
+- `docs/adr`: Architecture Decision Records for key technical choices.
+- `AGENTS.md`: Root Agent Context Protocol and Deep Modules rules.
+- `ARCHITECTURE.md`: Monorepo codemap, module boundaries, Eden RPC type flow, auth lifecycle, and database workflow.
+- `CONTEXT.md`: Starter domain terminology for authentication and system settings.
+
+## Getting started
+
+### Prerequisites
+
+Install these tools before running the workspace:
+
+- [Bun](https://bun.sh) (`>=1.3.14 <2`) for package management, scripts, and running the backend runtime.
+- [Node.js](https://nodejs.org) for running Vitest unit and integration suites.
+- [PostgreSQL](https://www.postgresql.org) running locally or in a container on port `5432`.
+
+### Installation
+
+Install all workspace dependencies from the repository root:
+
+```bash
+bun install
+```
+
+### Environment configuration
+
+Copy `.env.example` to configure local environment variables:
+
+- Root reference: [`.env.example`](./.env.example) defines `DATABASE_URL`, `JWT_SECRET`, and `VITE_API_URL`.
+- Backend runtime (`apps/backend/.env`): loaded automatically by `bun run --env-file=.env` during `dev`. Set `DATABASE_URL` and `JWT_SECRET`.
+- Backend integration tests (`apps/backend/.env.test`): committed with `NODE_ENV=test`, `DATABASE_URL=postgres://postgres:root_password@localhost:5432/test_db`, and a test `JWT_SECRET`.
+- Database CLI (`packages/db/.env`): used by Drizzle Kit commands (`db:generate`, `db:push`, `db:migrate`, `db:seed`) when `DATABASE_URL` is not exported in your shell.
+
+### Database migrations and seeding
+
+Ensure PostgreSQL is running, then apply migrations and seed starter data:
+
+```bash
+bun run db:migrate
+bun run db:seed
+```
+
+Available database commands from the root:
+
+- `bun run db:generate`: Generate a new SQL migration from schema changes in `packages/db/src/schema/`.
+- `bun run db:migrate`: Apply pending SQL migrations in `packages/db/drizzle/`.
+- `bun run db:push`: Push schema changes directly without generating migration files (local prototyping only).
+- `bun run db:seed`: Seed deterministic starter users (`test@example.com` and `user@example.com`, password `password123`) and system settings.
+
+### Running development servers
+
+Start all applications in parallel via Turborepo:
+
+```bash
+bun run dev
+```
+
+This runs both `@repo/backend` on `http://localhost:3000` and `@repo/web` on `http://localhost:5173`. To start a single app:
+
+```bash
+bun run dev:backend
+bun run dev:web
+```
+
+### Running tests and verification
+
+Run unit tests across all workspaces (uses Vitest on Node.js; bare `bun test` is not supported):
+
+```bash
+bun run test
+```
+
+Run backend integration tests against a running PostgreSQL instance (`test_db` is created and migrated automatically by `apps/backend/test/global-setup.ts`):
+
+```bash
+bun run test:integration
+```
+
+Run the full verification suite:
+
+```bash
+bun run typecheck && bun run lint && bun run test && bun run build
+```
+
+## Documentation index
+
+- [Root Agent Context Protocol](./AGENTS.md)
+- [Backend Agent Context Protocol](./apps/backend/AGENTS.md)
+- [Web Agent Context Protocol](./apps/web/AGENTS.md)
+- [Database Agent Context Protocol](./packages/db/AGENTS.md)
+- [Frontend Design Specification](./apps/web/DESIGN.md)
+- [Architecture Overview](./ARCHITECTURE.md)
+- [Domain Context](./CONTEXT.md)
+- [Architecture Decision Records](./docs/adr/0001-deep-modules-with-lint-enforcement.md)

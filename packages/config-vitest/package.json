@@ -1,0 +1,30 @@
+{
+  "name": "@repo/config-vitest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./vitest.base": "./vitest.base.ts",
+    "./vitest.node": "./vitest.node.ts",
+    "./vitest.react": "./vitest.react.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format:check": "prettier --check --ignore-path ../../.prettierignore .",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@vitest/coverage-v8": "4.1.10"
+  },
+  "peerDependencies": {
+    "vitest": "^4.1.10"
+  },
+  "devDependencies": {
+    "@repo/config-eslint": "workspace:*",
+    "eslint": "^9.36.0",
+    "typescript": "^5.8.0",
+    "vitest": "^4.1.10"
+  }
+}

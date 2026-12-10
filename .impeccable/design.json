@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T10:15:00.000Z",
+  "title": "Design System: Monorepo Starter",
+  "extensions": {
+    "colorMeta": {
+      "archival-paper": {
+        "role": "neutral",
+        "displayName": "Archival Paper",
+        "canonical": "#f6f4ee",
+        "tonalRamp": [
+          "#26241f",
+          "#454139",
+          "#666156",
+          "#888275",
+          "#aba598",
+          "#cbc5b9",
+          "#e5e0d4",
+          "#f6f4ee"
+        ]
+      },
+      "oatmeal-ledger": {
+        "role": "neutral",
+        "displayName": "Oatmeal Ledger",
+        "canonical": "#ece8de",
+        "tonalRamp": [
+          "#24211b",
+          "#423d33",
+          "#625c4e",
+          "#837c6b",
+          "#a59e8d",
+          "#c6c0b1",
+          "#dfd9cc",
+          "#ece8de"
+        ]
+      },
+      "crisp-sheet": {
+        "role": "neutral",
+        "displayName": "Crisp Sheet",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#222222",
+          "#444444",
+          "#666666",
+          "#888888",
+          "#aaaaaa",
+          "#cccccc",
+          "#eeeeee",
+          "#ffffff"
+        ]
+      },
+      "vellum-tint": {
+        "role": "neutral",
+        "displayName": "Vellum Tint",
+        "canonical": "#faf8f4",
+        "tonalRamp": [
+          "#262522",
+          "#46433e",
+          "#67635c",
+          "#89847b",
+          "#aca79d",
+          "#cdc8bf",
+          "#e8e4dc",
+          "#faf8f4"
+        ]
+      },
+      "stone-rule": {
+        "role": "neutral",
+        "displayName": "Stone Rule",
+        "canonical": "#d5cfc1",
+        "tonalRamp": [
+          "#23201a",
+          "#3f3a30",
+          "#5d5649",
+          "#7c7464",
+          "#9c9484",
+          "#bcb4a5",
+          "#d5cfc1",
+          "#ede9df"
+        ]
+      },
+      "graphite-ink": {
+        "role": "neutral",
+        "displayName": "Graphite Ink",
+        "canonical": "#5c564a",
+        "tonalRamp": [
+          "#1e1c18",
+          "#35322b",
+          "#4d483e",
+          "#5c564a",
+          "#7f796c",
+          "#a39d90",
+          "#c8c3b8",
+          "#eae7e0"
+        ]
+      },
+      "archival-ink": {
+        "role": "neutral",
+        "displayName": "Archival Ink",
+        "canonical": "#1c1a17",
+        "tonalRamp": [
+          "#1c1a17",
+          "#33302b",
+          "#4b4740",
+          "#656058",
+          "#827d74",
+          "#a39e95",
+          "#c7c3bc",
+          "#ebe9e4"
+        ]
+      },
+      "cobalt-ink": {
+        "role": "primary",
+        "displayName": "Cobalt Ink",
+        "canonical": "#1e40af",
+        "tonalRamp": [
+          "#0f1f57",
+          "#162e7f",
+          "#1e40af",
+          "#2b56d6",
+          "#4b74eb",
+          "#7ba0f6",
+          "#b3cafb",
+          "#e3ecfe"
+        ]
+      },
+      "sky-cobalt": {
+        "role": "primary",
+        "displayName": "Sky Cobalt",
+        "canonical": "#60a5fa",
+        "tonalRamp": [
+          "#122845",
+          "#1c3f6e",
+          "#285aa0",
+          "#3a78d1",
+          "#60a5fa",
+          "#88bdfc",
+          "#b7d8fe",
+          "#e5f1ff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Split auth layout value statement on desktop."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Route page titles on dashboard, form, profile, and auth views."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card headers, section titles, and button labels."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Prose, form inputs, and navigation links."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Mono uppercase form labels, breadcrumbs, keys, and metadata."
+      }
+    },
+    "shadows": [
+      {
+        "name": "input-subtle",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Subtle inner grounding on form input controls."
+      },
+      {
+        "name": "dialog-modal",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Elevated modal confirmation dialogs over the backdrop scrim."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transition-colors",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Button, link, input, and nav item state transitions."
+      },
+      {
+        "name": "sidebar-collapse",
+        "value": "200ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Desktop sidebar width and mobile drawer slide transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary form submission and main action trigger.",
+      "html": "<button class=\"ds-btn-primary\">Save changes</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 8px 16px; border-radius: 4px; border: none; background: var(--primary, #1e40af); color: var(--primary-fg, #ffffff); font-family: 'Public Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: opacity 0.15s ease; } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:focus-visible { outline: 2px solid var(--primary, #1e40af); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action and header utility controls such as Refresh Health.",
+      "html": "<button class=\"ds-btn-outline\">Refresh Health</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 8px 16px; border-radius: 4px; border: 1px solid var(--border, #d5cfc1); background: transparent; color: var(--fg, #1c1a17); font-family: 'Public Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 0.15s ease; } .ds-btn-outline:hover { background: var(--hover, #e5e0d4); } .ds-btn-outline:focus-visible { outline: 2px solid var(--primary, #1e40af); outline-offset: 2px; }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Irreversible actions such as revoking all active sessions.",
+      "html": "<button class=\"ds-btn-destructive\">Revoke all sessions</button>",
+      "css": ".ds-btn-destructive { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 6px 12px; border-radius: 4px; border: none; background: var(--error, #b91c1c); color: var(--primary-fg, #ffffff); font-family: 'Public Sans', sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; transition: opacity 0.15s ease; } .ds-btn-destructive:hover { opacity: 0.9; } .ds-btn-destructive:focus-visible { outline: 2px solid var(--primary, #1e40af); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Stacked form field input with 1px Stone Rule border.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-label\" for=\"ds-email\">Email</label><input id=\"ds-email\" class=\"ds-input\" type=\"email\" placeholder=\"test@example.com\" /></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; } .ds-label { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.025em; color: var(--muted, #5c564a); } .ds-input { height: 36px; width: 100%; border-radius: 4px; border: 1px solid var(--border, #d5cfc1); background: transparent; padding: 4px 12px; font-family: 'JetBrains Mono', monospace; font-size: 14px; color: var(--fg, #1c1a17); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-input::placeholder { color: var(--muted, #5c564a); } .ds-input:focus-visible { outline: 2px solid var(--primary, #1e40af); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ledger Card",
+      "kind": "card",
+      "refersTo": "card-default",
+      "description": "Flat 1px-ruled panel for system settings, readiness, and account details.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-card-header\"><h2 class=\"ds-card-title\">System Settings</h2><span class=\"ds-card-meta\">starter policy</span></div><div class=\"ds-card-row\"><span class=\"ds-row-key\">environment</span><span class=\"ds-row-val\">development</span></div></section>",
+      "css": ".ds-card { background: var(--card, #ffffff); border: 1px solid var(--border, #d5cfc1); border-radius: 4px; overflow: hidden; } .ds-card-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border, #d5cfc1); } .ds-card-title { margin: 0; font-family: 'Public Sans', sans-serif; font-size: 14px; font-weight: 500; color: var(--fg, #1c1a17); } .ds-card-meta { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted, #5c564a); } .ds-card-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; transition: background-color 0.15s ease; } .ds-card-row:hover { background: var(--hover, #e5e0d4); } .ds-row-key { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted, #5c564a); } .ds-row-val { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--fg, #1c1a17); }"
+    },
+    {
+      "name": "Active Sidebar Nav Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Active route indicator inside the Oatmeal Ledger sidebar.",
+      "html": "<a class=\"ds-nav-active\" href=\"#\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/></svg><span>Overview</span></a>",
+      "css": ".ds-nav-active { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 4px; background: var(--primary, #1e40af); color: var(--primary-fg, #ffffff); font-family: 'Public Sans', sans-serif; font-size: 14px; font-weight: 500; text-decoration: none; } .ds-nav-active:focus-visible { outline: 2px solid var(--primary, #1e40af); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Archival Ledger",
+    "overview": "The web application is a developer-facing starter for full-stack TypeScript teams. Its visual system pairs warm archival paper surfaces with dark ink typography and a single cobalt accent. Structural 1px rules organize dense operational screens without drop shadows or decorative gradients.\n\nEvery visible element maps to real starter capabilities: authentication, live health readiness, system policy settings, validated form patterns, and account session revocation. Generic marketing hero cards, soft blurred blobs, and fictional KPI grids are excluded.",
+    "keyCharacteristics": [
+      "Warm stone and paper neutrals in light mode paired with charcoal vellum and warm ivory in dark mode.",
+      "Cobalt blue reserved strictly for primary actions, active navigation, links, focus rings, carets, and text selection.",
+      "1px hairline borders (1px solid) and subtle surface stepping instead of card drop shadows.",
+      "Public Sans for prose and headings, paired with JetBrains Mono for keys, routes, timestamps, and tabular values.",
+      "Truthful starter copy tied to working routes and endpoints, with zero dead controls."
+    ],
+    "rules": [
+      {
+        "name": "The Single Cobalt Accent Rule",
+        "body": "Cobalt is the only chromatic accent in the workspace. Use semantic green, amber, and red only for live system status, validation errors, and destructive confirmations.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Data Rule",
+        "body": "Apply .mono and .tabular-nums to every system setting key, version string, timestamp, URL path, and status badge so columns align without jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The 1px Rule Elevation Rule",
+        "body": "Never add shadow-md, shadow-xl, or blurred ambient glows to cards, panels, or navigation bars. Use border border-c and --panel / --card stepping instead.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use CSS custom properties (var(--bg), var(--card), var(--border), var(--primary)) for all surface, border, and text colors.",
+      "Do keep starter navigation and screens grounded in real, working routes (Overview, Form Pattern, Account & Sessions, Sign in, Create account).",
+      "Do pair .mono and .tabular-nums on configuration keys, timestamps, versions, and breadcrumbs.",
+      "Do enforce 4px (rounded) corners and 1px solid var(--border) structural rules across cards and inputs."
+    ],
+    "donts": [
+      "Don't reintroduce Indigo-on-Zinc tokens, large radii (rounded-2xl), drop shadows on cards, or gradient backgrounds.",
+      "Don't render fake KPI cards, fictional user counts, placeholder customer/order tables, or dead # navigation links.",
+      "Don't rely on prefers-color-scheme alone; preserve the explicit .dark class toggle and color-scheme declarations.",
+      "Don't import another feature module's /internal/ directory when building new UI; import only from src/modules/<feature>/index.ts."
+    ]
+  }
+}

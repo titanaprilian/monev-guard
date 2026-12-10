@@ -1,0 +1,15 @@
+pre-commit:
+  parallel: true
+  commands:
+    prettier:
+      glob: '*.{js,jsx,ts,tsx,json,md,yml,yaml,css}'
+      run: bun x prettier --check {staged_files}
+    eslint:
+      glob: '*.{js,jsx,ts,tsx}'
+      run: |
+        for file in {staged_files}; do
+          dir=$(echo "$file" | cut -d/ -f1-2)
+          if [ -f "$dir/eslint.config.js" ]; then
+            (cd "$dir" && bun x eslint "${file#$dir/}") || exit 1
+          fi
+        done

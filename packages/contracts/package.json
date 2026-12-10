@@ -1,0 +1,31 @@
+{
+  "name": "@repo/contracts",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format:check": "prettier --check --ignore-path ../../.prettierignore .",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@repo/config-eslint": "workspace:*",
+    "@repo/config-vitest": "workspace:*",
+    "bun-types": "latest",
+    "eslint": "^9.36.0",
+    "fast-check": "^4.11.0",
+    "typescript": "^5.8.0",
+    "vitest": "^4.1.10"
+  }
+}

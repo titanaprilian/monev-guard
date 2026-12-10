@@ -1,0 +1,140 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --bg: #f6f4ee;
+  --sidebar: #ece8de;
+  --card: #ffffff;
+  --panel: #faf8f4;
+  --border: #d5cfc1;
+  --muted: #5c564a;
+  --fg: #1c1a17;
+  --primary: #1e40af;
+  --primary-fg: #ffffff;
+  --hover: #e5e0d4;
+  --active: #e5e0d4;
+  --success: #15803d;
+  --warning: #b45309;
+  --error: #b91c1c;
+  --info: #1e40af;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #151412;
+  --sidebar: #1c1a17;
+  --card: #1f1d1a;
+  --panel: #25221e;
+  --border: #332f28;
+  --muted: #b3ab9c;
+  --fg: #f5f2ea;
+  --primary: #60a5fa;
+  --primary-fg: #151412;
+  --hover: #2a2722;
+  --active: #2a2722;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --info: #60a5fa;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family:
+    'Public Sans',
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  background-color: var(--bg);
+  color: var(--fg);
+  caret-color: var(--primary);
+}
+
+::selection {
+  background-color: var(--primary);
+  color: var(--primary-fg);
+}
+
+* {
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 4px;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.bg-card {
+  background: var(--card);
+}
+.bg-panel {
+  background: var(--panel);
+}
+.bg-sidebar {
+  background: var(--sidebar);
+}
+.border-c {
+  border-color: var(--border);
+}
+.text-muted {
+  color: var(--muted);
+}
+.text-fg {
+  color: var(--fg);
+}
+.bg-primary {
+  background: var(--primary);
+}
+.text-primary {
+  color: var(--primary);
+}
+.text-primary-fg {
+  color: var(--primary-fg);
+}
+.hover-bg:hover {
+  background: var(--hover);
+}
+.active-bg {
+  background: var(--active);
+  color: var(--primary);
+}

@@ -1,0 +1,9 @@
+dist
+node_modules
+.turbo
+.tanstack
+bun.lock
+routeTree.gen.ts
+.agents
+.claude
+*.toml

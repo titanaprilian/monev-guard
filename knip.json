@@ -1,0 +1,50 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [
+    "**/dist/**",
+    "**/.tanstack/**",
+    "**/routeTree.gen.ts",
+    "apps/backend/src/modules/health/index.ts"
+  ],
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["packages/quality-gate/src/cli.ts"],
+      "ignoreDependencies": ["jscpd", "vitest"]
+    },
+    "apps/backend": {
+      "entry": [
+        "src/index.ts",
+        "src/client.ts",
+        "vitest.config.ts",
+        "vitest.integration.config.ts"
+      ],
+      "vitest": {
+        "config": ["vitest.config.ts", "vitest.integration.config.ts"]
+      }
+    },
+    "apps/web": {
+      "entry": [
+        "src/main.tsx",
+        "src/router.tsx",
+        "src/routes/**/*.tsx",
+        "src/components/ui/**/*.tsx"
+      ]
+    },
+    "packages/config-eslint": {
+      "entry": ["src/index.ts"]
+    },
+    "packages/config-vitest": {
+      "entry": ["vitest.base.ts", "vitest.node.ts", "vitest.react.ts"]
+    },
+    "packages/contracts": {
+      "entry": ["src/index.ts"]
+    },
+    "packages/db": {
+      "entry": ["src/index.ts", "src/run-seeder.ts", "drizzle.config.ts"]
+    },
+    "packages/quality-gate": {
+      "entry": ["src/index.ts", "src/cli.ts"]
+    }
+  }
+}

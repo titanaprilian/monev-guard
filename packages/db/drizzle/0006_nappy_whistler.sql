@@ -1,0 +1,2 @@
+ALTER TABLE "refresh_tokens" ADD CONSTRAINT "refresh_tokens_expires_after_created" CHECK ("refresh_tokens"."expires_at" > "refresh_tokens"."created_at");--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_failed_attempts_non_negative" CHECK ("users"."failed_attempts" >= 0);

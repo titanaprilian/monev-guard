@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "node",
+    "lib": ["ES2022"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "declaration": true
+  },
+  "include": [
+    "vitest.base.ts",
+    "vitest.node.ts",
+    "vitest.react.ts",
+    "vitest.react.setup.ts"
+  ]
+}

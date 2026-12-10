@@ -1,0 +1,17 @@
+{
+  "threshold": 0,
+  "minTokens": 50,
+  "minLines": 5,
+  "format": ["typescript", "tsx", "javascript", "jsx"],
+  "path": ["apps", "packages"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.tanstack/**",
+    "**/.turbo/**",
+    "**/routeTree.gen.ts",
+    "packages/db/drizzle/**",
+    "**/test/**",
+    "**/vitest*.config.ts"
+  ]
+}

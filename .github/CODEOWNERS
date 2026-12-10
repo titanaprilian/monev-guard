@@ -1,0 +1,6 @@
+# Protect shared contracts, database migrations, CI workflows, agent context, and quality baseline
+/packages/contracts/      @titanaprilian
+/packages/db/drizzle/     @titanaprilian
+/.github/workflows/       @titanaprilian
+**/AGENTS.md              @titanaprilian
+/.quality-baseline.json   @titanaprilian
