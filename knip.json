@@ -16,6 +16,7 @@
       "entry": [
         "src/index.ts",
         "src/client.ts",
+        "src/modules/maganghub/index.ts",
         "vitest.config.ts",
         "vitest.integration.config.ts"
       ],
