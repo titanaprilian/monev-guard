@@ -3,33 +3,30 @@ import * as fc from 'fast-check';
 import * as contracts from '../../src';
 import {
   AccountLockedError,
-  EmailAlreadyRegisteredError,
+  ForbiddenError,
   InvalidCredentialsError,
   InvalidRegistrationInputError,
   UnauthorizedError,
   UserNotFoundError,
+  hasRole,
+  isAdmin,
+  isRegularUser,
   type AuthResult,
   type AuthenticationService,
   type RefreshTokenInput,
-  type RegisterInput,
   type User,
+  type UserRole,
   type VerifyCredentialsInput,
 } from '../../src';
 
 describe('auth contract errors', () => {
-  it('creates EmailAlreadyRegisteredError with message', () => {
-    const error = new EmailAlreadyRegisteredError('test@example.com');
-    expect(error.message).toBe('email already registered: test@example.com');
-    expect(error.name).toBe('EmailAlreadyRegisteredError');
-  });
-
   it('creates InvalidCredentialsError with message', () => {
     const error = new InvalidCredentialsError();
     expect(error.message).toBe('invalid email or password');
     expect(error.name).toBe('InvalidCredentialsError');
   });
 
-  it('creates InvalidRegistrationInputError, AccountLockedError, UnauthorizedError, and UserNotFoundError', () => {
+  it('creates InvalidRegistrationInputError, AccountLockedError, UnauthorizedError, ForbiddenError, and UserNotFoundError', () => {
     const invalidInput = new InvalidRegistrationInputError('bad password');
     expect(invalidInput).toBeInstanceOf(Error);
     expect(invalidInput.name).toBe('InvalidRegistrationInputError');
@@ -47,6 +44,14 @@ describe('auth contract errors', () => {
     const unauthCustom = new UnauthorizedError('token expired');
     expect(unauthCustom.message).toBe('token expired');
 
+    const forbiddenDefault = new ForbiddenError();
+    expect(forbiddenDefault).toBeInstanceOf(Error);
+    expect(forbiddenDefault.name).toBe('ForbiddenError');
+    expect(forbiddenDefault.message).toBe('forbidden');
+
+    const forbiddenCustom = new ForbiddenError('admin required');
+    expect(forbiddenCustom.message).toBe('admin required');
+
     const notFoundDefault = new UserNotFoundError();
     expect(notFoundDefault.name).toBe('UserNotFoundError');
     expect(notFoundDefault.message).toBe('user not found');
@@ -56,48 +61,72 @@ describe('auth contract errors', () => {
   });
 });
 
-describe('auth contract property-based tests', () => {
-  it('preserves arbitrary emails in EmailAlreadyRegisteredError', () => {
-    fc.assert(
-      fc.property(fc.emailAddress(), (email) => {
-        const error = new EmailAlreadyRegisteredError(email);
-        expect(error).toBeInstanceOf(Error);
-        expect(error.name).toBe('EmailAlreadyRegisteredError');
-        expect(error.message).toBe(`email already registered: ${email}`);
-      })
-    );
-  });
+describe('auth contract role helpers', () => {
+  const adminUser: User = {
+    id: 'u-admin',
+    email: 'admin@example.com',
+    name: 'Admin',
+    role: 'admin',
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  };
 
+  const regularUser: User = {
+    id: 'u-user',
+    email: 'user@example.com',
+    name: 'User',
+    role: 'user',
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  };
+
+  it('checks roles accurately for admin, user, and nullish inputs', () => {
+    expect(hasRole(adminUser, 'admin')).toBe(true);
+    expect(hasRole(adminUser, 'user')).toBe(false);
+    expect(hasRole(regularUser, 'user')).toBe(true);
+    expect(hasRole(regularUser, 'admin')).toBe(false);
+    expect(hasRole(null, 'admin')).toBe(false);
+    expect(hasRole(undefined, 'user')).toBe(false);
+
+    expect(isAdmin(adminUser)).toBe(true);
+    expect(isAdmin(regularUser)).toBe(false);
+    expect(isAdmin(null)).toBe(false);
+    expect(isAdmin(undefined)).toBe(false);
+
+    expect(isRegularUser(regularUser)).toBe(true);
+    expect(isRegularUser(adminUser)).toBe(false);
+    expect(isRegularUser(null)).toBe(false);
+    expect(isRegularUser(undefined)).toBe(false);
+  });
+});
+
+describe('auth contract property-based tests', () => {
   it('preserves arbitrary messages across message-parameterized contract errors', () => {
     fc.assert(
       fc.property(fc.string(), (message) => {
         const invalidReg = new InvalidRegistrationInputError(message);
         const unauth = new UnauthorizedError(message);
+        const forbidden = new ForbiddenError(message);
         const notFound = new UserNotFoundError(message);
 
         expect(invalidReg.message).toBe(message);
         expect(unauth.message).toBe(message);
+        expect(forbidden.message).toBe(message);
         expect(notFound.message).toBe(message);
       })
     );
   });
 
-  it('accepts arbitrary boundary strings in RegisterInput, VerifyCredentialsInput, and RefreshTokenInput', () => {
+  it('accepts arbitrary boundary strings in VerifyCredentialsInput and RefreshTokenInput', () => {
     fc.assert(
       fc.property(
-        fc.string(),
         fc.emailAddress(),
         fc.string({ minLength: 0, maxLength: 128 }),
         fc.string(),
-        (name, email, password, refreshToken) => {
-          const registerInput: RegisterInput = { name, email, password };
+        (email, password, refreshToken) => {
           const loginInput: VerifyCredentialsInput = { email, password };
           const refreshInput: RefreshTokenInput = { refreshToken };
 
-          expect(registerInput.name).toBe(name);
-          expect(registerInput.email).toBe(email);
-          expect(registerInput.password).toBe(password);
           expect(loginInput.email).toBe(email);
+          expect(loginInput.password).toBe(password);
           expect(refreshInput.refreshToken).toBe(refreshToken);
         }
       )
@@ -110,13 +139,9 @@ describe('contracts surface', () => {
     expect('DUMMY_VALUE' in contracts).toBe(false);
   });
 
-  it('defines strongly typed AuthenticationService methods', () => {
-    expectTypeOf<Parameters<AuthenticationService['register']>>().toEqualTypeOf<
-      [RegisterInput]
-    >();
-    expectTypeOf<ReturnType<AuthenticationService['register']>>().toEqualTypeOf<
-      Promise<AuthResult>
-    >();
+  it('defines strongly typed UserRole and AuthenticationService methods', () => {
+    expectTypeOf<UserRole>().toEqualTypeOf<'admin' | 'user'>();
+    expectTypeOf<User['role']>().toEqualTypeOf<UserRole>();
 
     expectTypeOf<
       Parameters<AuthenticationService['verifyCredentials']>

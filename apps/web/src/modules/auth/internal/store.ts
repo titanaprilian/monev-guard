@@ -1,9 +1,5 @@
 import { create } from 'zustand';
-import type {
-  User,
-  VerifyCredentialsInput,
-  RegisterInput,
-} from '@repo/contracts';
+import type { User, UserRole, VerifyCredentialsInput } from '@repo/contracts';
 import { api, setAccessToken } from '@/lib/api';
 
 export interface AuthState {
@@ -13,7 +9,6 @@ export interface AuthState {
   error: string | null;
   checkAuth: () => Promise<void>;
   login: (credentials: VerifyCredentialsInput) => Promise<boolean>;
-  register: (credentials: RegisterInput) => Promise<boolean>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
 }
@@ -48,6 +43,7 @@ interface AuthApiResponse {
             id: string;
             name?: string;
             email: string;
+            role: UserRole;
             createdAt: string | Date;
           };
           tokens?: { accessToken?: string };
@@ -158,13 +154,6 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   login: (credentials: VerifyCredentialsInput) =>
     runAuthRequest(set, () => api.auth.login.post(credentials), 'Login failed'),
-
-  register: (credentials: RegisterInput) =>
-    runAuthRequest(
-      set,
-      () => api.auth.register.post(credentials),
-      'Registration failed'
-    ),
 
   logout: async () => {
     try {

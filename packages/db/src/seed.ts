@@ -18,6 +18,7 @@ export async function seed<
       email: 'test@example.com',
       passwordHash:
         '$2b$10$/W0WAoqhJkNoV5..MEq/JujDUTCAusr5xBksbG6JLv84XMq2H4bay',
+      role: 'admin',
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       failedAttempts: 0,
       lockedUntil: null,
@@ -29,6 +30,7 @@ export async function seed<
       email: 'user@example.com',
       passwordHash:
         '$2b$10$/W0WAoqhJkNoV5..MEq/JujDUTCAusr5xBksbG6JLv84XMq2H4bay',
+      role: 'user',
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       failedAttempts: 0,
       lockedUntil: null,

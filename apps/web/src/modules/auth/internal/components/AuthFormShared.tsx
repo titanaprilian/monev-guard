@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { UseFormRegisterReturn } from 'react-hook-form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -106,24 +106,5 @@ export function AuthField({
         </p>
       )}
     </div>
-  );
-}
-
-export function AuthSwitchLink({
-  prompt,
-  linkText,
-  to,
-}: {
-  prompt: string;
-  linkText: string;
-  to: '/login' | '/register';
-}) {
-  return (
-    <p className="text-center text-sm text-muted mt-6">
-      {prompt}{' '}
-      <Link to={to} className="text-primary hover:underline">
-        {linkText}
-      </Link>
-    </p>
   );
 }

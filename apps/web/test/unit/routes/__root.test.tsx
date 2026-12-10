@@ -47,16 +47,18 @@ describe('Root route', () => {
     ).rejects.toEqual({ redirectTo: '/login' });
   });
 
-  it('redirects authenticated users on /login or /register to /', async () => {
+  it('redirects authenticated users on /login to / and treats /register as protected', async () => {
     mockEnsureAuth.mockResolvedValue(true);
 
     await expect(
       rootConfig.beforeLoad({ location: { pathname: '/login' } })
     ).rejects.toEqual({ redirectTo: '/' });
 
+    mockEnsureAuth.mockResolvedValue(false);
+
     await expect(
       rootConfig.beforeLoad({ location: { pathname: '/register' } })
-    ).rejects.toEqual({ redirectTo: '/' });
+    ).rejects.toEqual({ redirectTo: '/login' });
   });
 
   it('allows authenticated users on protected routes and unauthenticated users on public routes', async () => {

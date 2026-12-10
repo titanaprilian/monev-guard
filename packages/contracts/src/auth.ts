@@ -1,15 +1,29 @@
+export type UserRole = 'admin' | 'user';
+
 export type User = {
   id: string;
   email: string;
   name?: string;
+  role: UserRole;
   createdAt: Date;
 };
 
-export type RegisterInput = {
-  name: string;
-  email: string;
-  password: string;
-};
+export function hasRole(
+  user: Pick<User, 'role'> | null | undefined,
+  role: UserRole
+): boolean {
+  return user?.role === role;
+}
+
+export function isAdmin(user: Pick<User, 'role'> | null | undefined): boolean {
+  return hasRole(user, 'admin');
+}
+
+export function isRegularUser(
+  user: Pick<User, 'role'> | null | undefined
+): boolean {
+  return hasRole(user, 'user');
+}
 
 export type VerifyCredentialsInput = {
   email: string;
@@ -31,13 +45,6 @@ export type AuthResult = {
   accessToken: string;
   refreshToken: string;
 };
-
-export class EmailAlreadyRegisteredError extends Error {
-  constructor(email: string) {
-    super(`email already registered: ${email}`);
-    this.name = 'EmailAlreadyRegisteredError';
-  }
-}
 
 export class InvalidRegistrationInputError extends Error {
   constructor(message: string) {
@@ -67,6 +74,13 @@ export class UnauthorizedError extends Error {
   }
 }
 
+export class ForbiddenError extends Error {
+  constructor(message: string = 'forbidden') {
+    super(message);
+    this.name = 'ForbiddenError';
+  }
+}
+
 export class UserNotFoundError extends Error {
   constructor(message: string = 'user not found') {
     super(message);
@@ -75,7 +89,6 @@ export class UserNotFoundError extends Error {
 }
 
 export interface AuthenticationService {
-  register(input: RegisterInput): Promise<AuthResult>;
   verifyCredentials(input: VerifyCredentialsInput): Promise<AuthResult>;
   getUserProfile(userId: string): Promise<User>;
   logout(token: string): Promise<void>;

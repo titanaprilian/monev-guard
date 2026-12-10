@@ -1,7 +1,6 @@
 import { Elysia, t } from 'elysia';
 import {
   AccountLockedError,
-  EmailAlreadyRegisteredError,
   InvalidCredentialsError,
   InvalidRegistrationInputError,
   UnauthorizedError,
@@ -11,6 +10,7 @@ import {
 } from '@repo/contracts';
 import { errorResponse, successResponse } from '../../lib/response';
 import { createAuthenticationServiceInternal } from './internal/authentication-service';
+import { extractBearerToken } from './internal/guards';
 import { verifyJwt } from './internal/jwt';
 
 export interface AuthRoutesOptions {
@@ -69,50 +69,11 @@ function clearRefreshCookie(refreshToken?: RefreshCookieHandle) {
   });
 }
 
-function extractBearerToken(
-  headers: Record<string, string | undefined>,
-  set: { status?: number | string }
-): string | ReturnType<typeof errorResponse> {
-  const authHeader = headers['authorization'];
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return errorResponse(
-      set,
-      401,
-      new UnauthorizedError('missing or invalid authorization header')
-    );
-  }
-  return authHeader.substring(7);
-}
-
 export const authRoutes = (options: AuthRoutesOptions) => {
   const auth =
     options.authService ?? createAuthenticationServiceInternal(options.db!);
 
   return new Elysia({ name: 'auth-routes' })
-    .post(
-      '/auth/register',
-      async ({ body, set, headers, cookie: { refreshToken } }) => {
-        try {
-          const result = await auth.register(body);
-          return respondWithAuthTokens(result, headers, refreshToken);
-        } catch (error) {
-          if (error instanceof EmailAlreadyRegisteredError) {
-            return errorResponse(set, 409, error);
-          }
-          if (error instanceof InvalidRegistrationInputError) {
-            return errorResponse(set, 400, error);
-          }
-          throw error;
-        }
-      },
-      {
-        body: t.Object({
-          name: t.String(),
-          email: t.String(),
-          password: t.String(),
-        }),
-      }
-    )
     .post(
       '/auth/login',
       async ({ body, set, headers, cookie: { refreshToken } }) => {

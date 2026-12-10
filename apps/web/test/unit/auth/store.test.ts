@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../../utils';
 import { setAccessToken, getAccessToken } from '@/lib/api';
-import { ensureAuth, useAuth } from '@/modules/auth';
+import { ensureAuth, ensureRole, useAuth } from '@/modules/auth';
 import { useAuthStore } from '@/modules/auth/internal/store';
 import type { User } from '@repo/contracts';
 
@@ -9,6 +9,7 @@ const mockUser: User = {
   id: 'user-123',
   email: 'test@example.com',
   name: 'Test User',
+  role: 'user',
   createdAt: new Date(),
 };
 
@@ -141,7 +142,7 @@ describe('useAuthStore - logoutAll', () => {
   });
 });
 
-describe('useAuthStore - checkAuth, login, register', () => {
+describe('useAuthStore - checkAuth, login, and role helpers', () => {
   beforeEach(() => {
     localStorage.clear();
     setAccessToken(null);
@@ -168,6 +169,7 @@ describe('useAuthStore - checkAuth, login, register', () => {
             id: 'user-123',
             email: 'test@example.com',
             name: 'Test User',
+            role: 'admin',
             createdAt,
           },
         }),
@@ -183,6 +185,7 @@ describe('useAuthStore - checkAuth, login, register', () => {
       id: 'user-123',
       email: 'test@example.com',
       name: 'Test User',
+      role: 'admin',
       createdAt: new Date(createdAt),
     });
     expect(state.error).toBeNull();
@@ -198,11 +201,13 @@ describe('useAuthStore - checkAuth, login, register', () => {
               id: 'user-123',
               email: 'test@example.com',
               name: 'Test User',
+              role: 'user',
               createdAt,
               user: {
                 id: 'user-123',
                 email: 'test@example.com',
                 name: 'Test User',
+                role: 'user',
                 createdAt,
               },
               tokens: { accessToken: 'new-access-token' },
@@ -245,40 +250,39 @@ describe('useAuthStore - checkAuth, login, register', () => {
     expect(useAuthStore.getState().error).toBe('invalid email or password');
   });
 
-  it('register stores user and accessToken on success', async () => {
-    const createdAt = '2026-01-01T00:00:00.000Z';
-    vi.spyOn(globalThis, 'fetch').mockImplementation(
-      async () =>
-        new Response(
-          JSON.stringify({
-            data: {
-              id: 'user-456',
-              email: 'new@example.com',
-              name: 'New User',
-              createdAt,
-              user: {
-                id: 'user-456',
-                email: 'new@example.com',
-                name: 'New User',
-                createdAt,
-              },
-              tokens: { accessToken: 'reg-access-token' },
-            },
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-    );
-
-    const ok = await useAuthStore.getState().register({
-      name: 'New User',
-      email: 'new@example.com',
-      password: 'password123',
+  it('exposes isAdmin, isRegularUser, and hasRole on useAuth and ensureRole for route guards', async () => {
+    useAuthStore.setState({
+      user: { ...mockUser, role: 'admin' },
+      isAuthenticated: true,
     });
 
-    expect(ok).toBe(true);
-    expect(getAccessToken()).toBe('reg-access-token');
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(useAuthStore.getState().user?.id).toBe('user-456');
+    const { result } = renderHook(() => useAuth());
+    expect(result.current.isAdmin).toBe(true);
+    expect(result.current.isRegularUser).toBe(false);
+    expect(result.current.hasRole('admin')).toBe(true);
+    expect(result.current.hasRole('user')).toBe(false);
+
+    expect(await ensureRole('admin')).toBe(true);
+    expect(await ensureRole('user')).toBe(false);
+
+    useAuthStore.setState({
+      user: { ...mockUser, role: 'user' },
+      isAuthenticated: true,
+    });
+    expect(await ensureRole('admin')).toBe(false);
+    expect(await ensureRole('user')).toBe(true);
+
+    useAuthStore.setState({
+      user: null,
+      isAuthenticated: false,
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { message: 'Unauthorized' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    expect(await ensureRole('user')).toBe(false);
   });
 
   it('ensureAuth checks auth when unauthenticated and returns updated auth state', async () => {

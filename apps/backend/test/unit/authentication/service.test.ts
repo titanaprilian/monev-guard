@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import * as fc from 'fast-check';
 import {
   AccountLockedError,
-  EmailAlreadyRegisteredError,
   InvalidCredentialsError,
-  InvalidRegistrationInputError,
   UnauthorizedError,
   UserNotFoundError,
 } from '@repo/contracts';
 import { refreshTokens, users } from '@repo/db';
 import { createAuthenticationServiceInternal } from '../../../src/modules/authentication/internal/authentication-service';
 import { hashPassword } from '../../../src/modules/authentication/internal/password';
-import { hashRefreshToken } from '../../../src/modules/authentication/internal/jwt';
+import {
+  hashRefreshToken,
+  verifyJwt,
+} from '../../../src/modules/authentication/internal/jwt';
 
 type DbTable = typeof users | typeof refreshTokens;
 
@@ -73,122 +73,14 @@ function createMockDb(options: MockDbOptions = {}) {
   };
 }
 
-describe('authentication service property-based validation', () => {
-  it('rejects whitespace-only names, invalid emails, and short passwords', async () => {
-    const { db } = createMockDb();
-    const service = createAuthenticationServiceInternal(db);
-
-    await fc.assert(
-      fc.asyncProperty(
-        fc.constantFrom('', ' ', '   ', '\t\n'),
-        fc.emailAddress(),
-        fc.string({ minLength: 8, maxLength: 20 }),
-        async (name, email, password) => {
-          await expect(
-            service.register({ name, email, password })
-          ).rejects.toThrow(InvalidRegistrationInputError);
-        }
-      ),
-      { numRuns: 10 }
-    );
-
-    await fc.assert(
-      fc.asyncProperty(
-        fc
-          .string({ minLength: 1, maxLength: 20 })
-          .filter((s) => s.trim() !== ''),
-        fc.string().filter((s) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.trim())),
-        fc.string({ minLength: 8, maxLength: 20 }),
-        async (name, badEmail, password) => {
-          await expect(
-            service.register({ name, email: badEmail, password })
-          ).rejects.toThrow(InvalidRegistrationInputError);
-        }
-      ),
-      { numRuns: 15 }
-    );
-
-    await fc.assert(
-      fc.asyncProperty(
-        fc
-          .string({ minLength: 1, maxLength: 20 })
-          .filter((s) => s.trim() !== ''),
-        fc.emailAddress(),
-        fc.string({ minLength: 0, maxLength: 7 }),
-        async (name, email, shortPassword) => {
-          await expect(
-            service.register({ name, email, password: shortPassword })
-          ).rejects.toThrow(InvalidRegistrationInputError);
-        }
-      ),
-      { numRuns: 15 }
-    );
-  });
-
-  it('normalizes email casing/whitespace and hashes password on valid registration', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.emailAddress(),
-        fc.string({ minLength: 8, maxLength: 32 }),
-        async (email, password) => {
-          const { db, inserts } = createMockDb({ selectResponses: [[]] });
-          const service = createAuthenticationServiceInternal(db);
-
-          const result = await service.register({
-            name: '  Alice  ',
-            email: `  ${email.toUpperCase()}  `,
-            password,
-          });
-
-          expect(result.user.email).toBe(email.trim().toLowerCase());
-          expect(result.user.name).toBe('Alice');
-          expect(result.accessToken).toBe(result.tokens.accessToken);
-          expect(result.refreshToken).toBe(result.tokens.refreshToken);
-          expect(inserts).toHaveLength(2);
-          const insertedUser = inserts[0]!.values as { passwordHash: string };
-          expect(insertedUser.passwordHash).toMatch(/^scrypt\$/);
-          expect(insertedUser.passwordHash).not.toContain(password);
-        }
-      ),
-      { numRuns: 10 }
-    );
-  });
-});
-
 describe('authentication service unit behavior', () => {
-  it('throws EmailAlreadyRegisteredError when email exists or unique constraint triggers', async () => {
-    const existingMock = createMockDb({
-      selectResponses: [[{ id: 'u1', email: 'a@b.com' }]],
-    });
-    const service1 = createAuthenticationServiceInternal(existingMock.db);
-    await expect(
-      service1.register({
-        name: 'A',
-        email: 'a@b.com',
-        password: 'password123',
-      })
-    ).rejects.toThrow(EmailAlreadyRegisteredError);
-
-    const uniqueErrMock = createMockDb({
-      selectResponses: [[]],
-      insertError: { code: '23505' },
-    });
-    const service2 = createAuthenticationServiceInternal(uniqueErrMock.db);
-    await expect(
-      service2.register({
-        name: 'A',
-        email: 'a@b.com',
-        password: 'password123',
-      })
-    ).rejects.toThrow(EmailAlreadyRegisteredError);
-  });
-
   it('verifies credentials, increments failed attempts, locks at 5, and resets on success', async () => {
     const passwordHash = await hashPassword('correct-pass');
     const baseUser = {
       id: 'user-1',
       email: 'alice@example.com',
       name: 'Alice',
+      role: 'admin' as const,
       passwordHash,
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       failedAttempts: 0,
@@ -242,6 +134,8 @@ describe('authentication service unit behavior', () => {
       password: 'correct-pass',
     });
     expect(okResult.user.id).toBe('user-1');
+    expect(okResult.user.role).toBe('admin');
+    expect(verifyJwt(okResult.accessToken).role).toBe('admin');
     expect(okMock.updates).toHaveLength(1);
     expect(okMock.inserts).toHaveLength(1);
   });
@@ -254,6 +148,7 @@ describe('authentication service unit behavior', () => {
             id: 'user-1',
             email: 'alice@example.com',
             name: null,
+            role: 'user' as const,
             createdAt: new Date('2026-01-01T00:00:00.000Z'),
           },
         ],
@@ -263,6 +158,7 @@ describe('authentication service unit behavior', () => {
       foundMock.db
     ).getUserProfile('user-1');
     expect(profile.name).toBeUndefined();
+    expect(profile.role).toBe('user');
 
     const missingMock = createMockDb({ selectResponses: [[]] });
     await expect(
@@ -292,6 +188,7 @@ describe('authentication service unit behavior', () => {
       id: 'user-1',
       email: 'alice@example.com',
       name: 'Alice',
+      role: 'user' as const,
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       lockedUntil: null,
       sessionsValidAfter: null,
@@ -313,6 +210,8 @@ describe('authentication service unit behavior', () => {
       okMock.db
     ).refresh({ refreshToken: 'raw-tok' });
     expect(rotated.user.id).toBe('user-1');
+    expect(rotated.user.role).toBe('user');
+    expect(verifyJwt(rotated.accessToken).role).toBe('user');
     expect(okMock.updates).toHaveLength(1);
     expect(okMock.inserts).toHaveLength(1);
 

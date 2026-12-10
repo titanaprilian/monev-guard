@@ -42,6 +42,12 @@ describe('db client and seeder', () => {
     expect(deleteCalls).toHaveLength(3);
     expect(insertCalls).toHaveLength(2);
     expect(insertCalls[0]!.rows).toHaveLength(2);
+    expect(insertCalls[0]!.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ email: 'test@example.com', role: 'admin' }),
+        expect.objectContaining({ email: 'user@example.com', role: 'user' }),
+      ])
+    );
     expect(insertCalls[1]!.rows).toHaveLength(2);
   });
 

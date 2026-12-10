@@ -3,22 +3,18 @@ import { eq, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   AccountLockedError,
-  EmailAlreadyRegisteredError,
   InvalidCredentialsError,
-  InvalidRegistrationInputError,
   UnauthorizedError,
   UserNotFoundError,
   type AuthenticationService,
-  type RegisterInput,
   type User,
+  type UserRole,
   type VerifyCredentialsInput,
 } from '@repo/contracts';
-import { users, refreshTokens, type NewUserRow } from '@repo/db';
-import { hashPassword, verifyPassword } from './password';
+import { users, refreshTokens } from '@repo/db';
+import { verifyPassword } from './password';
 import { signJwt, hashRefreshToken } from './jwt';
 
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const MIN_PASSWORD_LENGTH = 8;
 const DUMMY_HASH =
   '$argon2id$v=19$m=65536,t=2,p=1$vgjJbKuHqF+jCFy0qUcSfo1mWkV+Pj9N8Fy4zVKvJik$beNSxuPEQ9GrO5koaX8+cwCT5eRfPcDjZuiLWAqRsL8';
 
@@ -31,6 +27,7 @@ function buildSessionTokens(user: User) {
     sub: user.id,
     email: user.email,
     name: user.name,
+    role: user.role,
   });
   const refreshToken = randomUUID();
   return {
@@ -74,32 +71,18 @@ async function persistRefreshToken<
   });
 }
 
-function validateRegistration(input: RegisterInput): void {
-  if (!input.name || input.name.trim() === '') {
-    throw new InvalidRegistrationInputError('name is required');
-  }
-  if (!EMAIL_PATTERN.test(input.email.trim())) {
-    throw new InvalidRegistrationInputError(
-      'email must be a valid email address'
-    );
-  }
-  if (input.password.length < MIN_PASSWORD_LENGTH) {
-    throw new InvalidRegistrationInputError(
-      `password must be at least ${MIN_PASSWORD_LENGTH} characters`
-    );
-  }
-}
-
 function toUser(row: {
   id: string;
   email: string;
   name?: string | null;
+  role: UserRole;
   createdAt: Date;
 }): User {
   return {
     id: row.id,
     name: row.name ?? undefined,
     email: row.email,
+    role: row.role,
     createdAt: row.createdAt,
   };
 }
@@ -109,61 +92,6 @@ export function createAuthenticationServiceInternal<
   TSchema extends Record<string, unknown>,
 >(db: PgDatabase<THKT, TSchema>): AuthenticationService {
   return {
-    async register(input: RegisterInput): Promise<{
-      user: User;
-      tokens: { accessToken: string; refreshToken: string };
-      accessToken: string;
-      refreshToken: string;
-    }> {
-      validateRegistration(input);
-      const email = normalizeEmail(input.email);
-
-      const [existing] = await db
-        .select()
-        .from(users)
-        .where(eq(users.email, email));
-      if (existing) {
-        throw new EmailAlreadyRegisteredError(email);
-      }
-
-      const passwordHash = await hashPassword(input.password);
-      const row: NewUserRow = {
-        id: randomUUID(),
-        name: input.name.trim(),
-        email,
-        passwordHash,
-        createdAt: new Date(),
-      };
-
-      const user = toUser(row);
-      const tokens = buildSessionTokens(user);
-
-      try {
-        await db.insert(users).values(row);
-        await persistRefreshToken(db, user.id, tokens.hashedRefreshToken);
-        return buildAuthResponse(user, tokens);
-      } catch (e: unknown) {
-        // Drizzle may wrap the underlying pgLite error
-        const error = e as {
-          cause?: { code?: string; message?: string };
-          code?: string;
-          message?: string;
-        };
-        const cause = error.cause || error;
-
-        if (
-          cause.code === '23505' ||
-          cause.message?.includes(
-            'duplicate key value violates unique constraint'
-          ) ||
-          cause.message?.includes('UNIQUE constraint failed')
-        ) {
-          throw new EmailAlreadyRegisteredError(email);
-        }
-        throw e;
-      }
-    },
-
     async verifyCredentials(input: VerifyCredentialsInput): Promise<{
       user: User;
       tokens: { accessToken: string; refreshToken: string };
@@ -345,33 +273,10 @@ export function createAuthenticationServiceInternal<
         .where(eq(refreshTokens.id, tokenRecord.id));
 
       const user = toUser(userRecord);
-      const accessToken = signJwt({
-        sub: user.id,
-        email: user.email,
-        name: user.name,
-      });
-      const rawRefreshToken = randomUUID();
-      const newHashedToken = hashRefreshToken(rawRefreshToken);
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      const tokens = buildSessionTokens(user);
+      await persistRefreshToken(db, user.id, tokens.hashedRefreshToken);
 
-      await db.insert(refreshTokens).values({
-        id: randomUUID(),
-        token: newHashedToken,
-        userId: user.id,
-        expiresAt,
-        revoked: false,
-        createdAt: new Date(),
-      });
-
-      return {
-        user,
-        tokens: {
-          accessToken,
-          refreshToken: rawRefreshToken,
-        },
-        accessToken,
-        refreshToken: rawRefreshToken,
-      };
+      return buildAuthResponse(user, tokens);
     },
   };
 }

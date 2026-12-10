@@ -1,6 +1,11 @@
+import {
+  hasRole,
+  isAdmin,
+  isRegularUser,
+  type UserRole,
+} from '@repo/contracts';
 import { useAuthStore } from './internal/store';
 import { LoginView } from './internal/components/LoginView';
-import { RegisterView } from './internal/components/RegisterView';
 import { LogoutButton } from './internal/components/LogoutButton';
 
 export const useAuth = () => {
@@ -10,7 +15,6 @@ export const useAuth = () => {
   const error = useAuthStore((state) => state.error);
   const checkAuth = useAuthStore((state) => state.checkAuth);
   const login = useAuthStore((state) => state.login);
-  const register = useAuthStore((state) => state.register);
   const logout = useAuthStore((state) => state.logout);
   const logoutAll = useAuthStore((state) => state.logoutAll);
 
@@ -19,9 +23,11 @@ export const useAuth = () => {
     isAuthenticated,
     isLoading,
     error,
+    isAdmin: isAdmin(user),
+    isRegularUser: isRegularUser(user),
+    hasRole: (role: UserRole) => hasRole(user, role),
     checkAuth,
     login,
-    register,
     logout,
     logoutAll,
   };
@@ -35,4 +41,12 @@ export const ensureAuth = async (): Promise<boolean> => {
   return useAuthStore.getState().isAuthenticated;
 };
 
-export { LoginView, RegisterView, LogoutButton };
+export const ensureRole = async (role: UserRole): Promise<boolean> => {
+  const isAuthed = await ensureAuth();
+  if (!isAuthed) {
+    return false;
+  }
+  return hasRole(useAuthStore.getState().user, role);
+};
+
+export { LoginView, LogoutButton };

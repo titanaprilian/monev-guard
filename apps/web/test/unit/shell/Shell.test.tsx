@@ -39,7 +39,12 @@ vi.mock('@/modules/auth', () => ({
 const mockedUseAuth = vi.mocked(useAuth);
 
 function setAuthUser(
-  user: { id: string; email: string; name?: string } | null
+  user: {
+    id: string;
+    email: string;
+    name?: string;
+    role?: 'admin' | 'user';
+  } | null
 ) {
   mockedUseAuth.mockReturnValue({
     user: user
@@ -47,15 +52,18 @@ function setAuthUser(
           id: user.id,
           email: user.email,
           name: user.name,
+          role: user.role ?? 'user',
           createdAt: new Date('2026-01-01T00:00:00.000Z'),
         }
       : null,
     isAuthenticated: Boolean(user),
     isLoading: false,
     error: null,
+    isAdmin: user?.role === 'admin',
+    isRegularUser: Boolean(user && (user.role ?? 'user') === 'user'),
+    hasRole: (role) => (user ? (user.role ?? 'user') === role : false),
     checkAuth: vi.fn(),
     login: vi.fn(),
-    register: vi.fn(),
     logout: vi.fn(),
     logoutAll: vi.fn(),
   });
