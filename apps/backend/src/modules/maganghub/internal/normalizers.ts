@@ -250,6 +250,12 @@ export function normalizeAttendance(item: unknown): MagangHubAttendance {
   };
 }
 
+export function normalizeAttendanceResponse(
+  payload: unknown
+): MagangHubAttendance {
+  return normalizeAttendance(unwrapPayloadRecord(payload));
+}
+
 export function normalizeSystemTime(payload: unknown): MagangHubSystemTime {
   const record = unwrapPayloadRecord(payload);
   const datetime =
