@@ -1,0 +1,130 @@
+import type { LogRotationEntry } from '@repo/contracts';
+import { Button } from '@/components/ui/button';
+import { EntryFormDialog } from './EntryFormDialog';
+import { EntryRow } from './EntryRow';
+import { useLogRotationEntries } from './useLogRotationEntries';
+
+function queueLabel(index: number): string {
+  return index === 0 ? '#1 Next' : `#${index + 1}`;
+}
+
+function usedTime(entry: LogRotationEntry): number {
+  return entry.usedAt ? new Date(entry.usedAt).getTime() : 0;
+}
+
+export function LogRotationView() {
+  const { state, reload } = useLogRotationEntries();
+
+  const queued =
+    state.status === 'ready'
+      ? state.entries
+          .filter((entry) => !entry.used)
+          .sort((a, b) => a.position - b.position)
+      : [];
+  const used =
+    state.status === 'ready'
+      ? state.entries
+          .filter((entry) => entry.used)
+          .sort((a, b) => usedTime(b) - usedTime(a))
+      : [];
+
+  return (
+    <div className="space-y-5 max-w-5xl">
+      <header className="pb-3 border-b-2 border-c flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold text-fg">Log Rotation</h1>
+          <p className="text-xs text-muted">
+            Your personal logbook queue, used in order.
+          </p>
+        </div>
+        <EntryFormDialog onSaved={reload} />
+      </header>
+
+      {state.status === 'loading' && (
+        <div
+          role="status"
+          aria-busy="true"
+          className="px-4 py-8 text-center text-xs mono text-muted"
+        >
+          Loading log rotation queue...
+        </div>
+      )}
+
+      {state.status === 'error' && (
+        <div
+          role="alert"
+          className="bg-card border border-c rounded px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <p className="text-sm text-[var(--error)]">{state.message}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void reload()}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {state.status === 'ready' && (
+        <>
+          <section
+            aria-labelledby="queued-heading"
+            className="bg-card border border-c rounded"
+          >
+            <div className="px-4 py-3 border-b border-c flex items-center justify-between">
+              <h2 id="queued-heading" className="font-medium text-sm text-fg">
+                Queued (Unused)
+              </h2>
+              <span className="text-xs mono text-muted tabular-nums">
+                {queued.length}
+              </span>
+            </div>
+            {queued.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-muted">
+                No queued entries. Add one to get started.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[var(--border)]">
+                {queued.map((entry, index) => (
+                  <EntryRow
+                    key={entry.id}
+                    entry={entry}
+                    queueLabel={queueLabel(index)}
+                    onChanged={reload}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section
+            aria-labelledby="used-heading"
+            className="bg-card border border-c rounded"
+          >
+            <div className="px-4 py-3 border-b border-c flex items-center justify-between">
+              <h2 id="used-heading" className="font-medium text-sm text-fg">
+                Used
+              </h2>
+              <span className="text-xs mono text-muted tabular-nums">
+                {used.length}
+              </span>
+            </div>
+            {used.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-muted">
+                No used entries yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[var(--border)]">
+                {used.map((entry) => (
+                  <EntryRow key={entry.id} entry={entry} onChanged={reload} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

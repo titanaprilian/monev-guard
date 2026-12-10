@@ -20,5 +20,7 @@ export const db = drizzle(sql);
  * test via the global `beforeEach` registered in `test/setup.ts`.
  */
 export async function truncateAll(): Promise<void> {
-  await sql.unsafe('TRUNCATE TABLE refresh_tokens, users, system CASCADE');
+  await sql.unsafe(
+    'TRUNCATE TABLE log_rotation_entries, refresh_tokens, users, system CASCADE'
+  );
 }

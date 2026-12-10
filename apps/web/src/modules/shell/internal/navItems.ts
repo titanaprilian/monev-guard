@@ -1,34 +1,47 @@
 import {
+  BookMarked,
   FileText,
   LayoutGrid,
   UserCog,
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { isAdmin, type User } from '@repo/contracts';
+import { hasRole, type User, type UserRole } from '@repo/contracts';
 import { cn } from '@/lib/utils';
 
-export type NavRoute = '/' | '/form' | '/profile' | '/users';
+export type NavRoute = '/' | '/form' | '/profile' | '/users' | '/log-rotations';
 
 export interface NavItem {
   label: string;
   to: NavRoute;
   icon: LucideIcon;
-  adminOnly?: boolean;
+  requiredRole?: UserRole;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Overview', to: '/', icon: LayoutGrid },
   { label: 'Form Pattern', to: '/form', icon: FileText },
-  { label: 'User Management', to: '/users', icon: Users, adminOnly: true },
+  {
+    label: 'User Management',
+    to: '/users',
+    icon: Users,
+    requiredRole: 'admin',
+  },
+  {
+    label: 'Log Rotation',
+    to: '/log-rotations',
+    icon: BookMarked,
+    requiredRole: 'user',
+  },
   { label: 'Account & Sessions', to: '/profile', icon: UserCog },
 ];
 
 export function getVisibleNavItems(
   user: Pick<User, 'role'> | null | undefined
 ): readonly NavItem[] {
-  const admin = isAdmin(user);
-  return NAV_ITEMS.filter((item) => !item.adminOnly || admin);
+  return NAV_ITEMS.filter(
+    (item) => !item.requiredRole || hasRole(user, item.requiredRole)
+  );
 }
 
 export function isNavItemActive(pathname: string, to: NavRoute): boolean {
