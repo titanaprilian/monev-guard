@@ -4,9 +4,12 @@ import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  LastAdminDemotionError,
+  SelfDemotionNotAllowedError,
   UserNotFoundError,
   type ChangeUserPasswordInput,
   type CreateUserInput,
+  type UpdateUserInput,
   type User,
   type UserRole,
   type UsersService,
@@ -27,31 +30,81 @@ function parsePassword(rawPassword: unknown): string {
   return password;
 }
 
+function parseName(rawName: unknown): string {
+  const name = typeof rawName === 'string' ? rawName.trim() : '';
+  if (!name) {
+    throw new InvalidUserInputError('name is required');
+  }
+  return name;
+}
+
+function parseEmail(rawEmail: unknown): string {
+  const email =
+    typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+  if (!email || !EMAIL_PATTERN.test(email)) {
+    throw new InvalidUserInputError('valid email is required');
+  }
+  return email;
+}
+
+function parseRole(rawRole: unknown): UserRole {
+  if (rawRole !== 'admin' && rawRole !== 'user') {
+    throw new InvalidUserInputError('role must be admin or user');
+  }
+  return rawRole;
+}
+
 function parseCreateUserInput(input: CreateUserInput): {
   name: string;
   email: string;
   password: string;
   role: UserRole;
 } {
-  const name = typeof input.name === 'string' ? input.name.trim() : '';
-  if (!name) {
-    throw new InvalidUserInputError('name is required');
-  }
+  return {
+    name: parseName(input.name),
+    email: parseEmail(input.email),
+    password: parsePassword(input.password),
+    role: parseRole(input.role ?? 'user'),
+  };
+}
 
-  const email =
-    typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
-  if (!email || !EMAIL_PATTERN.test(email)) {
-    throw new InvalidUserInputError('valid email is required');
-  }
+function parseUpdateUserInput(input: UpdateUserInput): {
+  name: string;
+  email: string;
+  role: UserRole;
+} {
+  return {
+    name: parseName(input.name),
+    email: parseEmail(input.email),
+    role: parseRole(input.role),
+  };
+}
 
-  const password = parsePassword(input.password);
+type UserRowFields = Pick<User, 'id' | 'email' | 'role' | 'createdAt'> & {
+  name: string | null;
+};
 
-  const role = input.role ?? 'user';
-  if (role !== 'admin' && role !== 'user') {
-    throw new InvalidUserInputError('role must be admin or user');
-  }
+const toUser = (row: UserRowFields): User => ({
+  id: row.id,
+  name: row.name ?? undefined,
+  email: row.email,
+  role: row.role,
+  createdAt: row.createdAt,
+});
 
-  return { name, email, password, role };
+async function revokeActiveRefreshTokens<
+  THKT extends PgQueryResultHKT,
+  TSchema extends Record<string, unknown>,
+>(tx: PgDatabase<THKT, TSchema>, userId: string, now: Date): Promise<void> {
+  await tx
+    .update(refreshTokens)
+    .set({
+      revoked: true,
+      revokedAt: now,
+    })
+    .where(
+      and(eq(refreshTokens.userId, userId), eq(refreshTokens.revoked, false))
+    );
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -80,13 +133,7 @@ export function createUsersServiceInternal<
         .from(users)
         .orderBy(asc(users.createdAt));
 
-      return rows.map((row) => ({
-        id: row.id,
-        name: row.name ?? undefined,
-        email: row.email,
-        role: row.role,
-        createdAt: row.createdAt,
-      }));
+      return rows.map(toUser);
     },
 
     async createUser(input: CreateUserInput): Promise<User> {
@@ -124,19 +171,106 @@ export function createUsersServiceInternal<
           throw new Error('failed to create user');
         }
 
-        return {
-          id: created.id,
-          name: created.name ?? undefined,
-          email: created.email,
-          role: created.role,
-          createdAt: created.createdAt,
-        };
+        return toUser(created);
       } catch (err) {
         if (isUniqueViolation(err)) {
           throw new EmailAlreadyExistsError();
         }
         throw err;
       }
+    },
+
+    async updateUser(input: UpdateUserInput): Promise<User> {
+      const parsed = parseUpdateUserInput(input);
+      const now = new Date();
+
+      return db.transaction(async (tx) => {
+        const [target] = await tx
+          .select({
+            id: users.id,
+            name: users.name,
+            email: users.email,
+            role: users.role,
+            createdAt: users.createdAt,
+          })
+          .from(users)
+          .where(eq(users.id, input.userId));
+
+        if (!target) {
+          throw new UserNotFoundError();
+        }
+
+        if (target.role === 'admin' && parsed.role === 'user') {
+          if (input.actorUserId === input.userId) {
+            throw new SelfDemotionNotAllowedError();
+          }
+          const adminRows = await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.role, 'admin'))
+            .for('update');
+          if (adminRows.length <= 1) {
+            throw new LastAdminDemotionError();
+          }
+        }
+
+        const emailChanged = parsed.email !== target.email;
+        const roleChanged = parsed.role !== target.role;
+        if (emailChanged) {
+          const existing = await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.email, parsed.email));
+          if (existing.length > 0) {
+            throw new EmailAlreadyExistsError();
+          }
+        }
+
+        const shouldInvalidateSessions = emailChanged || roleChanged;
+        let updated:
+          | {
+              id: string;
+              name: string | null;
+              email: string;
+              role: UserRole;
+              createdAt: Date;
+            }
+          | undefined;
+
+        try {
+          [updated] = await tx
+            .update(users)
+            .set({
+              name: parsed.name,
+              email: parsed.email,
+              role: parsed.role,
+              ...(shouldInvalidateSessions ? { sessionsValidAfter: now } : {}),
+            })
+            .where(eq(users.id, input.userId))
+            .returning({
+              id: users.id,
+              name: users.name,
+              email: users.email,
+              role: users.role,
+              createdAt: users.createdAt,
+            });
+        } catch (err) {
+          if (isUniqueViolation(err)) {
+            throw new EmailAlreadyExistsError();
+          }
+          throw err;
+        }
+
+        if (!updated) {
+          throw new UserNotFoundError();
+        }
+
+        if (shouldInvalidateSessions) {
+          await revokeActiveRefreshTokens(tx, input.userId, now);
+        }
+
+        return toUser(updated);
+      });
     },
 
     async changeUserPassword(input: ChangeUserPasswordInput): Promise<void> {
@@ -160,18 +294,7 @@ export function createUsersServiceInternal<
           throw new UserNotFoundError();
         }
 
-        await tx
-          .update(refreshTokens)
-          .set({
-            revoked: true,
-            revokedAt: now,
-          })
-          .where(
-            and(
-              eq(refreshTokens.userId, input.userId),
-              eq(refreshTokens.revoked, false)
-            )
-          );
+        await revokeActiveRefreshTokens(tx, input.userId, now);
       });
     },
   };

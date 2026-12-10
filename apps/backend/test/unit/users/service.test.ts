@@ -3,6 +3,8 @@ import type { DbClient } from '@repo/db';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  LastAdminDemotionError,
+  SelfDemotionNotAllowedError,
   UserNotFoundError,
 } from '@repo/contracts';
 import { createUsersService } from '../../../src/modules/users';
@@ -260,6 +262,293 @@ describe('UsersService (unit)', () => {
     expect(updateCalls[1]).toMatchObject({
       revoked: true,
     });
+    expect(updateCalls[1]?.revokedAt).toBeInstanceOf(Date);
+  });
+
+  it('throws InvalidUserInputError when updating user with empty name, malformed email, or invalid role', async () => {
+    const mockDb = {} as unknown as DbClient;
+    const service = createUsersService(mockDb);
+
+    await expect(
+      service.updateUser({
+        userId: 'u-1',
+        actorUserId: 'admin-1',
+        name: '   ',
+        email: 'valid@example.com',
+        role: 'user',
+      })
+    ).rejects.toBeInstanceOf(InvalidUserInputError);
+
+    await expect(
+      service.updateUser({
+        userId: 'u-1',
+        actorUserId: 'admin-1',
+        name: 'Valid Name',
+        email: 'bad-email',
+        role: 'user',
+      })
+    ).rejects.toBeInstanceOf(InvalidUserInputError);
+
+    await expect(
+      service.updateUser({
+        userId: 'u-1',
+        actorUserId: 'admin-1',
+        name: 'Valid Name',
+        email: 'valid@example.com',
+        role: 'owner' as 'admin',
+      })
+    ).rejects.toBeInstanceOf(InvalidUserInputError);
+  });
+
+  it('throws UserNotFoundError when updating a nonexistent user', async () => {
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue([]),
+      }),
+    });
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select })
+    );
+    const service = createUsersService({ transaction } as unknown as DbClient);
+
+    await expect(
+      service.updateUser({
+        userId: 'missing',
+        actorUserId: 'admin-1',
+        name: 'Valid Name',
+        email: 'valid@example.com',
+        role: 'user',
+      })
+    ).rejects.toBeInstanceOf(UserNotFoundError);
+  });
+
+  it('throws SelfDemotionNotAllowedError when admin tries to demote themselves', async () => {
+    const targetRow = {
+      id: 'admin-1',
+      name: 'Admin One',
+      email: 'admin@example.com',
+      role: 'admin' as const,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue([targetRow]),
+      }),
+    });
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select })
+    );
+    const service = createUsersService({ transaction } as unknown as DbClient);
+
+    await expect(
+      service.updateUser({
+        userId: 'admin-1',
+        actorUserId: 'admin-1',
+        name: 'Admin One',
+        email: 'admin@example.com',
+        role: 'user',
+      })
+    ).rejects.toBeInstanceOf(SelfDemotionNotAllowedError);
+  });
+
+  it('throws LastAdminDemotionError when demoting the last remaining admin', async () => {
+    const targetRow = {
+      id: 'admin-2',
+      name: 'Admin Two',
+      email: 'admin2@example.com',
+      role: 'admin' as const,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    let selectCall = 0;
+    const select = vi.fn().mockImplementation(() => {
+      const idx = selectCall++;
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockImplementation(() => {
+            if (idx === 0) {
+              return Promise.resolve([targetRow]);
+            }
+            return {
+              for: vi.fn().mockResolvedValue([{ id: 'admin-2' }]),
+            };
+          }),
+        }),
+      };
+    });
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select })
+    );
+    const service = createUsersService({ transaction } as unknown as DbClient);
+
+    await expect(
+      service.updateUser({
+        userId: 'admin-2',
+        actorUserId: 'admin-1',
+        name: 'Admin Two',
+        email: 'admin2@example.com',
+        role: 'user',
+      })
+    ).rejects.toBeInstanceOf(LastAdminDemotionError);
+  });
+
+  it('throws EmailAlreadyExistsError when changing email to an existing account email', async () => {
+    const targetRow = {
+      id: 'u-1',
+      name: 'User One',
+      email: 'one@example.com',
+      role: 'user' as const,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    let selectCall = 0;
+    const select = vi.fn().mockImplementation(() => {
+      const idx = selectCall++;
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi
+            .fn()
+            .mockResolvedValue(idx === 0 ? [targetRow] : [{ id: 'u-other' }]),
+        }),
+      };
+    });
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select })
+    );
+    const service = createUsersService({ transaction } as unknown as DbClient);
+
+    await expect(
+      service.updateUser({
+        userId: 'u-1',
+        actorUserId: 'admin-1',
+        name: 'User One',
+        email: 'Two@Example.com',
+        role: 'user',
+      })
+    ).rejects.toBeInstanceOf(EmailAlreadyExistsError);
+  });
+
+  it('updates name only without touching sessionsValidAfter or revoking refresh tokens', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    const targetRow = {
+      id: 'u-1',
+      name: 'Old Name',
+      email: 'user@example.com',
+      role: 'user' as const,
+      createdAt,
+    };
+    const updateCalls: Array<Record<string, unknown>> = [];
+
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue([targetRow]),
+      }),
+    });
+    const update = vi.fn().mockImplementation(() => ({
+      set: vi.fn().mockImplementation((values: Record<string, unknown>) => {
+        updateCalls.push(values);
+        return {
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([
+              {
+                id: 'u-1',
+                name: values.name,
+                email: values.email,
+                role: values.role,
+                createdAt,
+              },
+            ]),
+          }),
+        };
+      }),
+    }));
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select, update })
+    );
+
+    const service = createUsersService({ transaction } as unknown as DbClient);
+    const updated = await service.updateUser({
+      userId: 'u-1',
+      actorUserId: 'admin-1',
+      name: '  New Name  ',
+      email: 'USER@EXAMPLE.COM',
+      role: 'user',
+    });
+
+    expect(updated).toEqual({
+      id: 'u-1',
+      name: 'New Name',
+      email: 'user@example.com',
+      role: 'user',
+      createdAt,
+    });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(updateCalls[0]).not.toHaveProperty('sessionsValidAfter');
+  });
+
+  it('updates sessionsValidAfter and revokes active refresh tokens when email or role changes', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    const targetRow = {
+      id: 'u-1',
+      name: 'User One',
+      email: 'old@example.com',
+      role: 'user' as const,
+      createdAt,
+    };
+    const updateCalls: Array<Record<string, unknown>> = [];
+    let selectCall = 0;
+    let updateCall = 0;
+
+    const select = vi.fn().mockImplementation(() => {
+      const idx = selectCall++;
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(idx === 0 ? [targetRow] : []),
+        }),
+      };
+    });
+    const update = vi.fn().mockImplementation(() => {
+      const idx = updateCall++;
+      return {
+        set: vi.fn().mockImplementation((values: Record<string, unknown>) => {
+          updateCalls.push(values);
+          if (idx === 0) {
+            return {
+              where: vi.fn().mockReturnValue({
+                returning: vi.fn().mockResolvedValue([
+                  {
+                    id: 'u-1',
+                    name: values.name,
+                    email: values.email,
+                    role: values.role,
+                    createdAt,
+                  },
+                ]),
+              }),
+            };
+          }
+          return {
+            where: vi.fn().mockResolvedValue(undefined),
+          };
+        }),
+      };
+    });
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select, update })
+    );
+
+    const service = createUsersService({ transaction } as unknown as DbClient);
+    const updated = await service.updateUser({
+      userId: 'u-1',
+      actorUserId: 'admin-1',
+      name: 'User One',
+      email: 'new@example.com',
+      role: 'admin',
+    });
+
+    expect(updated.email).toBe('new@example.com');
+    expect(updated.role).toBe('admin');
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(updateCalls[0]?.sessionsValidAfter).toBeInstanceOf(Date);
+    expect(updateCalls[1]).toMatchObject({ revoked: true });
     expect(updateCalls[1]?.revokedAt).toBeInstanceOf(Date);
   });
 });

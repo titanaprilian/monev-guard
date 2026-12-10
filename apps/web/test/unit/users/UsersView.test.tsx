@@ -1,13 +1,24 @@
 import { renderWithProviders, screen, waitFor } from '../../utils';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from '@repo/contracts';
 import { UsersView } from '@/modules/users';
 
 const mockUsersGet = vi.fn();
 const mockUsersPost = vi.fn();
+const mockUserPatch = vi.fn();
 const mockUserPasswordPatch = vi.fn();
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
+const mockCheckAuth = vi.fn();
+let mockAuthUser: User | null = null;
+
+vi.mock('@/modules/auth', () => ({
+  useAuth: () => ({
+    user: mockAuthUser,
+    checkAuth: mockCheckAuth,
+  }),
+}));
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -22,6 +33,7 @@ vi.mock('@/lib/api', () => ({
             return target[prop];
           }
           return {
+            patch: (body: unknown) => mockUserPatch(String(prop), body),
             password: {
               patch: (body: unknown) =>
                 mockUserPasswordPatch(String(prop), body),
@@ -48,6 +60,7 @@ vi.mock('sonner', async () => {
 describe('UsersView', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mockAuthUser = null;
   });
 
   it('renders loading state while fetching users', () => {
@@ -477,5 +490,201 @@ describe('UsersView', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+
+  it('opens Edit User dialog prefilled, validates input, updates user, shows toast, and reloads directory', async () => {
+    const user = userEvent.setup();
+    const initialUsers = [
+      {
+        id: 'u-1',
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        role: 'admin' as const,
+        createdAt: '2026-01-15T00:00:00.000Z',
+      },
+      {
+        id: 'u-2',
+        name: 'Bob Builder',
+        email: 'bob@example.com',
+        role: 'user' as const,
+        createdAt: '2026-02-20T00:00:00.000Z',
+      },
+    ];
+    const updatedUsers = [
+      initialUsers[0],
+      {
+        id: 'u-2',
+        name: 'Robert Builder',
+        email: 'robert@example.com',
+        role: 'admin' as const,
+        createdAt: '2026-02-20T00:00:00.000Z',
+      },
+    ];
+
+    mockUsersGet
+      .mockResolvedValueOnce({ data: { data: initialUsers }, error: null })
+      .mockResolvedValueOnce({ data: { data: updatedUsers }, error: null });
+    mockUserPatch.mockResolvedValue({
+      data: { data: updatedUsers[1] },
+      error: null,
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Bob Builder');
+
+    const editButtons = screen.getAllByRole('button', { name: /^edit$/i });
+    await user.click(editButtons[1]!);
+
+    const nameInput = screen.getByLabelText(/^name$/i);
+    const emailInput = screen.getByLabelText(/^email$/i);
+    const roleSelect = screen.getByLabelText(/^role$/i);
+
+    expect(nameInput).toHaveValue('Bob Builder');
+    expect(emailInput).toHaveValue('bob@example.com');
+    expect(roleSelect).toHaveValue('user');
+    expect(roleSelect).not.toBeDisabled();
+
+    await user.clear(nameInput);
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    expect(await screen.findByText(/name is required/i)).toBeInTheDocument();
+    expect(mockUserPatch).not.toHaveBeenCalled();
+
+    await user.type(nameInput, 'Robert Builder');
+    await user.clear(emailInput);
+    await user.type(emailInput, 'robert@example.com');
+    await user.selectOptions(roleSelect, 'admin');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(mockUserPatch).toHaveBeenCalledWith('u-2', {
+        name: 'Robert Builder',
+        email: 'robert@example.com',
+        role: 'admin',
+      });
+    });
+
+    expect(mockToastSuccess).toHaveBeenCalledWith(
+      'User robert@example.com updated.'
+    );
+    expect(await screen.findByText('Robert Builder')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('displays server error alert when Edit User fails and keeps dialog open', async () => {
+    const user = userEvent.setup();
+    mockUsersGet.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 'u-2',
+            name: 'Bob Builder',
+            email: 'bob@example.com',
+            role: 'user',
+            createdAt: '2026-02-20T00:00:00.000Z',
+          },
+        ],
+      },
+      error: null,
+    });
+    mockUserPatch.mockResolvedValue({
+      data: null,
+      error: {
+        status: 409,
+        value: {
+          error: {
+            code: 'EMAIL_ALREADY_EXISTS',
+            message: 'email already exists',
+          },
+        },
+      },
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Bob Builder');
+
+    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /email already exists/i
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('disables role selector when editing signed-in admin and refreshes auth state on self-edit', async () => {
+    const user = userEvent.setup();
+    mockAuthUser = {
+      id: 'u-1',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      role: 'admin',
+      createdAt: new Date('2026-01-15T00:00:00.000Z'),
+    };
+    mockUsersGet
+      .mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              id: 'u-1',
+              name: 'Ada Lovelace',
+              email: 'ada@example.com',
+              role: 'admin',
+              createdAt: '2026-01-15T00:00:00.000Z',
+            },
+          ],
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              id: 'u-1',
+              name: 'Ada Byron',
+              email: 'ada@example.com',
+              role: 'admin',
+              createdAt: '2026-01-15T00:00:00.000Z',
+            },
+          ],
+        },
+        error: null,
+      });
+    mockUserPatch.mockResolvedValue({
+      data: {
+        data: {
+          id: 'u-1',
+          name: 'Ada Byron',
+          email: 'ada@example.com',
+          role: 'admin',
+          createdAt: '2026-01-15T00:00:00.000Z',
+        },
+      },
+      error: null,
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Ada Lovelace');
+
+    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+
+    const roleSelect = screen.getByLabelText(/^role$/i);
+    expect(roleSelect).toBeDisabled();
+
+    const nameInput = screen.getByLabelText(/^name$/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Ada Byron');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(mockUserPatch).toHaveBeenCalledWith('u-1', {
+        name: 'Ada Byron',
+        email: 'ada@example.com',
+        role: 'admin',
+      });
+    });
+    expect(mockCheckAuth).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Ada Byron')).toBeInTheDocument();
   });
 });
