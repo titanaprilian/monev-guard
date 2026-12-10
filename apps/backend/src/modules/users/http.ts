@@ -2,7 +2,9 @@ import { Elysia, t } from 'elysia';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  LastAdminDeletionError,
   LastAdminDemotionError,
+  SelfDeletionNotAllowedError,
   SelfDemotionNotAllowedError,
   UserNotFoundError,
   type UserRole,
@@ -17,19 +19,28 @@ import {
 import { requireAdmin } from '../authentication';
 import { createUsersServiceInternal } from './internal/users-service';
 
+const USER_ERROR_STATUS_MAP: ReadonlyArray<
+  readonly [number, ReadonlyArray<new (...args: never[]) => Error>]
+> = [
+  [400, [InvalidUserInputError]],
+  [404, [UserNotFoundError]],
+  [
+    409,
+    [
+      EmailAlreadyExistsError,
+      SelfDemotionNotAllowedError,
+      LastAdminDemotionError,
+      SelfDeletionNotAllowedError,
+      LastAdminDeletionError,
+    ],
+  ],
+];
+
 function handleUsersRouteError(set: ResponseSetLike, err: unknown) {
-  if (err instanceof InvalidUserInputError) {
-    return errorResponse(set, 400, err);
-  }
-  if (err instanceof UserNotFoundError) {
-    return errorResponse(set, 404, err);
-  }
-  if (
-    err instanceof EmailAlreadyExistsError ||
-    err instanceof SelfDemotionNotAllowedError ||
-    err instanceof LastAdminDemotionError
-  ) {
-    return errorResponse(set, 409, err);
+  for (const [status, errorClasses] of USER_ERROR_STATUS_MAP) {
+    if (errorClasses.some((ErrorClass) => err instanceof ErrorClass)) {
+      return errorResponse(set, status, err as Error);
+    }
   }
   throw err;
 }
@@ -134,5 +145,21 @@ export const usersRoutes = (options: UsersRoutesOptions) => {
           password: t.Optional(t.String()),
         }),
       }
-    );
+    )
+    .delete('/users/:id', async ({ params, headers, set }) => {
+      const guard = await requireAdmin(options.db, { headers, set });
+      if (!guard.ok) {
+        return guard.response;
+      }
+
+      try {
+        await usersService.deleteUser({
+          userId: params.id,
+          actorUserId: guard.user.id,
+        });
+        return successResponse({ success: true });
+      } catch (err) {
+        return handleUsersRouteError(set, err);
+      }
+    });
 };

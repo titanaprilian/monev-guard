@@ -6,6 +6,8 @@ import {
   ForbiddenError,
   InvalidCredentialsError,
   InvalidRegistrationInputError,
+  LastAdminDeletionError,
+  SelfDeletionNotAllowedError,
   UnauthorizedError,
   UserNotFoundError,
   hasRole,
@@ -58,6 +60,20 @@ describe('auth contract errors', () => {
 
     const notFoundCustom = new UserNotFoundError('missing user');
     expect(notFoundCustom.message).toBe('missing user');
+
+    const selfDeleteDefault = new SelfDeletionNotAllowedError();
+    expect(selfDeleteDefault).toBeInstanceOf(Error);
+    expect(selfDeleteDefault.name).toBe('SelfDeletionNotAllowedError');
+    expect(selfDeleteDefault.message).toBe(
+      'cannot delete your own admin account'
+    );
+
+    const lastAdminDeleteDefault = new LastAdminDeletionError();
+    expect(lastAdminDeleteDefault).toBeInstanceOf(Error);
+    expect(lastAdminDeleteDefault.name).toBe('LastAdminDeletionError');
+    expect(lastAdminDeleteDefault.message).toBe(
+      'cannot delete the last remaining administrator'
+    );
   });
 });
 

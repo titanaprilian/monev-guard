@@ -50,6 +50,11 @@ export type UpdateUserInput = {
   role: UserRole;
 };
 
+export type DeleteUserInput = {
+  userId: string;
+  actorUserId: string;
+};
+
 export type RefreshTokenInput = {
   refreshToken: string;
 };
@@ -138,6 +143,22 @@ export class LastAdminDemotionError extends Error {
   }
 }
 
+export class SelfDeletionNotAllowedError extends Error {
+  constructor(message: string = 'cannot delete your own admin account') {
+    super(message);
+    this.name = 'SelfDeletionNotAllowedError';
+  }
+}
+
+export class LastAdminDeletionError extends Error {
+  constructor(
+    message: string = 'cannot delete the last remaining administrator'
+  ) {
+    super(message);
+    this.name = 'LastAdminDeletionError';
+  }
+}
+
 export interface AuthenticationService {
   verifyCredentials(input: VerifyCredentialsInput): Promise<AuthResult>;
   getUserProfile(userId: string): Promise<User>;
@@ -151,4 +172,5 @@ export interface UsersService {
   createUser(input: CreateUserInput): Promise<User>;
   updateUser(input: UpdateUserInput): Promise<User>;
   changeUserPassword(input: ChangeUserPasswordInput): Promise<void>;
+  deleteUser(input: DeleteUserInput): Promise<void>;
 }

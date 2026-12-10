@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/modules/auth';
 import { AddUserDialog } from './AddUserDialog';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
+import { DeleteUserDialog } from './DeleteUserDialog';
 import { EditUserDialog } from './EditUserDialog';
 import { useUsersDirectory } from './useUsersDirectory';
 
@@ -121,41 +122,49 @@ export function UsersView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
-                {state.users.map((entry) => (
-                  <tr key={entry.id} className="hover-bg">
-                    <td className="px-4 py-2.5 font-medium text-fg">
-                      {entry.name || 'N/A'}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs mono text-fg">
-                      {entry.email}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium mono ${ROLE_BADGE_STYLES[entry.role]}`}
-                      >
-                        {entry.role}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 text-right text-xs mono tabular-nums text-muted">
-                      {formatCreatedDate(entry.createdAt)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        <EditUserDialog
-                          user={entry}
-                          isSelf={currentUser?.id === entry.id}
-                          onUserUpdated={async () => {
-                            await reload();
-                            if (currentUser?.id === entry.id) {
-                              await checkAuth();
-                            }
-                          }}
-                        />
-                        <ChangePasswordDialog user={entry} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {state.users.map((entry) => {
+                  const isSelf = currentUser?.id === entry.id;
+                  return (
+                    <tr key={entry.id} className="hover-bg">
+                      <td className="px-4 py-2.5 font-medium text-fg">
+                        {entry.name || 'N/A'}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs mono text-fg">
+                        {entry.email}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium mono ${ROLE_BADGE_STYLES[entry.role]}`}
+                        >
+                          {entry.role}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-xs mono tabular-nums text-muted">
+                        {formatCreatedDate(entry.createdAt)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <EditUserDialog
+                            user={entry}
+                            isSelf={isSelf}
+                            onUserUpdated={async () => {
+                              await reload();
+                              if (isSelf) {
+                                await checkAuth();
+                              }
+                            }}
+                          />
+                          <ChangePasswordDialog user={entry} />
+                          <DeleteUserDialog
+                            user={entry}
+                            isSelf={isSelf}
+                            onUserDeleted={reload}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

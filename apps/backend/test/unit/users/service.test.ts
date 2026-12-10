@@ -3,7 +3,9 @@ import type { DbClient } from '@repo/db';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  LastAdminDeletionError,
   LastAdminDemotionError,
+  SelfDeletionNotAllowedError,
   SelfDemotionNotAllowedError,
   UserNotFoundError,
 } from '@repo/contracts';
@@ -550,5 +552,126 @@ describe('UsersService (unit)', () => {
     expect(updateCalls[0]?.sessionsValidAfter).toBeInstanceOf(Date);
     expect(updateCalls[1]).toMatchObject({ revoked: true });
     expect(updateCalls[1]?.revokedAt).toBeInstanceOf(Date);
+  });
+
+  it('deleteUser throws UserNotFoundError when target user does not exist', async () => {
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          orderBy: vi.fn().mockReturnValue({
+            for: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      }),
+    });
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select })
+    );
+
+    const service = createUsersService({ transaction } as unknown as DbClient);
+
+    await expect(
+      service.deleteUser({
+        userId: 'missing-id',
+        actorUserId: 'admin-1',
+      })
+    ).rejects.toThrow(UserNotFoundError);
+  });
+
+  it('deleteUser throws SelfDeletionNotAllowedError without opening a transaction', async () => {
+    const transaction = vi.fn();
+
+    const service = createUsersService({ transaction } as unknown as DbClient);
+
+    await expect(
+      service.deleteUser({
+        userId: 'admin-1',
+        actorUserId: 'admin-1',
+      })
+    ).rejects.toThrow(SelfDeletionNotAllowedError);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('deleteUser throws LastAdminDeletionError when deleting the only remaining admin', async () => {
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          orderBy: vi.fn().mockReturnValue({
+            for: vi.fn().mockResolvedValue([{ id: 'admin-2', role: 'admin' }]),
+          }),
+        }),
+      }),
+    });
+    const del = vi.fn();
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select, delete: del })
+    );
+
+    const service = createUsersService({ transaction } as unknown as DbClient);
+
+    await expect(
+      service.deleteUser({
+        userId: 'admin-2',
+        actorUserId: 'admin-1',
+      })
+    ).rejects.toThrow(LastAdminDeletionError);
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('deleteUser removes refreshTokens and user atomically for regular user', async () => {
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          orderBy: vi.fn().mockReturnValue({
+            for: vi.fn().mockResolvedValue([
+              { id: 'admin-1', role: 'admin' },
+              { id: 'u-1', role: 'user' },
+            ]),
+          }),
+        }),
+      }),
+    });
+    const del = vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue(undefined),
+    });
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select, delete: del })
+    );
+
+    const service = createUsersService({ transaction } as unknown as DbClient);
+    await expect(
+      service.deleteUser({ userId: 'u-1', actorUserId: 'admin-1' })
+    ).resolves.toBeUndefined();
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(del).toHaveBeenCalledTimes(2);
+  });
+
+  it('deleteUser allows deleting an admin when another admin exists', async () => {
+    const select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          orderBy: vi.fn().mockReturnValue({
+            for: vi.fn().mockResolvedValue([
+              { id: 'admin-1', role: 'admin' },
+              { id: 'admin-2', role: 'admin' },
+            ]),
+          }),
+        }),
+      }),
+    });
+    const del = vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue(undefined),
+    });
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ select, delete: del })
+    );
+
+    const service = createUsersService({ transaction } as unknown as DbClient);
+    await expect(
+      service.deleteUser({ userId: 'admin-2', actorUserId: 'admin-1' })
+    ).resolves.toBeUndefined();
+
+    expect(del).toHaveBeenCalledTimes(2);
   });
 });
