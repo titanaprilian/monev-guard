@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, or } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  LastAdminDeletionError,
   LastAdminDemotionError,
+  SelfDeletionNotAllowedError,
   SelfDemotionNotAllowedError,
   UserNotFoundError,
   type ChangeUserPasswordInput,
   type CreateUserInput,
+  type DeleteUserInput,
   type UpdateUserInput,
   type User,
   type UserRole,
@@ -105,6 +108,20 @@ async function revokeActiveRefreshTokens<
     .where(
       and(eq(refreshTokens.userId, userId), eq(refreshTokens.revoked, false))
     );
+}
+
+async function assertNotLastAdmin<
+  THKT extends PgQueryResultHKT,
+  TSchema extends Record<string, unknown>,
+>(tx: PgDatabase<THKT, TSchema>, errorFactory: () => Error): Promise<void> {
+  const adminRows = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.role, 'admin'))
+    .for('update');
+  if (adminRows.length <= 1) {
+    throw errorFactory();
+  }
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -204,14 +221,7 @@ export function createUsersServiceInternal<
           if (input.actorUserId === input.userId) {
             throw new SelfDemotionNotAllowedError();
           }
-          const adminRows = await tx
-            .select({ id: users.id })
-            .from(users)
-            .where(eq(users.role, 'admin'))
-            .for('update');
-          if (adminRows.length <= 1) {
-            throw new LastAdminDemotionError();
-          }
+          await assertNotLastAdmin(tx, () => new LastAdminDemotionError());
         }
 
         const emailChanged = parsed.email !== target.email;
@@ -295,6 +305,44 @@ export function createUsersServiceInternal<
         }
 
         await revokeActiveRefreshTokens(tx, input.userId, now);
+      });
+    },
+
+    async deleteUser(input: DeleteUserInput): Promise<void> {
+      if (input.actorUserId === input.userId) {
+        throw new SelfDeletionNotAllowedError();
+      }
+
+      await db.transaction(async (tx) => {
+        const lockedRows = await tx
+          .select({
+            id: users.id,
+            role: users.role,
+          })
+          .from(users)
+          .where(or(eq(users.id, input.userId), eq(users.role, 'admin')))
+          .orderBy(asc(users.id))
+          .for('update');
+
+        const target = lockedRows.find((row) => row.id === input.userId);
+        if (!target) {
+          throw new UserNotFoundError();
+        }
+
+        if (target.role === 'admin') {
+          const adminCount = lockedRows.filter(
+            (row) => row.role === 'admin'
+          ).length;
+          if (adminCount <= 1) {
+            throw new LastAdminDeletionError();
+          }
+        }
+
+        await tx
+          .delete(refreshTokens)
+          .where(eq(refreshTokens.userId, input.userId));
+
+        await tx.delete(users).where(eq(users.id, input.userId));
       });
     },
   };

@@ -8,6 +8,7 @@ const mockUsersGet = vi.fn();
 const mockUsersPost = vi.fn();
 const mockUserPatch = vi.fn();
 const mockUserPasswordPatch = vi.fn();
+const mockUserDelete = vi.fn();
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
 const mockCheckAuth = vi.fn();
@@ -34,6 +35,7 @@ vi.mock('@/lib/api', () => ({
           }
           return {
             patch: (body: unknown) => mockUserPatch(String(prop), body),
+            delete: () => mockUserDelete(String(prop)),
             password: {
               patch: (body: unknown) =>
                 mockUserPasswordPatch(String(prop), body),
@@ -686,5 +688,228 @@ describe('UsersView', () => {
     });
     expect(mockCheckAuth).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Ada Byron')).toBeInTheDocument();
+  });
+
+  it('disables Delete button for signed-in admin row and enables it for other users', async () => {
+    mockAuthUser = {
+      id: 'u-1',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      role: 'admin',
+      createdAt: new Date('2026-01-15T00:00:00.000Z'),
+    };
+    mockUsersGet.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 'u-1',
+            name: 'Ada Lovelace',
+            email: 'ada@example.com',
+            role: 'admin',
+            createdAt: '2026-01-15T00:00:00.000Z',
+          },
+          {
+            id: 'u-2',
+            name: 'Bob Builder',
+            email: 'bob@example.com',
+            role: 'user',
+            createdAt: '2026-02-20T00:00:00.000Z',
+          },
+        ],
+      },
+      error: null,
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Ada Lovelace');
+
+    const deleteButtons = screen.getAllByRole('button', { name: /^delete$/i });
+    expect(deleteButtons).toHaveLength(2);
+    expect(deleteButtons[0]).toBeDisabled();
+    expect(deleteButtons[1]).toBeEnabled();
+  });
+
+  it('opens confirmation dialog, shows loading state, deletes user, shows toast, and reloads directory', async () => {
+    const user = userEvent.setup();
+    mockAuthUser = {
+      id: 'u-1',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      role: 'admin',
+      createdAt: new Date('2026-01-15T00:00:00.000Z'),
+    };
+    mockUsersGet
+      .mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              id: 'u-1',
+              name: 'Ada Lovelace',
+              email: 'ada@example.com',
+              role: 'admin',
+              createdAt: '2026-01-15T00:00:00.000Z',
+            },
+            {
+              id: 'u-2',
+              name: 'Bob Builder',
+              email: 'bob@example.com',
+              role: 'user',
+              createdAt: '2026-02-20T00:00:00.000Z',
+            },
+          ],
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              id: 'u-1',
+              name: 'Ada Lovelace',
+              email: 'ada@example.com',
+              role: 'admin',
+              createdAt: '2026-01-15T00:00:00.000Z',
+            },
+          ],
+        },
+        error: null,
+      });
+
+    let resolveDelete: ((value: unknown) => void) | undefined;
+    mockUserDelete.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDelete = resolve;
+      })
+    );
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Bob Builder');
+
+    const deleteButtons = screen.getAllByRole('button', { name: /^delete$/i });
+    await user.click(deleteButtons[1]!);
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Bob Builder');
+    expect(dialog).toHaveTextContent('bob@example.com');
+    expect(dialog).toHaveTextContent(/permanent/i);
+    expect(dialog).toHaveTextContent(/revokes active sessions/i);
+
+    await user.click(screen.getByRole('button', { name: /delete user/i }));
+    expect(
+      screen.getByRole('button', { name: /deleting\.\.\./i })
+    ).toBeDisabled();
+
+    resolveDelete?.({ data: { data: { success: true } }, error: null });
+
+    await waitFor(() => {
+      expect(mockUserDelete).toHaveBeenCalledWith('u-2');
+      expect(mockToastSuccess).toHaveBeenCalledWith(
+        expect.stringMatching(/bob@example\.com/i)
+      );
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Bob Builder')).not.toBeInTheDocument();
+    });
+  });
+
+  it('displays server error inside delete confirmation dialog and keeps it open', async () => {
+    const user = userEvent.setup();
+    mockAuthUser = {
+      id: 'u-1',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      role: 'admin',
+      createdAt: new Date('2026-01-15T00:00:00.000Z'),
+    };
+    mockUsersGet.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 'u-1',
+            name: 'Ada Lovelace',
+            email: 'ada@example.com',
+            role: 'admin',
+            createdAt: '2026-01-15T00:00:00.000Z',
+          },
+          {
+            id: 'u-2',
+            name: 'Bob Builder',
+            email: 'bob@example.com',
+            role: 'admin',
+            createdAt: '2026-02-20T00:00:00.000Z',
+          },
+        ],
+      },
+      error: null,
+    });
+    mockUserDelete.mockResolvedValue({
+      data: null,
+      error: {
+        status: 409,
+        value: {
+          error: {
+            code: 'LAST_ADMIN_DELETION',
+            message: 'cannot delete the last remaining administrator',
+          },
+        },
+      },
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Bob Builder');
+
+    const deleteButtons = screen.getAllByRole('button', { name: /^delete$/i });
+    await user.click(deleteButtons[1]!);
+    await user.click(screen.getByRole('button', { name: /delete user/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /cannot delete the last remaining administrator/i
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('closes delete confirmation dialog on cancel without calling delete API', async () => {
+    const user = userEvent.setup();
+    mockAuthUser = {
+      id: 'u-1',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      role: 'admin',
+      createdAt: new Date('2026-01-15T00:00:00.000Z'),
+    };
+    mockUsersGet.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 'u-1',
+            name: 'Ada Lovelace',
+            email: 'ada@example.com',
+            role: 'admin',
+            createdAt: '2026-01-15T00:00:00.000Z',
+          },
+          {
+            id: 'u-2',
+            name: 'Bob Builder',
+            email: 'bob@example.com',
+            role: 'user',
+            createdAt: '2026-02-20T00:00:00.000Z',
+          },
+        ],
+      },
+      error: null,
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Bob Builder');
+
+    const deleteButtons = screen.getAllByRole('button', { name: /^delete$/i });
+    await user.click(deleteButtons[1]!);
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockUserDelete).not.toHaveBeenCalled();
   });
 });

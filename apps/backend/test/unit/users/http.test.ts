@@ -4,7 +4,9 @@ import type { DbClient } from '@repo/db';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  LastAdminDeletionError,
   LastAdminDemotionError,
+  SelfDeletionNotAllowedError,
   SelfDemotionNotAllowedError,
   UserNotFoundError,
   type UsersService,
@@ -55,6 +57,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       createUser: vi.fn(),
       updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
+      deleteUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
 
@@ -76,6 +79,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       createUser: vi.fn(),
       updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
+      deleteUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-1', 'admin');
@@ -112,6 +116,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       createUser: vi.fn(),
       updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
+      deleteUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-admin', 'admin');
@@ -142,6 +147,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       createUser: vi.fn(),
       updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
+      deleteUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
 
@@ -173,6 +179,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       createUser: vi.fn(),
       updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
+      deleteUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-1', 'admin');
@@ -223,6 +230,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       createUser,
       updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
+      deleteUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-admin', 'admin');
@@ -309,6 +317,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       createUser: vi.fn(),
       updateUser: vi.fn(),
       changeUserPassword,
+      deleteUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-admin', 'admin');
@@ -399,6 +408,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       createUser: vi.fn(),
       updateUser,
       changeUserPassword: vi.fn(),
+      deleteUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-admin', 'admin');
@@ -534,5 +544,123 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     expect(
       ((await lastAdminRes.json()) as { error: { code: string } }).error.code
     ).toBe('LAST_ADMIN_DEMOTION');
+  });
+
+  it('DELETE /users/:id requires admin and maps domain errors to 404/409', async () => {
+    const dbUnauth = makeMockDbForGuard(null);
+    const deleteUser = vi.fn();
+    const unauthApp = usersRoutes({
+      db: dbUnauth,
+      usersService: {
+        listUsers: vi.fn(),
+        createUser: vi.fn(),
+        updateUser: vi.fn(),
+        changeUserPassword: vi.fn(),
+        deleteUser,
+      },
+    });
+    const unauthRes = await unauthApp.handle(
+      new Request('http://localhost/users/u-2', { method: 'DELETE' })
+    );
+    expect(unauthRes.status).toBe(401);
+    expect(deleteUser).not.toHaveBeenCalled();
+
+    const dbUser = makeMockDbForGuard({
+      id: 'u-regular',
+      name: 'Regular',
+      email: 'regular@example.com',
+      role: 'user',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    const regularApp = usersRoutes({
+      db: dbUser,
+      usersService: {
+        listUsers: vi.fn(),
+        createUser: vi.fn(),
+        updateUser: vi.fn(),
+        changeUserPassword: vi.fn(),
+        deleteUser,
+      },
+    });
+    const regularToken = signToken('u-regular', 'user');
+    const forbiddenRes = await regularApp.handle(
+      new Request('http://localhost/users/u-2', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${regularToken}` },
+      })
+    );
+    expect(forbiddenRes.status).toBe(403);
+    expect(deleteUser).not.toHaveBeenCalled();
+
+    const dbAdmin = makeMockDbForGuard({
+      id: 'u-admin',
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    const deleteUserAdmin = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new UserNotFoundError())
+      .mockRejectedValueOnce(new SelfDeletionNotAllowedError())
+      .mockRejectedValueOnce(new LastAdminDeletionError());
+    const adminApp = usersRoutes({
+      db: dbAdmin,
+      usersService: {
+        listUsers: vi.fn(),
+        createUser: vi.fn(),
+        updateUser: vi.fn(),
+        changeUserPassword: vi.fn(),
+        deleteUser: deleteUserAdmin,
+      },
+    });
+    const token = signToken('u-admin', 'admin');
+
+    const okRes = await adminApp.handle(
+      new Request('http://localhost/users/u-2', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    );
+    expect(okRes.status).toBe(200);
+    expect(await okRes.json()).toEqual({ data: { success: true } });
+    expect(deleteUserAdmin).toHaveBeenCalledWith({
+      userId: 'u-2',
+      actorUserId: 'u-admin',
+    });
+
+    const notFoundRes = await adminApp.handle(
+      new Request('http://localhost/users/missing', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    );
+    expect(notFoundRes.status).toBe(404);
+    expect(
+      ((await notFoundRes.json()) as { error: { code: string } }).error.code
+    ).toBe('USER_NOT_FOUND');
+
+    const selfRes = await adminApp.handle(
+      new Request('http://localhost/users/u-admin', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    );
+    expect(selfRes.status).toBe(409);
+    expect(
+      ((await selfRes.json()) as { error: { code: string } }).error.code
+    ).toBe('SELF_DELETION_NOT_ALLOWED');
+
+    const lastAdminRes = await adminApp.handle(
+      new Request('http://localhost/users/u-other-admin', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    );
+    expect(lastAdminRes.status).toBe(409);
+    expect(
+      ((await lastAdminRes.json()) as { error: { code: string } }).error.code
+    ).toBe('LAST_ADMIN_DELETION');
   });
 });
