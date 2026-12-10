@@ -6,6 +6,7 @@ import { rateLimit } from '@elysiajs/rate-limit';
 import { errorResponse } from './lib/response';
 import { authRoutes } from './modules/authentication/http';
 import { healthRoutes } from './modules/health/http';
+import { logRotationRoutes } from './modules/log-rotation/http';
 import { usersRoutes } from './modules/users/http';
 import { InternalServerError } from './lib/errors';
 
@@ -94,7 +95,8 @@ export const createApp = (deps: CreateAppDeps) => {
     )
     .use(healthRoutes({ db }))
     .use(authRoutes({ authService: auth }))
-    .use(usersRoutes({ db }));
+    .use(usersRoutes({ db }))
+    .use(logRotationRoutes({ db }));
 };
 
 export type App = ReturnType<typeof createApp>;

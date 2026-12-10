@@ -335,4 +335,45 @@ describe('Shell layout component', () => {
     });
     expect(mobileLink).toHaveAttribute('href', '/users');
   });
+
+  it('shows Log Rotation navigation for regular users only', async () => {
+    const user = userEvent.setup();
+    setAuthUser({
+      id: '6',
+      email: 'member2@example.com',
+      name: 'Regular User',
+      role: 'user',
+    });
+
+    const { unmount } = renderWithProviders(
+      <Shell>
+        <div>Content</div>
+      </Shell>
+    );
+
+    const link = screen.getByRole('link', { name: 'Log Rotation' });
+    expect(link).toHaveAttribute('href', '/log-rotations');
+    await user.click(screen.getByRole('button', { name: /open menu/i }));
+    expect(
+      within(screen.getByTestId('mobile-sidebar')).getByRole('link', {
+        name: 'Log Rotation',
+      })
+    ).toBeInTheDocument();
+    unmount();
+
+    setAuthUser({
+      id: '7',
+      email: 'admin2@example.com',
+      name: 'Admin User',
+      role: 'admin',
+    });
+    renderWithProviders(
+      <Shell>
+        <div>Content</div>
+      </Shell>
+    );
+    expect(
+      screen.queryByRole('link', { name: 'Log Rotation' })
+    ).not.toBeInTheDocument();
+  });
 });

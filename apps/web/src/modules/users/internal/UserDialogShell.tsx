@@ -15,7 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { extractApiErrorMessage } from './api-error';
+import { extractApiErrorMessage } from '@/lib/api-error';
 
 export function useUserDialog(options: {
   fallbackError: string;

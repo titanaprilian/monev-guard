@@ -1,0 +1,182 @@
+import { randomUUID } from 'node:crypto';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import {
+  InvalidLogRotationInputError,
+  LogRotationEntryNotFoundError,
+  type CreateLogRotationEntryInput,
+  type DeleteLogRotationEntryInput,
+  type LogRotationEntry,
+  type LogRotationService,
+  type UpdateLogRotationEntryInput,
+} from '@repo/contracts';
+import { logRotationEntries, type LogRotationEntryRow } from '@repo/db';
+
+type TextField = 'activityLog' | 'lessonLearned' | 'obstacles';
+
+const FIELD_LABELS: Record<TextField, string> = {
+  activityLog: 'activityLog',
+  lessonLearned: 'lessonLearned',
+  obstacles: 'obstacles',
+};
+
+function parseTextField(field: TextField, raw: unknown): string {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value) {
+    throw new InvalidLogRotationInputError(
+      `${FIELD_LABELS[field]} is required`
+    );
+  }
+  return value;
+}
+
+function toEntry(row: LogRotationEntryRow): LogRotationEntry {
+  return {
+    id: row.id,
+    activityLog: row.activityLog,
+    lessonLearned: row.lessonLearned,
+    obstacles: row.obstacles,
+    position: row.position,
+    used: row.used,
+    usedAt: row.usedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function createLogRotationServiceInternal<
+  THKT extends PgQueryResultHKT,
+  TSchema extends Record<string, unknown> = Record<string, unknown>,
+>(db: PgDatabase<THKT, TSchema>): LogRotationService {
+  async function nextPosition(
+    tx: Pick<typeof db, 'select'>,
+    userId: string
+  ): Promise<number> {
+    const [row] = await tx
+      .select({
+        max: sql<number>`coalesce(max(${logRotationEntries.position}), 0)`,
+      })
+      .from(logRotationEntries)
+      .where(eq(logRotationEntries.userId, userId));
+    return Number(row?.max ?? 0) + 1;
+  }
+
+  return {
+    async listEntries(userId: string): Promise<LogRotationEntry[]> {
+      const rows = await db
+        .select()
+        .from(logRotationEntries)
+        .where(eq(logRotationEntries.userId, userId))
+        .orderBy(asc(logRotationEntries.position));
+      return rows.map(toEntry);
+    },
+
+    async createEntry(
+      input: CreateLogRotationEntryInput
+    ): Promise<LogRotationEntry> {
+      const activityLog = parseTextField('activityLog', input.activityLog);
+      const lessonLearned = parseTextField(
+        'lessonLearned',
+        input.lessonLearned
+      );
+      const obstacles = parseTextField('obstacles', input.obstacles);
+
+      return db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`
+        );
+        const now = new Date();
+        const [row] = await tx
+          .insert(logRotationEntries)
+          .values({
+            id: randomUUID(),
+            userId: input.userId,
+            activityLog,
+            lessonLearned,
+            obstacles,
+            position: await nextPosition(tx, input.userId),
+            used: false,
+            usedAt: null,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        return toEntry(row!);
+      });
+    },
+
+    async updateEntry(
+      input: UpdateLogRotationEntryInput
+    ): Promise<LogRotationEntry> {
+      const changes: Partial<Record<TextField, string>> = {};
+      for (const field of [
+        'activityLog',
+        'lessonLearned',
+        'obstacles',
+      ] as const) {
+        if (input[field] !== undefined) {
+          changes[field] = parseTextField(field, input[field]);
+        }
+      }
+      if (input.used !== undefined && input.used !== false) {
+        throw new InvalidLogRotationInputError(
+          'used can only be reset to false'
+        );
+      }
+      if (Object.keys(changes).length === 0 && input.used === undefined) {
+        throw new InvalidLogRotationInputError('no changes provided');
+      }
+
+      return db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`
+        );
+        const [existing] = await tx
+          .select()
+          .from(logRotationEntries)
+          .where(
+            and(
+              eq(logRotationEntries.id, input.entryId),
+              eq(logRotationEntries.userId, input.userId)
+            )
+          );
+        if (!existing) {
+          throw new LogRotationEntryNotFoundError();
+        }
+
+        const resetToQueue = input.used === false && existing.used;
+        const [row] = await tx
+          .update(logRotationEntries)
+          .set({
+            ...changes,
+            ...(resetToQueue
+              ? {
+                  used: false,
+                  usedAt: null,
+                  position: await nextPosition(tx, input.userId),
+                }
+              : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(logRotationEntries.id, input.entryId))
+          .returning();
+        return toEntry(row!);
+      });
+    },
+
+    async deleteEntry(input: DeleteLogRotationEntryInput): Promise<void> {
+      const deleted = await db
+        .delete(logRotationEntries)
+        .where(
+          and(
+            eq(logRotationEntries.id, input.entryId),
+            eq(logRotationEntries.userId, input.userId)
+          )
+        )
+        .returning({ id: logRotationEntries.id });
+      if (deleted.length === 0) {
+        throw new LogRotationEntryNotFoundError();
+      }
+    },
+  };
+}

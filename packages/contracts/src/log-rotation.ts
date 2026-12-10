@@ -1,0 +1,53 @@
+export type LogRotationEntry = {
+  id: string;
+  activityLog: string;
+  lessonLearned: string;
+  obstacles: string;
+  position: number;
+  used: boolean;
+  usedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type LogRotationFields = {
+  activityLog: string;
+  lessonLearned: string;
+  obstacles: string;
+};
+
+export type CreateLogRotationEntryInput = LogRotationFields & {
+  userId: string;
+};
+
+export type UpdateLogRotationEntryInput = Partial<LogRotationFields> & {
+  userId: string;
+  entryId: string;
+  used?: boolean;
+};
+
+export type DeleteLogRotationEntryInput = {
+  userId: string;
+  entryId: string;
+};
+
+export class InvalidLogRotationInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidLogRotationInputError';
+  }
+}
+
+export class LogRotationEntryNotFoundError extends Error {
+  constructor(message: string = 'log rotation entry not found') {
+    super(message);
+    this.name = 'LogRotationEntryNotFoundError';
+  }
+}
+
+export interface LogRotationService {
+  listEntries(userId: string): Promise<LogRotationEntry[]>;
+  createEntry(input: CreateLogRotationEntryInput): Promise<LogRotationEntry>;
+  updateEntry(input: UpdateLogRotationEntryInput): Promise<LogRotationEntry>;
+  deleteEntry(input: DeleteLogRotationEntryInput): Promise<void>;
+}
