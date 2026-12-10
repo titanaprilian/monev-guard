@@ -20,9 +20,7 @@ import { api } from '@/lib/api';
 const addUserSchema = z.object({
   name: z.string().trim().min(1, 'Name is required.'),
   email: z.string().trim().email('Valid email is required.'),
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters.'),
+  password: z.string().min(8, 'Password must be at least 8 characters.'),
   role: z.enum(['user', 'admin']),
 });
 
@@ -118,7 +116,11 @@ export function AddUserDialog({ onUserCreated }: AddUserDialogProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="space-y-4"
+          noValidate
+        >
           {serverError && (
             <div
               role="alert"

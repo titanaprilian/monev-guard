@@ -201,7 +201,9 @@ describe('usersRoutes HTTP adapter (unit)', () => {
         createdAt,
       })
       .mockRejectedValueOnce(new InvalidUserInputError('invalid email'))
-      .mockRejectedValueOnce(new EmailAlreadyExistsError('email already exists'));
+      .mockRejectedValueOnce(
+        new EmailAlreadyExistsError('email already exists')
+      );
 
     const usersService: UsersService = {
       listUsers: vi.fn(),
