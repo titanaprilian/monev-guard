@@ -95,3 +95,7 @@ export interface AuthenticationService {
   logoutAll(userId: string): Promise<void>;
   refresh(token: string | RefreshTokenInput): Promise<AuthResult>;
 }
+
+export interface UsersService {
+  listUsers(): Promise<User[]>;
+}

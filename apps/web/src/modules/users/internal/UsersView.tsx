@@ -1,0 +1,137 @@
+import type { UserRole } from '@repo/contracts';
+import { Button } from '@/components/ui/button';
+import { useUsersDirectory } from './useUsersDirectory';
+
+const ROLE_BADGE_STYLES: Record<UserRole, string> = {
+  admin: 'bg-primary text-primary-fg',
+  user: 'bg-panel text-muted border border-c',
+};
+
+function formatCreatedDate(value: Date | string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return 'N/A';
+  }
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function UsersView() {
+  const { state, reload } = useUsersDirectory();
+
+  return (
+    <div className="space-y-5 max-w-5xl">
+      <header className="pb-3 border-b-2 border-c">
+        <h1 className="text-lg font-semibold text-fg">User Management</h1>
+        <p className="text-xs text-muted">
+          Directory of registered accounts and assigned access roles.
+        </p>
+      </header>
+
+      <section className="bg-card border border-c rounded">
+        <div className="px-4 py-3 border-b border-c flex items-center justify-between">
+          <h2 className="font-medium text-sm text-fg">User Directory</h2>
+          {state.status === 'ready' && (
+            <span className="text-xs mono text-muted tabular-nums">
+              {state.users.length}{' '}
+              {state.users.length === 1 ? 'account' : 'accounts'}
+            </span>
+          )}
+        </div>
+
+        {state.status === 'loading' && (
+          <div
+            role="status"
+            aria-busy="true"
+            className="px-4 py-8 text-center text-xs mono text-muted"
+          >
+            Loading user directory...
+          </div>
+        )}
+
+        {state.status === 'error' && (
+          <div
+            role="alert"
+            className="px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <p className="text-sm text-[var(--error)]">{state.message}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void reload()}
+            >
+              Retry
+            </Button>
+          </div>
+        )}
+
+        {state.status === 'ready' && state.users.length === 0 && (
+          <div className="px-4 py-8 text-center text-sm text-muted">
+            No users found.
+          </div>
+        )}
+
+        {state.status === 'ready' && state.users.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-c bg-panel text-left">
+                  <th
+                    scope="col"
+                    className="px-4 py-2.5 text-xs mono font-medium text-muted uppercase tracking-wide"
+                  >
+                    Name
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-4 py-2.5 text-xs mono font-medium text-muted uppercase tracking-wide"
+                  >
+                    Email
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-4 py-2.5 text-xs mono font-medium text-muted uppercase tracking-wide"
+                  >
+                    Role
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-4 py-2.5 text-right text-xs mono font-medium text-muted uppercase tracking-wide"
+                  >
+                    Created
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {state.users.map((entry) => (
+                  <tr key={entry.id} className="hover-bg">
+                    <td className="px-4 py-2.5 font-medium text-fg">
+                      {entry.name || 'N/A'}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs mono text-fg">
+                      {entry.email}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium mono ${ROLE_BADGE_STYLES[entry.role]}`}
+                      >
+                        {entry.role}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-xs mono tabular-nums text-muted">
+                      {formatCreatedDate(entry.createdAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
