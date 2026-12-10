@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Elysia } from 'elysia';
 import {
   AccountLockedError,
-  EmailAlreadyRegisteredError,
   InvalidCredentialsError,
-  InvalidRegistrationInputError,
   UnauthorizedError,
   UserNotFoundError,
   type AuthResult,
@@ -21,6 +19,7 @@ function createMockAuthService(
     id: 'user-1',
     email: 'user@example.com',
     name: 'Test User',
+    role: 'user',
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
   };
   const authResult: AuthResult = {
@@ -34,7 +33,6 @@ function createMockAuthService(
   };
 
   return {
-    register: async () => authResult,
     verifyCredentials: async () => authResult,
     getUserProfile: async () => user,
     logout: async () => undefined,
@@ -45,7 +43,7 @@ function createMockAuthService(
 }
 
 describe('authRoutes runtime body validation', () => {
-  it('rejects invalid /auth/register body with 422', async () => {
+  it('returns 404 for removed POST /auth/register route', async () => {
     const app = new Elysia().use(
       authRoutes({ authService: createMockAuthService() })
     );
@@ -54,11 +52,15 @@ describe('authRoutes runtime body validation', () => {
       new Request('http://localhost/auth/register', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: 'user@example.com' }),
+        body: JSON.stringify({
+          name: 'Test',
+          email: 'user@example.com',
+          password: 'password123',
+        }),
       })
     );
 
-    expect(response.status).toBe(422);
+    expect(response.status).toBe(404);
   });
 
   it('rejects invalid /auth/login body with 422', async () => {
@@ -133,24 +135,23 @@ describe('authRoutes runtime body validation', () => {
     expect(refreshRes.status).toBe(200);
   });
 
-  it('handles register and login success (web cookie vs mobile) and domain errors', async () => {
+  it('handles login success (web cookie vs mobile) and domain errors', async () => {
     const appOk = new Elysia().use(
       authRoutes({ authService: createMockAuthService() })
     );
 
-    const regWeb = await appOk.handle(
-      new Request('http://localhost/auth/register', {
+    const loginWeb = await appOk.handle(
+      new Request('http://localhost/auth/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          name: 'Test',
           email: 'user@example.com',
           password: 'password123',
         }),
       })
     );
-    expect(regWeb.status).toBe(200);
-    expect(regWeb.headers.get('set-cookie')).toContain('refreshToken=');
+    expect(loginWeb.status).toBe(200);
+    expect(loginWeb.headers.get('set-cookie')).toContain('refreshToken=');
 
     const loginMobile = await appOk.handle(
       new Request('http://localhost/auth/login', {
@@ -167,16 +168,14 @@ describe('authRoutes runtime body validation', () => {
     );
     expect(loginMobile.status).toBe(200);
     const loginBody = (await loginMobile.json()) as {
-      data: { tokens: { refreshToken?: string } };
+      data: { role: string; tokens: { refreshToken?: string } };
     };
+    expect(loginBody.data.role).toBe('user');
     expect(loginBody.data.tokens.refreshToken).toBe('refresh-token');
 
-    const appConflict = new Elysia().use(
+    const appInvalidCreds = new Elysia().use(
       authRoutes({
         authService: createMockAuthService({
-          register: async () => {
-            throw new EmailAlreadyRegisteredError('user@example.com');
-          },
           verifyCredentials: async () => {
             throw new InvalidCredentialsError();
           },
@@ -185,22 +184,7 @@ describe('authRoutes runtime body validation', () => {
     );
     expect(
       (
-        await appConflict.handle(
-          new Request('http://localhost/auth/register', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              name: 'Test',
-              email: 'user@example.com',
-              password: 'password123',
-            }),
-          })
-        )
-      ).status
-    ).toBe(409);
-    expect(
-      (
-        await appConflict.handle(
+        await appInvalidCreds.handle(
           new Request('http://localhost/auth/login', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
@@ -216,30 +200,12 @@ describe('authRoutes runtime body validation', () => {
     const appLocked = new Elysia().use(
       authRoutes({
         authService: createMockAuthService({
-          register: async () => {
-            throw new InvalidRegistrationInputError('bad');
-          },
           verifyCredentials: async () => {
             throw new AccountLockedError();
           },
         }),
       })
     );
-    expect(
-      (
-        await appLocked.handle(
-          new Request('http://localhost/auth/register', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              name: 'Test',
-              email: 'user@example.com',
-              password: 'password123',
-            }),
-          })
-        )
-      ).status
-    ).toBe(400);
     expect(
       (
         await appLocked.handle(

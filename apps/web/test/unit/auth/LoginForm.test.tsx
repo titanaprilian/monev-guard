@@ -78,8 +78,9 @@ describe('LoginForm component', () => {
     expect(screen.queryByText(/forgot\?/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\$ auth login/i)).not.toBeInTheDocument();
 
-    const registerLink = screen.getByRole('link', { name: /create account/i });
-    expect(registerLink).toHaveAttribute('href', '/register');
+    expect(
+      screen.queryByRole('link', { name: /create account/i })
+    ).not.toBeInTheDocument();
     expect(document.querySelectorAll('a[href="#"]').length).toBe(0);
   });
 

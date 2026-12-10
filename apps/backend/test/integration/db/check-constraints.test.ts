@@ -60,6 +60,37 @@ describe('PostgreSQL CHECK constraints', () => {
     expect(getPgErrorCode(updateError)).toBe('23514');
   });
 
+  it('allows users with valid roles and rejects invalid role values', async () => {
+    const now = new Date('2026-01-01T00:00:00.000Z');
+
+    await expect(
+      db.insert(users).values({
+        id: 'user-role-admin',
+        name: 'Admin User',
+        email: 'role-admin@example.com',
+        passwordHash: 'hash',
+        role: 'admin',
+        createdAt: now,
+      })
+    ).resolves.toBeDefined();
+
+    let invalidRoleError: unknown;
+    try {
+      await db.insert(users).values({
+        id: 'user-role-invalid',
+        name: 'Bad Role',
+        email: 'bad-role@example.com',
+        passwordHash: 'hash',
+        role: 'superadmin' as 'admin',
+        createdAt: now,
+      });
+    } catch (error) {
+      invalidRoleError = error;
+    }
+    expect(invalidRoleError).toBeDefined();
+    expect(getPgErrorCode(invalidRoleError)).toBe('23514');
+  });
+
   it('allows refresh_tokens with expires_at > created_at and rejects expires_at <= created_at', async () => {
     const createdAt = new Date('2026-01-01T00:00:00.000Z');
     const later = new Date('2026-01-02T00:00:00.000Z');

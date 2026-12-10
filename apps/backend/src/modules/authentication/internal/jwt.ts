@@ -1,4 +1,5 @@
 import { createHmac, createHash } from 'node:crypto';
+import type { UserRole } from '@repo/contracts';
 
 const JWT_SECRET =
   process.env.JWT_SECRET || 'default-jwt-secret-key-change-in-production';
@@ -34,6 +35,7 @@ export function verifyJwt(token: string): {
   sub: string;
   email?: string;
   name?: string;
+  role?: UserRole;
   exp?: number;
 } {
   const parts = token.split('.');

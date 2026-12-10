@@ -15,6 +15,9 @@ export const users = pgTable(
     name: text('name').notNull(),
     email: text('email').notNull().unique(),
     passwordHash: text('password_hash').notNull(),
+    role: text('role', { enum: ['admin', 'user'] })
+      .notNull()
+      .default('user'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     failedAttempts: integer('failed_attempts').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true }),
@@ -27,6 +30,7 @@ export const users = pgTable(
       'users_failed_attempts_non_negative',
       sql`${table.failedAttempts} >= 0`
     ),
+    check('users_role_valid', sql`${table.role} IN ('admin', 'user')`),
   ]
 );
 

@@ -1,12 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cleanupE2eUsers, getE2eDatabaseUrl } from './db';
+import { cleanupE2eUsers, createE2eUser, getE2eDatabaseUrl } from './db';
 
 function createTestUser() {
   const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   return {
+    id: `e2e-${uniqueSuffix}`,
     name: `E2E User ${uniqueSuffix}`,
     email: `e2e-${uniqueSuffix}@example.com`,
-    password: 'StrongPassword123!',
+    password: 'password123',
+    role: 'user' as const,
   };
 }
 
@@ -31,35 +33,30 @@ async function logoutFromProfile(page: Page) {
 }
 
 test.describe('Authentication smoke flow', () => {
+  const user = createTestUser();
+
+  test.beforeAll(async () => {
+    await createE2eUser(getE2eDatabaseUrl(), user);
+  });
+
   test.afterAll(async () => {
     await cleanupE2eUsers(getE2eDatabaseUrl());
   });
 
-  test('verifies register → login → dashboard → profile → logout', async ({
+  test('verifies /register disabled and login → dashboard → profile → logout', async ({
     page,
   }) => {
-    const user = createTestUser();
-
     await page.goto('/');
     await expect(page).toHaveURL('/login');
     await expect(
       page.getByRole('heading', { name: 'Access your workspace' })
     ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /create account/i })
+    ).toHaveCount(0);
 
     await page.goto('/register');
-    await expect(
-      page.getByRole('heading', { name: 'Create an account' })
-    ).toBeVisible();
-
-    await page.getByLabel('Name').fill(user.name);
-    await page.getByLabel('Email').fill(user.email);
-    await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Create account' }).click();
-
-    await expectDashboardVisible(page);
-
-    await openProfile(page);
-    await logoutFromProfile(page);
+    await expect(page).toHaveURL('/login');
 
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);

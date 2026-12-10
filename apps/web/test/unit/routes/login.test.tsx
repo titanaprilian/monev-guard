@@ -43,8 +43,8 @@ describe('LoginPage route component', () => {
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: /create account/i })
-    ).toHaveAttribute('href', '/register');
+      screen.queryByRole('link', { name: /create account/i })
+    ).not.toBeInTheDocument();
   });
 
   it('toggles theme when accessible theme button is clicked', async () => {

@@ -13,8 +13,8 @@ describe('GET /auth/me', () => {
     app = await buildApp();
   });
 
-  it('valid token returns 200 with the user profile', async () => {
-    const { user, accessToken } = await registerUser(app);
+  it('valid token returns 200 with the user profile including role', async () => {
+    const { user, accessToken } = await registerUser(app, { role: 'admin' });
 
     const response = await request(app, {
       method: 'GET',
@@ -24,11 +24,12 @@ describe('GET /auth/me', () => {
 
     expect(response.status).toBe(200);
     const body = response.body as {
-      data: { id: string; email: string; name?: string };
+      data: { id: string; email: string; name?: string; role: string };
     };
     expect(body.data.id).toBe(user.id);
     expect(body.data.email).toBe(user.email);
     expect(body.data.name).toBe('Test User');
+    expect(body.data.role).toBe('admin');
   });
 
   it('missing authorization header returns 401', async () => {

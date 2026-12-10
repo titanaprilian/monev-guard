@@ -5,8 +5,7 @@ import { Toaster } from '@/components/ui/sonner';
 
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
-    const isPublicRoute =
-      location.pathname === '/login' || location.pathname === '/register';
+    const isPublicRoute = location.pathname === '/login';
 
     const isAuthenticated = await ensureAuth();
 

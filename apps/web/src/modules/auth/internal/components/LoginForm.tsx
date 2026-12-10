@@ -3,12 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '../store';
 import { loginSchema, type LoginSchema } from '../schema';
-import {
-  AuthErrorAlert,
-  AuthField,
-  AuthSwitchLink,
-  useAuthFormState,
-} from './AuthFormShared';
+import { AuthErrorAlert, AuthField, useAuthFormState } from './AuthFormShared';
 
 export interface LoginFormProps {
   onSuccess?: () => void;
@@ -75,12 +70,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           </Button>
         </form>
       </div>
-
-      <AuthSwitchLink
-        prompt="Don't have an account?"
-        linkText="Create account"
-        to="/register"
-      />
     </div>
   );
 }

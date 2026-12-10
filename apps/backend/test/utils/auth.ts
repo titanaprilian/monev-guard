@@ -1,11 +1,15 @@
 import { createHmac, randomUUID } from 'node:crypto';
+import type { UserRole } from '@repo/contracts';
+import { users } from '@repo/db';
 import { request, type App } from './app';
+import { db } from './db';
 
 export interface AuthResult {
   user: {
     id: string;
     email: string;
     name?: string;
+    role: UserRole;
     createdAt: string;
   };
   accessToken: string;
@@ -17,6 +21,7 @@ export interface RegisterUserOptions {
   name?: string;
   email?: string;
   password?: string;
+  role?: UserRole;
   clientType?: 'web' | 'mobile';
 }
 
@@ -30,53 +35,34 @@ export interface SignTestTokenOptions {
 }
 
 /**
- * Register a new user and return the parsed response, including the access
- * token and refresh token (from cookie for web, from body for mobile).
+ * Seed a user directly in the database and log them in, returning the parsed
+ * auth response (including access token and refresh token).
  */
 export async function registerUser(
   app: App,
   overrides: RegisterUserOptions = {}
 ): Promise<AuthResult> {
-  const payload = {
-    name: overrides.name ?? 'Test User',
-    email: overrides.email ?? `user-${randomUUID()}@example.com`,
-    password: overrides.password ?? 'password123',
-  };
+  const name = overrides.name ?? 'Test User';
+  const email = (overrides.email ?? `user-${randomUUID()}@example.com`)
+    .trim()
+    .toLowerCase();
+  const password = overrides.password ?? 'password123';
+  const role: UserRole = overrides.role ?? 'user';
+  const passwordHash = await Bun.password.hash(password);
 
-  const response = await request(app, {
-    method: 'POST',
-    path: '/auth/register',
-    headers: overrides.clientType
-      ? { 'x-client-type': overrides.clientType }
-      : undefined,
-    body: payload,
+  await db.insert(users).values({
+    id: randomUUID(),
+    name,
+    email,
+    passwordHash,
+    role,
+    createdAt: new Date(),
+    failedAttempts: 0,
+    lockedUntil: null,
+    sessionsValidAfter: null,
   });
 
-  if (response.status !== 200) {
-    throw new Error(
-      `registerUser failed with status ${response.status}: ${JSON.stringify(
-        response.body
-      )}`
-    );
-  }
-
-  const data = response.body as {
-    data: {
-      user: AuthResult['user'];
-      tokens: { accessToken: string; refreshToken: string };
-    };
-  };
-  const refreshToken =
-    overrides.clientType === 'mobile'
-      ? data.data.tokens.refreshToken
-      : (response.cookies.refreshToken ?? '');
-
-  return {
-    user: data.data.user,
-    accessToken: data.data.tokens.accessToken,
-    refreshToken,
-    cookies: response.cookies,
-  };
+  return loginUser(app, { email, password }, overrides.clientType ?? 'web');
 }
 
 /**

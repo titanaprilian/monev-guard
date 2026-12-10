@@ -43,6 +43,24 @@ export async function ensureDatabaseAndMigrate(
   }
 }
 
+export async function createE2eUser(
+  databaseUrl: string,
+  user: { id: string; name: string; email: string; role: 'admin' | 'user' }
+): Promise<void> {
+  const sql = postgres(databaseUrl, { max: 1 });
+  // bcrypt hash for "password123"
+  const passwordHash =
+    '$2b$10$/W0WAoqhJkNoV5..MEq/JujDUTCAusr5xBksbG6JLv84XMq2H4bay';
+  try {
+    await sql`
+      INSERT INTO users (id, name, email, password_hash, role, created_at, failed_attempts)
+      VALUES (${user.id}, ${user.name}, ${user.email}, ${passwordHash}, ${user.role}, NOW(), 0)
+    `;
+  } finally {
+    await sql.end();
+  }
+}
+
 export async function cleanupE2eUsers(databaseUrl: string): Promise<void> {
   const sql = postgres(databaseUrl, { max: 1 });
   try {

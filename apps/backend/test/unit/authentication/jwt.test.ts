@@ -13,13 +13,15 @@ describe('jwt helpers', () => {
         fc.uuid(),
         fc.emailAddress(),
         fc.string({ minLength: 1, maxLength: 40 }),
-        (sub, email, name) => {
-          const token = signJwt({ sub, email, name }, 300);
+        fc.constantFrom<'admin' | 'user'>('admin', 'user'),
+        (sub, email, name, role) => {
+          const token = signJwt({ sub, email, name, role }, 300);
           const decoded = verifyJwt(token);
 
           expect(decoded.sub).toBe(sub);
           expect(decoded.email).toBe(email);
           expect(decoded.name).toBe(name);
+          expect(decoded.role).toBe(role);
           expect(typeof decoded.exp).toBe('number');
         }
       ),
