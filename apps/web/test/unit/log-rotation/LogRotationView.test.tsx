@@ -1,13 +1,23 @@
-import { renderWithProviders, screen, waitFor, within } from '../../utils';
+import {
+  fireEvent,
+  renderWithProviders,
+  screen,
+  waitFor,
+  within,
+} from '../../utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
-import type { LogRotationEntry } from '@repo/contracts';
+import {
+  MAX_LOG_ROTATION_BULK_ENTRIES,
+  type LogRotationEntry,
+} from '@repo/contracts';
 import { LogRotationView } from '@/modules/log-rotation';
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
 const mockPatch = vi.fn();
 const mockDelete = vi.fn();
+const mockBulkPost = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -15,10 +25,13 @@ vi.mock('@/lib/api', () => ({
       {
         get: (...a: unknown[]) => mockGet(...a),
         post: (...a: unknown[]) => mockPost(...a),
+        bulk: { post: (...a: unknown[]) => mockBulkPost(...a) },
       },
       {
         get(target, prop) {
-          if (prop === 'get' || prop === 'post') return target[prop];
+          if (prop === 'get' || prop === 'post' || prop === 'bulk') {
+            return target[prop];
+          }
           return {
             patch: (body: unknown) => mockPatch(String(prop), body),
             delete: () => mockDelete(String(prop)),
@@ -476,5 +489,262 @@ describe('LogRotationView', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('Failed to reorder queue.')
     );
+  });
+
+  const openImport = async (
+    user: ReturnType<typeof renderWithProviders>['user']
+  ) => {
+    await screen.findByRole('region', { name: 'Queued (Unused)' });
+    await user.click(screen.getByRole('button', { name: 'Import JSON' }));
+    return screen.getByLabelText('JSON entries');
+  };
+
+  it('opens the import dialog from the header', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(textarea).toHaveValue('');
+  });
+
+  it('reports invalid JSON without calling the API', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    fireEvent.change(textarea, { target: { value: '{ not json' } });
+
+    await user.click(screen.getByRole('button', { name: 'Import Entries' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Invalid JSON: could not parse the pasted text.'
+    );
+    expect(mockBulkPost).not.toHaveBeenCalled();
+  });
+
+  it('reports which entry is invalid without calling the API', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([
+          { activityLog: 'Valid', lessonLearned: 'Valid', obstacles: 'Valid' },
+          { activityLog: '   ', lessonLearned: 'Valid', obstacles: 'Valid' },
+        ]),
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Import Entries' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Entry 2: activityLog is required.'
+    );
+    expect(mockBulkPost).not.toHaveBeenCalled();
+  });
+
+  it('rejects non-array and empty JSON payloads', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+
+    fireEvent.change(textarea, { target: { value: '{"activityLog":"A"}' } });
+    await user.click(screen.getByRole('button', { name: 'Import Entries' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Invalid JSON: expected an array of entries.'
+    );
+
+    fireEvent.change(textarea, { target: { value: '[]' } });
+    await user.click(screen.getByRole('button', { name: 'Import Entries' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'At least one entry is required.'
+    );
+    expect(mockBulkPost).not.toHaveBeenCalled();
+  });
+
+  it('reports every missing required field and non-string values', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    const submit = () =>
+      user.click(screen.getByRole('button', { name: 'Import Entries' }));
+
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([{ activityLog: 'A', obstacles: 'C' }]),
+      },
+    });
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Entry 1: lessonLearned is required.'
+    );
+
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([{ activityLog: 'A', lessonLearned: 'B' }]),
+      },
+    });
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Entry 1: obstacles is required.'
+    );
+
+    fireEvent.change(textarea, { target: { value: '[null]' } });
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Entry 1: activityLog is required.'
+    );
+
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([
+          { activityLog: 7, lessonLearned: 'B', obstacles: 'C' },
+        ]),
+      },
+    });
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Entry 1: activityLog is required.'
+    );
+    expect(mockBulkPost).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the parsed count when the response omits entries', async () => {
+    mockBulkPost.mockResolvedValueOnce({ data: {}, error: null });
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([
+          { activityLog: 'A', lessonLearned: 'B', obstacles: 'C' },
+        ]),
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Import Entries' }));
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Imported 1 entry.')
+    );
+    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows thrown and missing-response import errors', async () => {
+    mockBulkPost
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockRejectedValueOnce('not an error')
+      .mockResolvedValueOnce(undefined);
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([
+          { activityLog: 'A', lessonLearned: 'B', obstacles: 'C' },
+        ]),
+      },
+    });
+    const submit = () =>
+      user.click(screen.getByRole('button', { name: 'Import Entries' }));
+
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down');
+
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to import entries.'
+    );
+
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to import entries.'
+    );
+    expect(mockGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a batch over the shared cap without calling the API', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify(
+          Array.from({ length: MAX_LOG_ROTATION_BULK_ENTRIES + 1 }, () => ({
+            activityLog: 'A',
+            lessonLearned: 'B',
+            obstacles: 'C',
+          }))
+        ),
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Import Entries' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `Import at most ${MAX_LOG_ROTATION_BULK_ENTRIES} entries at a time.`
+    );
+    expect(mockBulkPost).not.toHaveBeenCalled();
+  });
+
+  it('imports mixed snake_case and camelCase entries and reloads the queue', async () => {
+    mockBulkPost.mockResolvedValueOnce({
+      data: { data: [{ id: 'new-1' }, { id: 'new-2' }] },
+      error: null,
+    });
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([
+          {
+            activity_log: '  Snake activity ',
+            lesson_learned: ' Snake lesson ',
+            obstacles: ' Snake obstacles ',
+          },
+          {
+            activityLog: 'Camel activity',
+            lessonLearned: 'Camel lesson',
+            obstacles: 'Camel obstacles',
+          },
+        ]),
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Import Entries' }));
+
+    await waitFor(() =>
+      expect(mockBulkPost).toHaveBeenCalledWith({
+        entries: [
+          {
+            activityLog: 'Snake activity',
+            lessonLearned: 'Snake lesson',
+            obstacles: 'Snake obstacles',
+          },
+          {
+            activityLog: 'Camel activity',
+            lessonLearned: 'Camel lesson',
+            obstacles: 'Camel obstacles',
+          },
+        ],
+      })
+    );
+    expect(toast.success).toHaveBeenCalledWith('Imported 2 entries.');
+    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows the server error and does not reload on import failure', async () => {
+    mockBulkPost.mockResolvedValueOnce({
+      data: null,
+      error: { value: { error: { message: 'Bulk import rejected' } } },
+    });
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([
+          { activityLog: 'A', lessonLearned: 'B', obstacles: 'C' },
+        ]),
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Import Entries' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bulk import rejected'
+    );
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

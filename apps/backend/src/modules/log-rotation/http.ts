@@ -23,6 +23,32 @@ function handleLogRotationRouteError(set: ResponseSetLike, err: unknown) {
   throw err;
 }
 
+type RawEntry = Record<string, unknown>;
+
+function pickText(
+  source: RawEntry,
+  camelKey: string,
+  snakeKey: string
+): string {
+  const value = source[camelKey] ?? source[snakeKey];
+  return typeof value === 'string' ? value : '';
+}
+
+function normalizeEntries(raw: unknown) {
+  if (!Array.isArray(raw)) {
+    throw new InvalidLogRotationInputError('entries must be an array');
+  }
+  return raw.map((item) => {
+    const source: RawEntry =
+      typeof item === 'object' && item !== null ? (item as RawEntry) : {};
+    return {
+      activityLog: pickText(source, 'activityLog', 'activity_log'),
+      lessonLearned: pickText(source, 'lessonLearned', 'lesson_learned'),
+      obstacles: pickText(source, 'obstacles', 'obstacles'),
+    };
+  });
+}
+
 export interface LogRotationRoutesOptions {
   db: DbClient;
   logRotationService?: LogRotationService;
@@ -74,6 +100,17 @@ export const logRotationRoutes = (options: LogRotationRoutesOptions) => {
           })
         ),
       { body: t.Object(textFields) }
+    )
+    .post(
+      '/log-rotations/bulk',
+      ({ body, ...ctx }) =>
+        asUser(ctx, (userId) =>
+          service.bulkCreateEntries({
+            userId,
+            entries: normalizeEntries(body.entries),
+          })
+        ),
+      { body: t.Object({ entries: t.Optional(t.Any()) }) }
     )
     .patch(
       '/log-rotations/reorder',

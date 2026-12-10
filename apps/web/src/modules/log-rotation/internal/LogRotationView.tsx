@@ -17,6 +17,7 @@ import type { LogRotationEntry } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import { EntryFormDialog } from './EntryFormDialog';
 import { EntryRow } from './EntryRow';
+import { ImportJsonDialog } from './ImportJsonDialog';
 import { SortableEntryRow } from './SortableEntryRow';
 import { useLogRotationEntries } from './useLogRotationEntries';
 
@@ -69,7 +70,10 @@ export function LogRotationView() {
             Your personal logbook queue, used in order.
           </p>
         </div>
-        <EntryFormDialog onSaved={reload} />
+        <div className="flex items-center gap-2">
+          <ImportJsonDialog onImported={reload} />
+          <EntryFormDialog onSaved={reload} />
+        </div>
       </header>
 
       {state.status === 'loading' && (

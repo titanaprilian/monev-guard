@@ -36,6 +36,13 @@ export type ReorderLogRotationEntriesInput = {
   entryIds: string[];
 };
 
+export const MAX_LOG_ROTATION_BULK_ENTRIES = 100;
+
+export type BulkCreateLogRotationEntriesInput = {
+  userId: string;
+  entries: LogRotationFields[];
+};
+
 export class InvalidLogRotationInputError extends Error {
   constructor(message: string) {
     super(message);
@@ -53,6 +60,9 @@ export class LogRotationEntryNotFoundError extends Error {
 export interface LogRotationService {
   listEntries(userId: string): Promise<LogRotationEntry[]>;
   createEntry(input: CreateLogRotationEntryInput): Promise<LogRotationEntry>;
+  bulkCreateEntries(
+    input: BulkCreateLogRotationEntriesInput
+  ): Promise<LogRotationEntry[]>;
   updateEntry(input: UpdateLogRotationEntryInput): Promise<LogRotationEntry>;
   deleteEntry(input: DeleteLogRotationEntryInput): Promise<void>;
   reorderEntries(
