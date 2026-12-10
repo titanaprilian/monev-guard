@@ -5,14 +5,31 @@ import { UsersView } from '@/modules/users';
 
 const mockUsersGet = vi.fn();
 const mockUsersPost = vi.fn();
+const mockUserPasswordPatch = vi.fn();
 const mockToastSuccess = vi.fn();
+const mockToastError = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
-    users: {
-      get: (...args: unknown[]) => mockUsersGet(...args),
-      post: (...args: unknown[]) => mockUsersPost(...args),
-    },
+    users: new Proxy(
+      {
+        get: (...args: unknown[]) => mockUsersGet(...args),
+        post: (...args: unknown[]) => mockUsersPost(...args),
+      },
+      {
+        get(target, prop) {
+          if (prop === 'get' || prop === 'post') {
+            return target[prop];
+          }
+          return {
+            password: {
+              patch: (body: unknown) =>
+                mockUserPasswordPatch(String(prop), body),
+            },
+          };
+        },
+      }
+    ),
   },
 }));
 
@@ -23,6 +40,7 @@ vi.mock('sonner', async () => {
     toast: {
       ...actual.toast,
       success: (...args: unknown[]) => mockToastSuccess(...args),
+      error: (...args: unknown[]) => mockToastError(...args),
     },
   };
 });
@@ -330,6 +348,130 @@ describe('UsersView', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Failed to create user.'
     );
+
+    await user.click(screen.getByRole('button', { name: /cancel/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('opens per-row Change Password dialog, validates password, and submits with success toast', async () => {
+    const user = userEvent.setup();
+    mockUsersGet.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 'u-1',
+            name: 'Ada Lovelace',
+            email: 'ada@example.com',
+            role: 'admin',
+            createdAt: '2026-01-15T00:00:00.000Z',
+          },
+          {
+            id: 'u-2',
+            name: 'Bob Builder',
+            email: 'bob@example.com',
+            role: 'user',
+            createdAt: '2026-02-20T00:00:00.000Z',
+          },
+        ],
+      },
+      error: null,
+    });
+    mockUserPasswordPatch.mockResolvedValue({
+      data: { data: { success: true } },
+      error: null,
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Bob Builder');
+
+    const changeButtons = screen.getAllByRole('button', {
+      name: /change password/i,
+    });
+    expect(changeButtons).toHaveLength(2);
+
+    await user.click(changeButtons[1]!);
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Bob Builder');
+    expect(dialog).toHaveTextContent('bob@example.com');
+
+    await user.type(screen.getByLabelText(/new password/i), 'short');
+    await user.click(screen.getByRole('button', { name: /update password/i }));
+    expect(
+      await screen.findByText(/password must be at least 8 characters/i)
+    ).toBeInTheDocument();
+    expect(mockUserPasswordPatch).not.toHaveBeenCalled();
+
+    const passwordInput = screen.getByLabelText(/new password/i);
+    await user.clear(passwordInput);
+    await user.type(passwordInput, 'new-secure-password');
+    await user.click(screen.getByRole('button', { name: /update password/i }));
+
+    await waitFor(() => {
+      expect(mockUserPasswordPatch).toHaveBeenCalledWith('u-2', {
+        password: 'new-secure-password',
+      });
+    });
+
+    expect(mockToastSuccess).toHaveBeenCalledWith(
+      'Password updated for bob@example.com.'
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('shows error toast and alert when Change Password fails', async () => {
+    const user = userEvent.setup();
+    mockUsersGet.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 'u-1',
+            name: 'Ada Lovelace',
+            email: 'ada@example.com',
+            role: 'admin',
+            createdAt: '2026-01-15T00:00:00.000Z',
+          },
+        ],
+      },
+      error: null,
+    });
+    mockUserPasswordPatch.mockResolvedValue({
+      data: null,
+      error: {
+        status: 404,
+        value: {
+          error: {
+            code: 'USER_NOT_FOUND',
+            message: 'user not found',
+          },
+        },
+      },
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Ada Lovelace');
+
+    await user.click(screen.getByRole('button', { name: /change password/i }));
+    await user.type(
+      screen.getByLabelText(/new password/i),
+      'new-secure-password'
+    );
+    await user.click(screen.getByRole('button', { name: /update password/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /user not found/i
+    );
+    expect(mockToastError).toHaveBeenCalledWith('user not found');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    mockUserPasswordPatch.mockRejectedValueOnce(new Error('Network down'));
+    await user.click(screen.getByRole('button', { name: /update password/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down');
+    expect(mockToastError).toHaveBeenCalledWith('Network down');
 
     await user.click(screen.getByRole('button', { name: /cancel/i }));
     await waitFor(() => {
