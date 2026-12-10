@@ -51,9 +51,13 @@ describe('PasswordInput component', () => {
   });
 
   it('disables toggle button when input is disabled', () => {
-    renderWithProviders(<PasswordInput placeholder="Enter password" disabled />);
+    renderWithProviders(
+      <PasswordInput placeholder="Enter password" disabled />
+    );
 
     expect(screen.getByPlaceholderText('Enter password')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Show password' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Show password' })
+    ).toBeDisabled();
   });
 });

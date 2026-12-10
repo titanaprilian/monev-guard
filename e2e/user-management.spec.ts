@@ -32,7 +32,7 @@ function buildAccount(
 async function loginThroughUi(page: Page, email: string, password: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
@@ -108,14 +108,16 @@ test.describe('User Management', () => {
 
     await dialog.getByLabel('Name').fill('Duplicate User');
     await dialog.getByLabel('Email').fill(regularUser.email);
-    await dialog.getByLabel('Password').fill('password123');
+    await dialog.getByLabel('Password', { exact: true }).fill('password123');
     await dialog.getByRole('button', { name: 'Create User' }).click();
 
     await expect(dialog.getByRole('alert')).toContainText(/already exists/i);
 
     await dialog.getByLabel('Name').fill(createdUser.name);
     await dialog.getByLabel('Email').fill(createdUser.email);
-    await dialog.getByLabel('Password').fill(createdUser.password);
+    await dialog
+      .getByLabel('Password', { exact: true })
+      .fill(createdUser.password);
     await dialog.getByLabel('Role').selectOption('user');
     await dialog.getByRole('button', { name: 'Create User' }).click();
 
