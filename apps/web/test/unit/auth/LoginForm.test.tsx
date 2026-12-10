@@ -66,7 +66,7 @@ describe('LoginForm component', () => {
     renderWithProviders(<LoginForm />);
 
     const emailInput = screen.getByLabelText(/email/i);
-    const passwordInput = screen.getByLabelText(/password/i);
+    const passwordInput = screen.getByLabelText(/^password$/i);
 
     expect(emailInput).toHaveAttribute('autocomplete', 'email');
     expect(emailInput).toHaveAttribute('aria-invalid', 'false');
@@ -93,7 +93,7 @@ describe('LoginForm component', () => {
     const passwordError = await screen.findByText('Password is required');
 
     const emailInput = screen.getByLabelText(/email/i);
-    const passwordInput = screen.getByLabelText(/password/i);
+    const passwordInput = screen.getByLabelText(/^password$/i);
 
     expect(emailInput).toHaveAttribute('aria-invalid', 'true');
     expect(emailInput).toHaveAttribute('aria-describedby', emailError.id);
@@ -111,7 +111,7 @@ describe('LoginForm component', () => {
     const { user } = renderWithProviders(<LoginForm />);
 
     const emailInput = screen.getByLabelText(/email/i);
-    const passwordInput = screen.getByLabelText(/password/i);
+    const passwordInput = screen.getByLabelText(/^password$/i);
 
     await user.type(emailInput, 'dev@company.com');
     await user.type(passwordInput, 'wrongPassword123');
@@ -136,9 +136,37 @@ describe('LoginForm component', () => {
     const { user } = renderWithProviders(<LoginForm onSuccess={onSuccess} />);
 
     await user.type(screen.getByLabelText(/email/i), 'dev@company.com');
-    await user.type(screen.getByLabelText(/password/i), 'validPassword123');
+    await user.type(screen.getByLabelText(/^password$/i), 'validPassword123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles password visibility without submitting the form', async () => {
+    const loginSpy = vi.fn().mockResolvedValue(true);
+    useAuthStore.setState({ login: loginSpy });
+
+    const { user } = renderWithProviders(<LoginForm />);
+
+    const passwordInput = screen.getByLabelText(/^password$/i);
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    const showButton = screen.getByRole('button', { name: 'Show password' });
+    expect(showButton).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(showButton);
+
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(loginSpy).not.toHaveBeenCalled();
+
+    const hideButton = screen.getByRole('button', { name: 'Hide password' });
+    expect(hideButton).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(hideButton);
+
+    expect(passwordInput).toHaveAttribute('type', 'password');
+    expect(
+      screen.getByRole('button', { name: 'Show password' })
+    ).toHaveAttribute('aria-pressed', 'false');
   });
 });
