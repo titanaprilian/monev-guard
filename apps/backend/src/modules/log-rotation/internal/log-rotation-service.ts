@@ -4,6 +4,8 @@ import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   InvalidLogRotationInputError,
   LogRotationEntryNotFoundError,
+  MAX_LOG_ROTATION_BULK_ENTRIES,
+  type BulkCreateLogRotationEntriesInput,
   type CreateLogRotationEntryInput,
   type DeleteLogRotationEntryInput,
   type LogRotationEntry,
@@ -94,6 +96,61 @@ export function createLogRotationServiceInternal<
         .where(eq(logRotationEntries.userId, userId))
         .orderBy(asc(logRotationEntries.position));
       return rows.map(toEntry);
+    },
+
+    async bulkCreateEntries(
+      input: BulkCreateLogRotationEntriesInput
+    ): Promise<LogRotationEntry[]> {
+      if (!Array.isArray(input.entries) || input.entries.length === 0) {
+        throw new InvalidLogRotationInputError('entries must not be empty');
+      }
+      if (input.entries.length > MAX_LOG_ROTATION_BULK_ENTRIES) {
+        throw new InvalidLogRotationInputError(
+          `entries must not exceed ${MAX_LOG_ROTATION_BULK_ENTRIES} items`
+        );
+      }
+      const fields = input.entries.map((entry, index) => {
+        try {
+          return {
+            activityLog: parseTextField('activityLog', entry.activityLog),
+            lessonLearned: parseTextField('lessonLearned', entry.lessonLearned),
+            obstacles: parseTextField('obstacles', entry.obstacles),
+          };
+        } catch (err) {
+          if (err instanceof InvalidLogRotationInputError) {
+            throw new InvalidLogRotationInputError(
+              `Entry ${index + 1}: ${err.message}`
+            );
+          }
+          throw err;
+        }
+      });
+
+      return db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`
+        );
+        const now = new Date();
+        const start = await nextPosition(tx, input.userId);
+        const rows = await tx
+          .insert(logRotationEntries)
+          .values(
+            fields.map((entry, index) => ({
+              id: randomUUID(),
+              userId: input.userId,
+              activityLog: entry.activityLog,
+              lessonLearned: entry.lessonLearned,
+              obstacles: entry.obstacles,
+              position: start + index,
+              used: false,
+              usedAt: null,
+              createdAt: now,
+              updatedAt: now,
+            }))
+          )
+          .returning();
+        return rows.map(toEntry);
+      });
     },
 
     async createEntry(

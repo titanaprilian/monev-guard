@@ -41,6 +41,7 @@ function makeService(): LogRotationService {
   return {
     listEntries: vi.fn().mockResolvedValue([]),
     createEntry: vi.fn(),
+    bulkCreateEntries: vi.fn().mockResolvedValue([]),
     updateEntry: vi.fn(),
     deleteEntry: vi.fn(),
     reorderEntries: vi.fn().mockResolvedValue([]),
@@ -171,5 +172,102 @@ describe('logRotationRoutes HTTP adapter (unit)', () => {
       })
     );
     expect(notFound.status).toBe(404);
+  });
+
+  it('rejects admins on bulk with 403 without touching the service', async () => {
+    const service = makeService();
+    const app = logRotationRoutes({
+      db: dbWithRole('admin'),
+      logRotationService: service,
+    });
+    const res = await app.handle(
+      new Request('http://localhost/log-rotations/bulk', {
+        method: 'POST',
+        headers: { ...auth(), 'content-type': 'application/json' },
+        body: JSON.stringify({ entries: [] }),
+      })
+    );
+    expect(res.status).toBe(403);
+    expect(service.bulkCreateEntries).not.toHaveBeenCalled();
+  });
+
+  it('normalizes snake_case and camelCase bulk entries for the authenticated user', async () => {
+    const service = makeService();
+    const app = logRotationRoutes({
+      db: dbWithRole('user'),
+      logRotationService: service,
+    });
+    const res = await app.handle(
+      new Request('http://localhost/log-rotations/bulk', {
+        method: 'POST',
+        headers: { ...auth(), 'content-type': 'application/json' },
+        body: JSON.stringify({
+          entries: [
+            {
+              activity_log: ' Activity ',
+              lesson_learned: ' Lesson ',
+              obstacles: ' None ',
+            },
+            {
+              activityLog: 'Camel activity',
+              lessonLearned: 'Camel lesson',
+              obstacles: 'Camel obstacles',
+            },
+          ],
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(service.bulkCreateEntries).toHaveBeenCalledWith({
+      userId: 'u1',
+      entries: [
+        {
+          activityLog: ' Activity ',
+          lessonLearned: ' Lesson ',
+          obstacles: ' None ',
+        },
+        {
+          activityLog: 'Camel activity',
+          lessonLearned: 'Camel lesson',
+          obstacles: 'Camel obstacles',
+        },
+      ],
+    });
+  });
+
+  it('maps bulk domain errors to 400 and rejects a non-array entries payload', async () => {
+    const service = makeService();
+    vi.mocked(service.bulkCreateEntries).mockRejectedValueOnce(
+      new InvalidLogRotationInputError('Entry 2: activityLog is required')
+    );
+    const app = logRotationRoutes({
+      db: dbWithRole('user'),
+      logRotationService: service,
+    });
+
+    const rejected = await app.handle(
+      new Request('http://localhost/log-rotations/bulk', {
+        method: 'POST',
+        headers: { ...auth(), 'content-type': 'application/json' },
+        body: JSON.stringify({ entries: [{ activityLog: 'ok' }] }),
+      })
+    );
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toEqual({
+      error: {
+        code: 'INVALID_LOG_ROTATION_INPUT',
+        message: 'Entry 2: activityLog is required',
+      },
+    });
+
+    const notArray = await app.handle(
+      new Request('http://localhost/log-rotations/bulk', {
+        method: 'POST',
+        headers: { ...auth(), 'content-type': 'application/json' },
+        body: JSON.stringify({ entries: 'nope' }),
+      })
+    );
+    expect(notArray.status).toBe(400);
+    expect(service.bulkCreateEntries).toHaveBeenCalledTimes(1);
   });
 });
