@@ -28,6 +28,14 @@ import {
   listAllHolidays,
 } from './read';
 import { executeKemnakerSso, type SsoCredentialsInput } from './sso';
+import {
+  submitAttendanceWithDailyLogRequest,
+  updateAttendanceRequest,
+  updateAttendanceWithDailyLogRequest,
+  type SubmitAttendanceDailyLogParams,
+  type UpdateAttendanceDailyLogParams,
+  type UpdateAttendanceParams,
+} from './write';
 
 export interface MagangHubBaseClient {
   loginWithSso(credentials: SsoCredentialsInput): Promise<MagangHubSession>;
@@ -67,6 +75,20 @@ export interface MagangHubBaseClient {
     query?: MagangHubListQuery
   ): Promise<MagangHubPaginatedResult<MagangHubHoliday>>;
   listAllHolidays(accessToken: string): Promise<MagangHubHoliday[]>;
+  submitAttendanceWithDailyLog(
+    accessToken: string,
+    input: SubmitAttendanceDailyLogParams
+  ): Promise<MagangHubAttendance>;
+  updateAttendanceWithDailyLog(
+    accessToken: string,
+    attendanceId: string,
+    input: UpdateAttendanceDailyLogParams
+  ): Promise<MagangHubAttendance>;
+  updateAttendance(
+    accessToken: string,
+    attendanceId: string,
+    input: UpdateAttendanceParams
+  ): Promise<MagangHubAttendance>;
 }
 
 export function createMagangHubClientInternal(
@@ -118,5 +140,25 @@ export function createMagangHubClientInternal(
       getHolidaysPage(accessToken, query),
     listAllHolidays: (accessToken: string) =>
       listAllHolidays(config, accessToken),
+    submitAttendanceWithDailyLog: (
+      accessToken: string,
+      input: SubmitAttendanceDailyLogParams
+    ) => submitAttendanceWithDailyLogRequest(config, accessToken, input),
+    updateAttendanceWithDailyLog: (
+      accessToken: string,
+      attendanceId: string,
+      input: UpdateAttendanceDailyLogParams
+    ) =>
+      updateAttendanceWithDailyLogRequest(
+        config,
+        accessToken,
+        attendanceId,
+        input
+      ),
+    updateAttendance: (
+      accessToken: string,
+      attendanceId: string,
+      input: UpdateAttendanceParams
+    ) => updateAttendanceRequest(config, accessToken, attendanceId, input),
   };
 }
