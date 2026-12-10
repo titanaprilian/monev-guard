@@ -4,6 +4,7 @@ import type { DbClient } from '@repo/db';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  UserNotFoundError,
   type UsersService,
 } from '@repo/contracts';
 import { usersRoutes } from '../../../src/modules/users/http';
@@ -50,6 +51,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser: vi.fn(),
+      changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
 
@@ -69,6 +71,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser: vi.fn(),
+      changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-1', 'admin');
@@ -103,6 +106,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn().mockResolvedValue(directory),
       createUser: vi.fn(),
+      changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-admin', 'admin');
@@ -131,6 +135,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser: vi.fn(),
+      changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
 
@@ -160,6 +165,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser: vi.fn(),
+      changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-1', 'admin');
@@ -208,6 +214,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser,
+      changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-admin', 'admin');
@@ -272,5 +279,84 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       error: { code: string };
     };
     expect(conflictBody.error.code).toBe('EMAIL_ALREADY_EXISTS');
+  });
+
+  it('PATCH /users/:id/password enforces admin guard and maps 400, 404, and 200', async () => {
+    const db = makeMockDbForGuard({
+      id: 'u-admin',
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    const changeUserPassword = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(
+        new InvalidUserInputError('password must be at least 8 characters')
+      )
+      .mockRejectedValueOnce(new UserNotFoundError());
+    const usersService: UsersService = {
+      listUsers: vi.fn(),
+      createUser: vi.fn(),
+      changeUserPassword,
+    };
+    const app = usersRoutes({ db, usersService });
+    const token = signToken('u-admin', 'admin');
+
+    const unauthRes = await app.handle(
+      new Request('http://localhost/users/u-2/password', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: 'new-password-123' }),
+      })
+    );
+    expect(unauthRes.status).toBe(401);
+
+    const okRes = await app.handle(
+      new Request('http://localhost/users/u-2/password', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ password: 'new-password-123' }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    expect(changeUserPassword).toHaveBeenCalledWith({
+      userId: 'u-2',
+      password: 'new-password-123',
+    });
+
+    const badRes = await app.handle(
+      new Request('http://localhost/users/u-2/password', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ password: 'short' }),
+      })
+    );
+    expect(badRes.status).toBe(400);
+    const badBody = (await badRes.json()) as { error: { code: string } };
+    expect(badBody.error.code).toBe('INVALID_USER_INPUT');
+
+    const notFoundRes = await app.handle(
+      new Request('http://localhost/users/missing/password', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ password: 'new-password-123' }),
+      })
+    );
+    expect(notFoundRes.status).toBe(404);
+    const notFoundBody = (await notFoundRes.json()) as {
+      error: { code: string };
+    };
+    expect(notFoundBody.error.code).toBe('USER_NOT_FOUND');
   });
 });

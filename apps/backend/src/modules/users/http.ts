@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  UserNotFoundError,
   type UserRole,
   type UsersService,
 } from '@repo/contracts';
@@ -61,6 +62,36 @@ export const usersRoutes = (options: UsersRoutesOptions) => {
           email: t.Optional(t.String()),
           password: t.Optional(t.String()),
           role: t.Optional(t.String()),
+        }),
+      }
+    )
+    .patch(
+      '/users/:id/password',
+      async ({ params, body, headers, set }) => {
+        const guard = await requireAdmin(options.db, { headers, set });
+        if (!guard.ok) {
+          return guard.response;
+        }
+
+        try {
+          await usersService.changeUserPassword({
+            userId: params.id,
+            password: body.password ?? '',
+          });
+          return successResponse({ success: true });
+        } catch (err) {
+          if (err instanceof InvalidUserInputError) {
+            return errorResponse(set, 400, err);
+          }
+          if (err instanceof UserNotFoundError) {
+            return errorResponse(set, 404, err);
+          }
+          throw err;
+        }
+      },
+      {
+        body: t.Object({
+          password: t.Optional(t.String()),
         }),
       }
     );
