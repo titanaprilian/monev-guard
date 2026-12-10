@@ -31,6 +31,11 @@ export type DeleteLogRotationEntryInput = {
   entryId: string;
 };
 
+export type ReorderLogRotationEntriesInput = {
+  userId: string;
+  entryIds: string[];
+};
+
 export class InvalidLogRotationInputError extends Error {
   constructor(message: string) {
     super(message);
@@ -50,4 +55,7 @@ export interface LogRotationService {
   createEntry(input: CreateLogRotationEntryInput): Promise<LogRotationEntry>;
   updateEntry(input: UpdateLogRotationEntryInput): Promise<LogRotationEntry>;
   deleteEntry(input: DeleteLogRotationEntryInput): Promise<void>;
+  reorderEntries(
+    input: ReorderLogRotationEntriesInput
+  ): Promise<LogRotationEntry[]>;
 }
