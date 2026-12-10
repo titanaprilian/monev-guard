@@ -19,7 +19,7 @@ function buildAccount(
   role: 'admin' | 'user',
   password = 'password123'
 ): SeededAccount {
-  const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const uniqueSuffix = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   return {
     id: `e2e-${label}-${uniqueSuffix}`,
     name: `E2E ${label} ${uniqueSuffix}`,
