@@ -76,6 +76,14 @@ export const logRotationRoutes = (options: LogRotationRoutesOptions) => {
       { body: t.Object(textFields) }
     )
     .patch(
+      '/log-rotations/reorder',
+      ({ body, ...ctx }) =>
+        asUser(ctx, (userId) =>
+          service.reorderEntries({ userId, entryIds: body.entryIds })
+        ),
+      { body: t.Object({ entryIds: t.Array(t.String()) }) }
+    )
+    .patch(
       '/log-rotations/:id',
       ({ params, body, ...ctx }) =>
         asUser(ctx, (userId) =>

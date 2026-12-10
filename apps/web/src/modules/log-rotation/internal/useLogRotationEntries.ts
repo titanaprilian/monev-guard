@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import type { LogRotationEntry } from '@repo/contracts';
 import { api } from '@/lib/api';
+import { extractApiErrorMessage } from '@/lib/api-error';
 
 export type LogRotationState =
   | { status: 'loading' }
@@ -40,9 +42,43 @@ export function useLogRotationEntries() {
     }
   }, []);
 
+  const reorderQueued = useCallback(
+    async (nextIds: string[]) => {
+      if (state.status !== 'ready') return;
+      const prevEntries = state.entries;
+      const positionById = new Map(nextIds.map((id, i) => [id, i + 1]));
+      const optimistic = prevEntries.map((entry) => {
+        const nextPos = positionById.get(entry.id);
+        return nextPos !== undefined ? { ...entry, position: nextPos } : entry;
+      });
+      setState({ status: 'ready', entries: optimistic });
+
+      const fallback = 'Failed to reorder queue.';
+      try {
+        const res = await api['log-rotations'].reorder.patch({
+          entryIds: nextIds,
+        });
+        if (!res || res.error) {
+          setState({ status: 'ready', entries: prevEntries });
+          toast.error(extractApiErrorMessage(res?.error, fallback));
+          return;
+        }
+        if (isEntriesEnvelope(res.data)) {
+          setState({ status: 'ready', entries: res.data.data });
+        }
+      } catch (err: unknown) {
+        setState({ status: 'ready', entries: prevEntries });
+        toast.error(
+          err instanceof Error && err.message ? err.message : fallback
+        );
+      }
+    },
+    [state]
+  );
+
   useEffect(() => {
     void reload();
   }, [reload]);
 
-  return { state, reload };
+  return { state, reload, reorderQueued };
 }

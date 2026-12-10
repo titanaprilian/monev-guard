@@ -8,6 +8,7 @@ import {
   type DeleteLogRotationEntryInput,
   type LogRotationEntry,
   type LogRotationService,
+  type ReorderLogRotationEntriesInput,
   type UpdateLogRotationEntryInput,
 } from '@repo/contracts';
 import { logRotationEntries, type LogRotationEntryRow } from '@repo/db';
@@ -28,6 +29,30 @@ function parseTextField(field: TextField, raw: unknown): string {
     );
   }
   return value;
+}
+
+function parseEntryIds(rawIds: unknown): string[] {
+  if (!Array.isArray(rawIds) || rawIds.length === 0) {
+    throw new InvalidLogRotationInputError('entryIds must not be empty');
+  }
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const raw of rawIds) {
+    const id = typeof raw === 'string' ? raw.trim() : '';
+    if (!id) {
+      throw new InvalidLogRotationInputError(
+        'entryIds must not contain empty values'
+      );
+    }
+    if (seen.has(id)) {
+      throw new InvalidLogRotationInputError(
+        'entryIds must not contain duplicates'
+      );
+    }
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
 }
 
 function toEntry(row: LogRotationEntryRow): LogRotationEntry {
@@ -177,6 +202,59 @@ export function createLogRotationServiceInternal<
       if (deleted.length === 0) {
         throw new LogRotationEntryNotFoundError();
       }
+    },
+
+    async reorderEntries(
+      input: ReorderLogRotationEntriesInput
+    ): Promise<LogRotationEntry[]> {
+      const entryIds = parseEntryIds(input.entryIds);
+
+      return db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`
+        );
+        const userRows = await tx
+          .select()
+          .from(logRotationEntries)
+          .where(eq(logRotationEntries.userId, input.userId))
+          .orderBy(asc(logRotationEntries.position));
+
+        const byId = new Map(userRows.map((row) => [row.id, row]));
+        for (const id of entryIds) {
+          const row = byId.get(id);
+          if (!row) {
+            throw new LogRotationEntryNotFoundError();
+          }
+          if (row.used) {
+            throw new InvalidLogRotationInputError(
+              'cannot reorder used entries'
+            );
+          }
+        }
+
+        const idSet = new Set(entryIds);
+        const remainingQueued = userRows
+          .filter((row) => !row.used && !idSet.has(row.id))
+          .map((row) => row.id);
+        const orderedIds = [...entryIds, ...remainingQueued];
+        const now = new Date();
+
+        await Promise.all(
+          orderedIds.map((id, index) =>
+            tx
+              .update(logRotationEntries)
+              .set({ position: index + 1, updatedAt: now })
+              .where(eq(logRotationEntries.id, id))
+          )
+        );
+
+        const updated = await tx
+          .select()
+          .from(logRotationEntries)
+          .where(eq(logRotationEntries.userId, input.userId))
+          .orderBy(asc(logRotationEntries.position));
+        return updated.map(toEntry);
+      });
     },
   };
 }

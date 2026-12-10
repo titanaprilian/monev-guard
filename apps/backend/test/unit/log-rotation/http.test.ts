@@ -43,6 +43,7 @@ function makeService(): LogRotationService {
     createEntry: vi.fn(),
     updateEntry: vi.fn(),
     deleteEntry: vi.fn(),
+    reorderEntries: vi.fn().mockResolvedValue([]),
   };
 }
 
@@ -104,5 +105,71 @@ describe('logRotationRoutes HTTP adapter (unit)', () => {
       })
     );
     expect(del.status).toBe(404);
+  });
+
+  it('routes PATCH /log-rotations/reorder to reorderEntries for users and rejects admins with 403', async () => {
+    const service = makeService();
+    const adminApp = logRotationRoutes({
+      db: dbWithRole('admin'),
+      logRotationService: service,
+    });
+    const adminRes = await adminApp.handle(
+      new Request('http://localhost/log-rotations/reorder', {
+        method: 'PATCH',
+        headers: { ...auth(), 'content-type': 'application/json' },
+        body: JSON.stringify({ entryIds: ['e2', 'e1'] }),
+      })
+    );
+    expect(adminRes.status).toBe(403);
+    expect(service.reorderEntries).not.toHaveBeenCalled();
+
+    const userApp = logRotationRoutes({
+      db: dbWithRole('user'),
+      logRotationService: service,
+    });
+    const userRes = await userApp.handle(
+      new Request('http://localhost/log-rotations/reorder', {
+        method: 'PATCH',
+        headers: { ...auth(), 'content-type': 'application/json' },
+        body: JSON.stringify({ entryIds: ['e2', 'e1'] }),
+      })
+    );
+    expect(userRes.status).toBe(200);
+    expect(service.reorderEntries).toHaveBeenCalledWith({
+      userId: 'u1',
+      entryIds: ['e2', 'e1'],
+    });
+  });
+
+  it('maps reorderEntries domain errors to 400 and 404', async () => {
+    const service = makeService();
+    vi.mocked(service.reorderEntries).mockRejectedValueOnce(
+      new InvalidLogRotationInputError('entryIds must not contain duplicates')
+    );
+    vi.mocked(service.reorderEntries).mockRejectedValueOnce(
+      new LogRotationEntryNotFoundError()
+    );
+    const app = logRotationRoutes({
+      db: dbWithRole('user'),
+      logRotationService: service,
+    });
+
+    const badReq = await app.handle(
+      new Request('http://localhost/log-rotations/reorder', {
+        method: 'PATCH',
+        headers: { ...auth(), 'content-type': 'application/json' },
+        body: JSON.stringify({ entryIds: ['e1', 'e1'] }),
+      })
+    );
+    expect(badReq.status).toBe(400);
+
+    const notFound = await app.handle(
+      new Request('http://localhost/log-rotations/reorder', {
+        method: 'PATCH',
+        headers: { ...auth(), 'content-type': 'application/json' },
+        body: JSON.stringify({ entryIds: ['missing'] }),
+      })
+    );
+    expect(notFound.status).toBe(404);
   });
 });

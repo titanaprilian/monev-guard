@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, type ButtonHTMLAttributes, type CSSProperties } from 'react';
+import { GripVertical } from 'lucide-react';
 import { toast } from 'sonner';
 import type { LogRotationEntry } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { extractApiErrorMessage } from '@/lib/api-error';
+import { cn } from '@/lib/utils';
 import { DeleteEntryDialog } from './DeleteEntryDialog';
 import { EntryFormDialog } from './EntryFormDialog';
 
@@ -25,9 +27,21 @@ export interface EntryRowProps {
   entry: LogRotationEntry;
   queueLabel?: string;
   onChanged: () => void | Promise<void>;
+  rowRef?: (node: HTMLLIElement | null) => void;
+  rowStyle?: CSSProperties;
+  isDragging?: boolean;
+  dragHandleProps?: ButtonHTMLAttributes<HTMLButtonElement>;
 }
 
-export function EntryRow({ entry, queueLabel, onChanged }: EntryRowProps) {
+export function EntryRow({
+  entry,
+  queueLabel,
+  onChanged,
+  rowRef,
+  rowStyle,
+  isDragging = false,
+  dragHandleProps,
+}: EntryRowProps) {
   const [isResetting, setIsResetting] = useState(false);
 
   const handleReset = async () => {
@@ -49,31 +63,52 @@ export function EntryRow({ entry, queueLabel, onChanged }: EntryRowProps) {
   };
 
   return (
-    <li className="px-4 py-3 flex flex-col gap-3 sm:flex-row sm:justify-between">
-      <div className="space-y-1.5 min-w-0 text-sm">
-        <div className="flex items-center gap-2">
-          {queueLabel && (
-            <span className="inline-flex px-2 py-0.5 rounded text-xs font-medium mono bg-primary text-primary-fg">
-              {queueLabel}
+    <li
+      ref={rowRef}
+      style={rowStyle}
+      className={cn(
+        'px-4 py-3 flex flex-col gap-3 sm:flex-row sm:justify-between bg-card',
+        isDragging && 'opacity-70 bg-[var(--panel)]'
+      )}
+    >
+      <div className="flex items-start gap-2.5 min-w-0">
+        {dragHandleProps && (
+          <button
+            type="button"
+            aria-label={`Reorder ${entry.activityLog}`}
+            className="mt-0.5 p-1 rounded text-muted hover:text-fg hover:bg-[var(--hover)] cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] shrink-0"
+            {...dragHandleProps}
+          >
+            <GripVertical className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+        <div className="space-y-1.5 min-w-0 text-sm">
+          <div className="flex items-center gap-2">
+            {queueLabel && (
+              <span className="inline-flex px-2 py-0.5 rounded text-xs font-medium mono bg-primary text-primary-fg">
+                {queueLabel}
+              </span>
+            )}
+            {entry.used && (
+              <span className="text-xs mono text-muted">
+                Used {formatUsedAt(entry.usedAt)}
+              </span>
+            )}
+          </div>
+          <p className="text-fg font-medium">{entry.activityLog}</p>
+          <p className="text-muted">
+            <span className="mono text-xs uppercase tracking-wide">
+              Lesson{' '}
             </span>
-          )}
-          {entry.used && (
-            <span className="text-xs mono text-muted">
-              Used {formatUsedAt(entry.usedAt)}
+            {entry.lessonLearned}
+          </p>
+          <p className="text-muted">
+            <span className="mono text-xs uppercase tracking-wide">
+              Obstacles{' '}
             </span>
-          )}
+            {entry.obstacles}
+          </p>
         </div>
-        <p className="text-fg font-medium">{entry.activityLog}</p>
-        <p className="text-muted">
-          <span className="mono text-xs uppercase tracking-wide">Lesson </span>
-          {entry.lessonLearned}
-        </p>
-        <p className="text-muted">
-          <span className="mono text-xs uppercase tracking-wide">
-            Obstacles{' '}
-          </span>
-          {entry.obstacles}
-        </p>
       </div>
       <div className="inline-flex items-start gap-2 shrink-0">
         {entry.used && (
