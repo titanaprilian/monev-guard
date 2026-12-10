@@ -27,8 +27,11 @@ describe('/log-rotations/reorder integration', () => {
     });
 
   const entryFrom = (res: { body: unknown }) =>
-    (res.body as { data: { id: string; position: number; activityLog: string } })
-      .data;
+    (
+      res.body as {
+        data: { id: string; position: number; activityLog: string };
+      }
+    ).data;
 
   const list = (auth: AuthResult) =>
     request(app, {
@@ -89,7 +92,9 @@ describe('/log-rotations/reorder integration', () => {
     }
 
     const listed = await list(user);
-    const entries = (listed.body as { data: Array<{ id: string; position: number }> }).data;
+    const entries = (
+      listed.body as { data: Array<{ id: string; position: number }> }
+    ).data;
     expect(entries.map((e) => e.id)).toEqual([e1.id, e2.id]);
   });
 

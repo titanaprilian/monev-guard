@@ -279,7 +279,9 @@ describe('LogRotationView', () => {
     expect(
       within(queued).getByRole('button', { name: 'Reorder Second queued' })
     ).toBeInTheDocument();
-    expect(within(used).queryByRole('button', { name: /^Reorder / })).toBeNull();
+    expect(
+      within(used).queryByRole('button', { name: /^Reorder / })
+    ).toBeNull();
   });
 
   it('reorders queued entries via keyboard, updates labels optimistically, and persists via PATCH /log-rotations/reorder', async () => {
@@ -326,7 +328,9 @@ describe('LogRotationView', () => {
     );
 
     const itemsOptimistic = within(queued).getAllByRole('listitem');
-    expect(within(itemsOptimistic[0]!).getByText('#1 Next')).toBeInTheDocument();
+    expect(
+      within(itemsOptimistic[0]!).getByText('#1 Next')
+    ).toBeInTheDocument();
     expect(
       within(itemsOptimistic[0]!).getByText('Second queued')
     ).toBeInTheDocument();
