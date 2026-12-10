@@ -5,18 +5,10 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import type { LogRotationEntry } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
 import { extractApiErrorMessage } from '@/lib/api-error';
+import { LogbookDialog } from './LogbookDialog';
+import { LogbookTextarea } from './LogbookTextarea';
 
 const entrySchema = z.object({
   activityLog: z.string().trim().min(1, 'Activity log is required.'),
@@ -93,34 +85,19 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
     }
   };
 
-  const title = isEdit ? 'Edit Entry' : 'Add Entry';
   const fields = FIELDS.map(({ name, label }) => (
-    <div key={name} className="space-y-1.5">
-      <Label htmlFor={`${idPrefix}-${name}`}>{label}</Label>
-      <textarea
-        id={`${idPrefix}-${name}`}
-        rows={3}
-        aria-invalid={Boolean(errors[name])}
-        aria-describedby={
-          errors[name] ? `${idPrefix}-${name}-error` : undefined
-        }
-        className="flex w-full rounded border border-c bg-card px-3 py-2 text-sm text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)]"
-        {...register(name)}
-      />
-      {errors[name] && (
-        <p
-          id={`${idPrefix}-${name}-error`}
-          className="text-xs text-[var(--error)]"
-        >
-          {errors[name]?.message}
-        </p>
-      )}
-    </div>
+    <LogbookTextarea
+      key={name}
+      id={`${idPrefix}-${name}`}
+      label={label}
+      error={errors[name]?.message}
+      {...register(name)}
+    />
   ));
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
+    <LogbookDialog
+      trigger={
         <Button
           type="button"
           variant={isEdit ? 'outline' : 'default'}
@@ -128,49 +105,22 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
         >
           {isEdit ? 'Edit' : 'Add Entry'}
         </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {isEdit
-              ? 'Update the logbook text for this entry.'
-              : 'Add a logbook entry to the end of your queue.'}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          onSubmit={handleSubmit(onSubmit)}
-          className="space-y-4"
-          noValidate
-        >
-          {serverError && (
-            <div
-              role="alert"
-              className="rounded border border-[var(--error)] bg-panel px-3 py-2 text-xs text-[var(--error)]"
-            >
-              {serverError}
-            </div>
-          )}
-          {fields}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleOpenChange(false)}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? 'Saving...'
-                : isEdit
-                  ? 'Save Changes'
-                  : 'Add to Queue'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      }
+      title={isEdit ? 'Edit Entry' : 'Add Entry'}
+      description={
+        isEdit
+          ? 'Update the logbook text for this entry.'
+          : 'Add a logbook entry to the end of your queue.'
+      }
+      submitLabel={isEdit ? 'Save Changes' : 'Add to Queue'}
+      pendingLabel="Saving..."
+      error={serverError}
+      isSubmitting={isSubmitting}
+      open={open}
+      onOpenChange={handleOpenChange}
+      onSubmit={handleSubmit(onSubmit)}
+    >
+      {fields}
+    </LogbookDialog>
   );
 }
