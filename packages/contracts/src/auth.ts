@@ -42,6 +42,14 @@ export type ChangeUserPasswordInput = {
   password: string;
 };
 
+export type UpdateUserInput = {
+  userId: string;
+  actorUserId: string;
+  name: string;
+  email: string;
+  role: UserRole;
+};
+
 export type RefreshTokenInput = {
   refreshToken: string;
 };
@@ -114,6 +122,22 @@ export class EmailAlreadyExistsError extends Error {
   }
 }
 
+export class SelfDemotionNotAllowedError extends Error {
+  constructor(message: string = 'cannot demote your own admin account') {
+    super(message);
+    this.name = 'SelfDemotionNotAllowedError';
+  }
+}
+
+export class LastAdminDemotionError extends Error {
+  constructor(
+    message: string = 'cannot demote the last remaining administrator'
+  ) {
+    super(message);
+    this.name = 'LastAdminDemotionError';
+  }
+}
+
 export interface AuthenticationService {
   verifyCredentials(input: VerifyCredentialsInput): Promise<AuthResult>;
   getUserProfile(userId: string): Promise<User>;
@@ -125,5 +149,6 @@ export interface AuthenticationService {
 export interface UsersService {
   listUsers(): Promise<User[]>;
   createUser(input: CreateUserInput): Promise<User>;
+  updateUser(input: UpdateUserInput): Promise<User>;
   changeUserPassword(input: ChangeUserPasswordInput): Promise<void>;
 }

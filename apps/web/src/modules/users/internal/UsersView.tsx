@@ -1,7 +1,9 @@
 import type { UserRole } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/modules/auth';
 import { AddUserDialog } from './AddUserDialog';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
+import { EditUserDialog } from './EditUserDialog';
 import { useUsersDirectory } from './useUsersDirectory';
 
 const ROLE_BADGE_STYLES: Record<UserRole, string> = {
@@ -23,6 +25,7 @@ function formatCreatedDate(value: Date | string): string {
 
 export function UsersView() {
   const { state, reload } = useUsersDirectory();
+  const { user: currentUser, checkAuth } = useAuth();
 
   return (
     <div className="space-y-5 max-w-5xl">
@@ -137,7 +140,19 @@ export function UsersView() {
                       {formatCreatedDate(entry.createdAt)}
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      <ChangePasswordDialog user={entry} />
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <EditUserDialog
+                          user={entry}
+                          isSelf={currentUser?.id === entry.id}
+                          onUserUpdated={async () => {
+                            await reload();
+                            if (currentUser?.id === entry.id) {
+                              await checkAuth();
+                            }
+                          }}
+                        />
+                        <ChangePasswordDialog user={entry} />
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -4,6 +4,8 @@ import type { DbClient } from '@repo/db';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  LastAdminDemotionError,
+  SelfDemotionNotAllowedError,
   UserNotFoundError,
   type UsersService,
 } from '@repo/contracts';
@@ -51,6 +53,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser: vi.fn(),
+      updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
@@ -71,6 +74,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser: vi.fn(),
+      updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
@@ -106,6 +110,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn().mockResolvedValue(directory),
       createUser: vi.fn(),
+      updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
@@ -135,6 +140,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser: vi.fn(),
+      updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
@@ -165,6 +171,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser: vi.fn(),
+      updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
@@ -214,6 +221,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser,
+      updateUser: vi.fn(),
       changeUserPassword: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
@@ -299,6 +307,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const usersService: UsersService = {
       listUsers: vi.fn(),
       createUser: vi.fn(),
+      updateUser: vi.fn(),
       changeUserPassword,
     };
     const app = usersRoutes({ db, usersService });
@@ -358,5 +367,171 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       error: { code: string };
     };
     expect(notFoundBody.error.code).toBe('USER_NOT_FOUND');
+  });
+
+  it('PATCH /users/:id enforces admin guard and maps 200, 400, 404, and 409 domain errors', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    const db = makeMockDbForGuard({
+      id: 'u-admin',
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      createdAt,
+    });
+    const updatedUser = {
+      id: 'u-2',
+      name: 'Updated User',
+      email: 'updated@example.com',
+      role: 'admin' as const,
+      createdAt,
+    };
+    const updateUser = vi
+      .fn()
+      .mockResolvedValueOnce(updatedUser)
+      .mockRejectedValueOnce(new InvalidUserInputError('name is required'))
+      .mockRejectedValueOnce(new UserNotFoundError())
+      .mockRejectedValueOnce(new EmailAlreadyExistsError())
+      .mockRejectedValueOnce(new SelfDemotionNotAllowedError())
+      .mockRejectedValueOnce(new LastAdminDemotionError());
+
+    const usersService: UsersService = {
+      listUsers: vi.fn(),
+      createUser: vi.fn(),
+      updateUser,
+      changeUserPassword: vi.fn(),
+    };
+    const app = usersRoutes({ db, usersService });
+    const token = signToken('u-admin', 'admin');
+
+    const unauthRes = await app.handle(
+      new Request('http://localhost/users/u-2', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Updated User',
+          email: 'updated@example.com',
+          role: 'admin',
+        }),
+      })
+    );
+    expect(unauthRes.status).toBe(401);
+
+    const okRes = await app.handle(
+      new Request('http://localhost/users/u-2', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'Updated User',
+          email: 'updated@example.com',
+          role: 'admin',
+        }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    expect(updateUser).toHaveBeenCalledWith({
+      userId: 'u-2',
+      actorUserId: 'u-admin',
+      name: 'Updated User',
+      email: 'updated@example.com',
+      role: 'admin',
+    });
+
+    const badRes = await app.handle(
+      new Request('http://localhost/users/u-2', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: '',
+          email: 'updated@example.com',
+          role: 'user',
+        }),
+      })
+    );
+    expect(badRes.status).toBe(400);
+    expect(((await badRes.json()) as { error: { code: string } }).error.code).toBe(
+      'INVALID_USER_INPUT'
+    );
+
+    const notFoundRes = await app.handle(
+      new Request('http://localhost/users/missing', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'Valid',
+          email: 'valid@example.com',
+          role: 'user',
+        }),
+      })
+    );
+    expect(notFoundRes.status).toBe(404);
+    expect(
+      ((await notFoundRes.json()) as { error: { code: string } }).error.code
+    ).toBe('USER_NOT_FOUND');
+
+    const conflictEmailRes = await app.handle(
+      new Request('http://localhost/users/u-2', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'Valid',
+          email: 'dup@example.com',
+          role: 'user',
+        }),
+      })
+    );
+    expect(conflictEmailRes.status).toBe(409);
+    expect(
+      ((await conflictEmailRes.json()) as { error: { code: string } }).error.code
+    ).toBe('EMAIL_ALREADY_EXISTS');
+
+    const selfDemoteRes = await app.handle(
+      new Request('http://localhost/users/u-admin', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'Admin',
+          email: 'admin@example.com',
+          role: 'user',
+        }),
+      })
+    );
+    expect(selfDemoteRes.status).toBe(409);
+    expect(
+      ((await selfDemoteRes.json()) as { error: { code: string } }).error.code
+    ).toBe('SELF_DEMOTION_NOT_ALLOWED');
+
+    const lastAdminRes = await app.handle(
+      new Request('http://localhost/users/u-2', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'Admin Two',
+          email: 'admin2@example.com',
+          role: 'user',
+        }),
+      })
+    );
+    expect(lastAdminRes.status).toBe(409);
+    expect(
+      ((await lastAdminRes.json()) as { error: { code: string } }).error.code
+    ).toBe('LAST_ADMIN_DEMOTION');
   });
 });
