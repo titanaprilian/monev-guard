@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DbClient } from '@repo/db';
+import {
+  EmailAlreadyExistsError,
+  InvalidUserInputError,
+} from '@repo/contracts';
 import { createUsersService } from '../../../src/modules/users';
 
 describe('UsersService (unit)', () => {
@@ -41,5 +45,137 @@ describe('UsersService (unit)', () => {
     ]);
     expect(selectedFields).not.toHaveProperty('passwordHash');
     expect(result).toEqual(rows);
+  });
+
+  it('creates a user with normalized email, trimmed name, hashed password, and default user role', async () => {
+    const createdAt = new Date('2026-01-02T00:00:00.000Z');
+    const where = vi.fn().mockResolvedValue([]);
+    const from = vi.fn().mockReturnValue({ where });
+    const select = vi.fn().mockReturnValue({ from });
+
+    let insertedValues: Record<string, unknown> | undefined;
+    const returning = vi.fn().mockImplementation(async () => [
+      {
+        id: insertedValues?.id,
+        name: insertedValues?.name,
+        email: insertedValues?.email,
+        role: insertedValues?.role,
+        createdAt,
+      },
+    ]);
+    const values = vi.fn().mockImplementation((v: Record<string, unknown>) => {
+      insertedValues = v;
+      return { returning };
+    });
+    const insert = vi.fn().mockReturnValue({ values });
+
+    const mockDb = { select, insert } as unknown as DbClient;
+    const service = createUsersService(mockDb);
+
+    const created = await service.createUser({
+      name: '  Jane Doe  ',
+      email: '  Jane.Doe@Example.COM ',
+      password: 'password123',
+    });
+
+    expect(created).toEqual({
+      id: expect.any(String),
+      name: 'Jane Doe',
+      email: 'jane.doe@example.com',
+      role: 'user',
+      createdAt,
+    });
+    expect(created).not.toHaveProperty('passwordHash');
+    expect(insertedValues?.passwordHash).toBeTypeOf('string');
+    expect(insertedValues?.passwordHash).not.toBe('password123');
+  });
+
+  it('creates a user with explicit admin role', async () => {
+    const createdAt = new Date('2026-01-02T00:00:00.000Z');
+    const where = vi.fn().mockResolvedValue([]);
+    const from = vi.fn().mockReturnValue({ where });
+    const select = vi.fn().mockReturnValue({ from });
+
+    let insertedValues: Record<string, unknown> | undefined;
+    const returning = vi.fn().mockImplementation(async () => [
+      {
+        id: insertedValues?.id,
+        name: insertedValues?.name,
+        email: insertedValues?.email,
+        role: insertedValues?.role,
+        createdAt,
+      },
+    ]);
+    const values = vi.fn().mockImplementation((v: Record<string, unknown>) => {
+      insertedValues = v;
+      return { returning };
+    });
+    const insert = vi.fn().mockReturnValue({ values });
+
+    const mockDb = { select, insert } as unknown as DbClient;
+    const service = createUsersService(mockDb);
+
+    const created = await service.createUser({
+      name: 'Admin Two',
+      email: 'admin2@example.com',
+      password: 'password123',
+      role: 'admin',
+    });
+
+    expect(created.role).toBe('admin');
+  });
+
+  it('throws InvalidUserInputError for invalid name, email, password, or role', async () => {
+    const mockDb = {} as unknown as DbClient;
+    const service = createUsersService(mockDb);
+
+    await expect(
+      service.createUser({
+        name: '   ',
+        email: 'valid@example.com',
+        password: 'password123',
+      })
+    ).rejects.toBeInstanceOf(InvalidUserInputError);
+
+    await expect(
+      service.createUser({
+        name: 'Valid Name',
+        email: 'not-an-email',
+        password: 'password123',
+      })
+    ).rejects.toBeInstanceOf(InvalidUserInputError);
+
+    await expect(
+      service.createUser({
+        name: 'Valid Name',
+        email: 'valid@example.com',
+        password: 'short',
+      })
+    ).rejects.toBeInstanceOf(InvalidUserInputError);
+
+    await expect(
+      service.createUser({
+        name: 'Valid Name',
+        email: 'valid@example.com',
+        password: 'password123',
+        role: 'superadmin' as 'admin',
+      })
+    ).rejects.toBeInstanceOf(InvalidUserInputError);
+  });
+
+  it('throws EmailAlreadyExistsError when email already exists', async () => {
+    const where = vi.fn().mockResolvedValue([{ id: 'existing-id' }]);
+    const from = vi.fn().mockReturnValue({ where });
+    const select = vi.fn().mockReturnValue({ from });
+    const mockDb = { select } as unknown as DbClient;
+    const service = createUsersService(mockDb);
+
+    await expect(
+      service.createUser({
+        name: 'Jane Doe',
+        email: 'Existing@Example.com',
+        password: 'password123',
+      })
+    ).rejects.toBeInstanceOf(EmailAlreadyExistsError);
   });
 });

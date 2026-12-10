@@ -1,5 +1,6 @@
 import type { UserRole } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
+import { AddUserDialog } from './AddUserDialog';
 import { useUsersDirectory } from './useUsersDirectory';
 
 const ROLE_BADGE_STYLES: Record<UserRole, string> = {
@@ -24,11 +25,14 @@ export function UsersView() {
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <header className="pb-3 border-b-2 border-c">
-        <h1 className="text-lg font-semibold text-fg">User Management</h1>
-        <p className="text-xs text-muted">
-          Directory of registered accounts and assigned access roles.
-        </p>
+      <header className="pb-3 border-b-2 border-c flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold text-fg">User Management</h1>
+          <p className="text-xs text-muted">
+            Directory of registered accounts and assigned access roles.
+          </p>
+        </div>
+        <AddUserDialog onUserCreated={reload} />
       </header>
 
       <section className="bg-card border border-c rounded">

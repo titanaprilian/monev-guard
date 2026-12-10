@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 import type { DbClient } from '@repo/db';
-import type { UsersService } from '@repo/contracts';
+import {
+  EmailAlreadyExistsError,
+  InvalidUserInputError,
+  type UsersService,
+} from '@repo/contracts';
 import { usersRoutes } from '../../../src/modules/users/http';
 
 function signToken(sub: string, role: 'admin' | 'user'): string {
@@ -45,6 +49,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     const db = makeMockDbForGuard(null);
     const usersService: UsersService = {
       listUsers: vi.fn(),
+      createUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
 
@@ -63,6 +68,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     });
     const usersService: UsersService = {
       listUsers: vi.fn(),
+      createUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-1', 'admin');
@@ -96,6 +102,7 @@ describe('usersRoutes HTTP adapter (unit)', () => {
     ];
     const usersService: UsersService = {
       listUsers: vi.fn().mockResolvedValue(directory),
+      createUser: vi.fn(),
     };
     const app = usersRoutes({ db, usersService });
     const token = signToken('u-admin', 'admin');
@@ -117,5 +124,153 @@ describe('usersRoutes HTTP adapter (unit)', () => {
       role: 'admin',
     });
     expect(body.data[0]).not.toHaveProperty('passwordHash');
+  });
+
+  it('POST /users returns 401 when unauthenticated', async () => {
+    const db = makeMockDbForGuard(null);
+    const usersService: UsersService = {
+      listUsers: vi.fn(),
+      createUser: vi.fn(),
+    };
+    const app = usersRoutes({ db, usersService });
+
+    const res = await app.handle(
+      new Request('http://localhost/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'New User',
+          email: 'new@example.com',
+          password: 'password123',
+        }),
+      })
+    );
+    expect(res.status).toBe(401);
+    expect(usersService.createUser).not.toHaveBeenCalled();
+  });
+
+  it('POST /users returns 403 when live DB role is user even if JWT claims admin', async () => {
+    const db = makeMockDbForGuard({
+      id: 'u-1',
+      name: 'Downgraded',
+      email: 'user@example.com',
+      role: 'user',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    const usersService: UsersService = {
+      listUsers: vi.fn(),
+      createUser: vi.fn(),
+    };
+    const app = usersRoutes({ db, usersService });
+    const token = signToken('u-1', 'admin');
+
+    const res = await app.handle(
+      new Request('http://localhost/users', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'New User',
+          email: 'new@example.com',
+          password: 'password123',
+        }),
+      })
+    );
+    expect(res.status).toBe(403);
+    expect(usersService.createUser).not.toHaveBeenCalled();
+  });
+
+  it('POST /users creates user for admin and maps 400 and 409 errors', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    const db = makeMockDbForGuard({
+      id: 'u-admin',
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      createdAt,
+    });
+    const createUser = vi
+      .fn()
+      .mockResolvedValueOnce({
+        id: 'u-new',
+        name: 'New User',
+        email: 'new@example.com',
+        role: 'user',
+        createdAt,
+      })
+      .mockRejectedValueOnce(new InvalidUserInputError('invalid email'))
+      .mockRejectedValueOnce(
+        new EmailAlreadyExistsError('email already exists')
+      );
+
+    const usersService: UsersService = {
+      listUsers: vi.fn(),
+      createUser,
+    };
+    const app = usersRoutes({ db, usersService });
+    const token = signToken('u-admin', 'admin');
+
+    const okRes = await app.handle(
+      new Request('http://localhost/users', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'New User',
+          email: 'new@example.com',
+          password: 'password123',
+        }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as { data: Record<string, unknown> };
+    expect(okBody.data).toMatchObject({
+      id: 'u-new',
+      name: 'New User',
+      email: 'new@example.com',
+      role: 'user',
+    });
+
+    const badRes = await app.handle(
+      new Request('http://localhost/users', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'New User',
+          email: 'bad',
+          password: 'password123',
+        }),
+      })
+    );
+    expect(badRes.status).toBe(400);
+    const badBody = (await badRes.json()) as { error: { code: string } };
+    expect(badBody.error.code).toBe('INVALID_USER_INPUT');
+
+    const conflictRes = await app.handle(
+      new Request('http://localhost/users', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'New User',
+          email: 'new@example.com',
+          password: 'password123',
+        }),
+      })
+    );
+    expect(conflictRes.status).toBe(409);
+    const conflictBody = (await conflictRes.json()) as {
+      error: { code: string };
+    };
+    expect(conflictBody.error.code).toBe('EMAIL_ALREADY_EXISTS');
   });
 });

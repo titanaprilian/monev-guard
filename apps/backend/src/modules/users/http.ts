@@ -1,7 +1,12 @@
-import { Elysia } from 'elysia';
-import type { UsersService } from '@repo/contracts';
+import { Elysia, t } from 'elysia';
+import {
+  EmailAlreadyExistsError,
+  InvalidUserInputError,
+  type UserRole,
+  type UsersService,
+} from '@repo/contracts';
 import type { DbClient } from '@repo/db';
-import { successResponse } from '../../lib/response';
+import { errorResponse, successResponse } from '../../lib/response';
 import { requireAdmin } from '../authentication';
 import { createUsersServiceInternal } from './internal/users-service';
 
@@ -14,9 +19,8 @@ export const usersRoutes = (options: UsersRoutesOptions) => {
   const usersService =
     options.usersService ?? createUsersServiceInternal(options.db);
 
-  return new Elysia({ name: 'users-routes' }).get(
-    '/users',
-    async ({ headers, set }) => {
+  return new Elysia({ name: 'users-routes' })
+    .get('/users', async ({ headers, set }) => {
       const guard = await requireAdmin(options.db, { headers, set });
       if (!guard.ok) {
         return guard.response;
@@ -24,6 +28,40 @@ export const usersRoutes = (options: UsersRoutesOptions) => {
 
       const directory = await usersService.listUsers();
       return successResponse(directory);
-    }
-  );
+    })
+    .post(
+      '/users',
+      async ({ body, headers, set }) => {
+        const guard = await requireAdmin(options.db, { headers, set });
+        if (!guard.ok) {
+          return guard.response;
+        }
+
+        try {
+          const created = await usersService.createUser({
+            name: body.name ?? '',
+            email: body.email ?? '',
+            password: body.password ?? '',
+            role: body.role as UserRole | undefined,
+          });
+          return successResponse(created);
+        } catch (err) {
+          if (err instanceof InvalidUserInputError) {
+            return errorResponse(set, 400, err);
+          }
+          if (err instanceof EmailAlreadyExistsError) {
+            return errorResponse(set, 409, err);
+          }
+          throw err;
+        }
+      },
+      {
+        body: t.Object({
+          name: t.Optional(t.String()),
+          email: t.Optional(t.String()),
+          password: t.Optional(t.String()),
+          role: t.Optional(t.String()),
+        }),
+      }
+    );
 };

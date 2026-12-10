@@ -30,6 +30,13 @@ export type VerifyCredentialsInput = {
   password: string;
 };
 
+export type CreateUserInput = {
+  name: string;
+  email: string;
+  password: string;
+  role?: UserRole;
+};
+
 export type RefreshTokenInput = {
   refreshToken: string;
 };
@@ -88,6 +95,20 @@ export class UserNotFoundError extends Error {
   }
 }
 
+export class InvalidUserInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidUserInputError';
+  }
+}
+
+export class EmailAlreadyExistsError extends Error {
+  constructor(message: string = 'email already exists') {
+    super(message);
+    this.name = 'EmailAlreadyExistsError';
+  }
+}
+
 export interface AuthenticationService {
   verifyCredentials(input: VerifyCredentialsInput): Promise<AuthResult>;
   getUserProfile(userId: string): Promise<User>;
@@ -98,4 +119,5 @@ export interface AuthenticationService {
 
 export interface UsersService {
   listUsers(): Promise<User[]>;
+  createUser(input: CreateUserInput): Promise<User>;
 }

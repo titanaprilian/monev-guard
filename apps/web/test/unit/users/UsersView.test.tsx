@@ -4,18 +4,32 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersView } from '@/modules/users';
 
 const mockUsersGet = vi.fn();
+const mockUsersPost = vi.fn();
+const mockToastSuccess = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
     users: {
       get: (...args: unknown[]) => mockUsersGet(...args),
+      post: (...args: unknown[]) => mockUsersPost(...args),
     },
   },
 }));
 
+vi.mock('sonner', async () => {
+  const actual = await vi.importActual<typeof import('sonner')>('sonner');
+  return {
+    ...actual,
+    toast: {
+      ...actual.toast,
+      success: (...args: unknown[]) => mockToastSuccess(...args),
+    },
+  };
+});
+
 describe('UsersView', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it('renders loading state while fetching users', () => {
@@ -146,5 +160,180 @@ describe('UsersView', () => {
     expect(await screen.findByText('noname@example.com')).toBeInTheDocument();
     expect(screen.getByText('1 account')).toBeInTheDocument();
     expect(screen.getAllByText('N/A')).toHaveLength(2);
+  });
+
+  it('validates add user form inline before submitting', async () => {
+    const user = userEvent.setup();
+    mockUsersGet.mockResolvedValue({
+      data: { data: [] },
+      error: null,
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText(/no users found/i);
+
+    await user.click(screen.getByRole('button', { name: /add user/i }));
+    expect(
+      screen.getByRole('dialog', { name: /add user/i })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /create user/i }));
+
+    expect(await screen.findByText(/name is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/valid email is required/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/password must be at least 8 characters/i)
+    ).toBeInTheDocument();
+    expect(mockUsersPost).not.toHaveBeenCalled();
+  });
+
+  it('creates a user, closes dialog, shows toast, and refreshes directory', async () => {
+    const user = userEvent.setup();
+    mockUsersGet
+      .mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              id: 'u-1',
+              name: 'Ada Lovelace',
+              email: 'ada@example.com',
+              role: 'admin',
+              createdAt: '2026-01-15T00:00:00.000Z',
+            },
+          ],
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              id: 'u-1',
+              name: 'Ada Lovelace',
+              email: 'ada@example.com',
+              role: 'admin',
+              createdAt: '2026-01-15T00:00:00.000Z',
+            },
+            {
+              id: 'u-2',
+              name: 'Grace Hopper',
+              email: 'grace@example.com',
+              role: 'admin',
+              createdAt: '2026-03-01T00:00:00.000Z',
+            },
+          ],
+        },
+        error: null,
+      });
+
+    mockUsersPost.mockResolvedValue({
+      data: {
+        data: {
+          id: 'u-2',
+          name: 'Grace Hopper',
+          email: 'grace@example.com',
+          role: 'admin',
+          createdAt: '2026-03-01T00:00:00.000Z',
+        },
+      },
+      error: null,
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Ada Lovelace');
+
+    await user.click(screen.getByRole('button', { name: /add user/i }));
+
+    await user.type(screen.getByLabelText(/name/i), 'Grace Hopper');
+    await user.type(screen.getByLabelText(/email/i), 'grace@example.com');
+    await user.type(screen.getByLabelText(/password/i), 'supersecret123');
+    await user.selectOptions(screen.getByLabelText(/role/i), 'admin');
+
+    await user.click(screen.getByRole('button', { name: /create user/i }));
+
+    await waitFor(() => {
+      expect(mockUsersPost).toHaveBeenCalledWith({
+        name: 'Grace Hopper',
+        email: 'grace@example.com',
+        password: 'supersecret123',
+        role: 'admin',
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    expect(mockToastSuccess).toHaveBeenCalled();
+    expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
+    expect(mockUsersGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('displays server error inline when duplicate email is rejected', async () => {
+    const user = userEvent.setup();
+    mockUsersGet.mockResolvedValue({
+      data: { data: [] },
+      error: null,
+    });
+    mockUsersPost.mockResolvedValue({
+      data: null,
+      error: {
+        status: 409,
+        value: {
+          error: {
+            code: 'EMAIL_ALREADY_EXISTS',
+            message: 'email already exists',
+          },
+        },
+      },
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText(/no users found/i);
+
+    await user.click(screen.getByRole('button', { name: /add user/i }));
+    await user.type(screen.getByLabelText(/name/i), 'Ada Lovelace');
+    await user.type(screen.getByLabelText(/email/i), 'ada@example.com');
+    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.click(screen.getByRole('button', { name: /create user/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/email already exists/i);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('handles rejected post requests, fallback error messages, and cancel reset', async () => {
+    const user = userEvent.setup();
+    mockUsersGet.mockResolvedValue({
+      data: { data: [] },
+      error: null,
+    });
+    mockUsersPost
+      .mockRejectedValueOnce(new Error('Post failed'))
+      .mockResolvedValueOnce({
+        data: null,
+        error: { status: 500 },
+      });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText(/no users found/i);
+
+    await user.click(screen.getByRole('button', { name: /add user/i }));
+    await user.type(screen.getByLabelText(/name/i), 'Ada Lovelace');
+    await user.type(screen.getByLabelText(/email/i), 'ada@example.com');
+    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.click(screen.getByRole('button', { name: /create user/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Post failed');
+
+    await user.click(screen.getByRole('button', { name: /create user/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to create user.'
+    );
+
+    await user.click(screen.getByRole('button', { name: /cancel/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });
