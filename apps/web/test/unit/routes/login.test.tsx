@@ -41,7 +41,7 @@ describe('LoginPage route component', () => {
     expect(document.querySelectorAll('a[href="#"]').length).toBe(0);
 
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /create account/i })
     ).not.toBeInTheDocument();

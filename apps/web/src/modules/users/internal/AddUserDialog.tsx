@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { api } from '@/lib/api';
 import { UserDialogShell, useUserFormDialog } from './UserDialogShell';
 
@@ -115,9 +116,8 @@ export function AddUserDialog({ onUserCreated }: AddUserDialogProps) {
 
       <div className="space-y-1.5">
         <Label htmlFor="add-user-password">Password</Label>
-        <Input
+        <PasswordInput
           id="add-user-password"
-          type="password"
           placeholder="Minimum 8 characters"
           aria-invalid={Boolean(errors.password)}
           aria-describedby={

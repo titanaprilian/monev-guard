@@ -2,8 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { User } from '@repo/contracts';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { api } from '@/lib/api';
 import { UserDialogShell, useUserFormDialog } from './UserDialogShell';
 
@@ -82,9 +82,8 @@ export function ChangePasswordDialog({ user }: ChangePasswordDialogProps) {
     >
       <div className="space-y-1.5">
         <Label htmlFor={inputId}>New Password</Label>
-        <Input
+        <PasswordInput
           id={inputId}
-          type="password"
           placeholder="Minimum 8 characters"
           aria-invalid={Boolean(errors.password)}
           aria-describedby={errors.password ? errorId : undefined}

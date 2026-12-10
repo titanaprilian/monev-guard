@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { UseFormRegisterReturn } from 'react-hook-form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useAuthStore } from '../store';
 
 export function useAuthFormState<T>(
@@ -76,6 +77,17 @@ export function AuthField({
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
 
+  const fieldProps = {
+    id,
+    autoComplete,
+    placeholder,
+    disabled,
+    'aria-invalid': Boolean(error),
+    'aria-describedby': describedBy,
+    className: 'mono',
+    ...registration,
+  };
+
   return (
     <div>
       <Label
@@ -84,17 +96,11 @@ export function AuthField({
       >
         {label}
       </Label>
-      <Input
-        id={id}
-        type={type}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        disabled={disabled}
-        aria-invalid={Boolean(error)}
-        aria-describedby={describedBy}
-        className="mono"
-        {...registration}
-      />
+      {type === 'password' ? (
+        <PasswordInput {...fieldProps} />
+      ) : (
+        <Input type={type} {...fieldProps} />
+      )}
       {hint && (
         <p id={hintId} className="mt-1.5 text-xs text-muted">
           {hint}

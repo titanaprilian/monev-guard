@@ -59,7 +59,7 @@ test.describe('Authentication smoke flow', () => {
     await expect(page).toHaveURL('/login');
 
     await page.getByLabel('Email').fill(user.email);
-    await page.getByLabel('Password').fill(user.password);
+    await page.getByLabel('Password', { exact: true }).fill(user.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
 
     await expectDashboardVisible(page);

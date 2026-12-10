@@ -279,7 +279,7 @@ describe('UsersView', () => {
 
     await user.type(screen.getByLabelText(/name/i), 'Grace Hopper');
     await user.type(screen.getByLabelText(/email/i), 'grace@example.com');
-    await user.type(screen.getByLabelText(/password/i), 'supersecret123');
+    await user.type(screen.getByLabelText(/^password$/i), 'supersecret123');
     await user.selectOptions(screen.getByLabelText(/role/i), 'admin');
 
     await user.click(screen.getByRole('button', { name: /create user/i }));
@@ -327,7 +327,7 @@ describe('UsersView', () => {
     await user.click(screen.getByRole('button', { name: /add user/i }));
     await user.type(screen.getByLabelText(/name/i), 'Ada Lovelace');
     await user.type(screen.getByLabelText(/email/i), 'ada@example.com');
-    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.type(screen.getByLabelText(/^password$/i), 'password123');
     await user.click(screen.getByRole('button', { name: /create user/i }));
 
     const alert = await screen.findByRole('alert');
@@ -354,7 +354,7 @@ describe('UsersView', () => {
     await user.click(screen.getByRole('button', { name: /add user/i }));
     await user.type(screen.getByLabelText(/name/i), 'Ada Lovelace');
     await user.type(screen.getByLabelText(/email/i), 'ada@example.com');
-    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.type(screen.getByLabelText(/^password$/i), 'password123');
     await user.click(screen.getByRole('button', { name: /create user/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Post failed');
@@ -911,5 +911,83 @@ describe('UsersView', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(mockUserDelete).not.toHaveBeenCalled();
+  });
+
+  it('toggles password visibility in Add User dialog and resets to hidden on close', async () => {
+    const user = userEvent.setup();
+    mockUsersGet.mockResolvedValue({
+      data: { data: [] },
+      error: null,
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText(/no users found/i);
+
+    await user.click(screen.getByRole('button', { name: /add user/i }));
+
+    const passwordInput = screen.getByLabelText(/^password$/i);
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(
+      screen.getByRole('button', { name: 'Hide password' })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /add user/i }));
+    expect(screen.getByLabelText(/^password$/i)).toHaveAttribute(
+      'type',
+      'password'
+    );
+    expect(
+      screen.getByRole('button', { name: 'Show password' })
+    ).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('toggles password visibility in Change Password dialog and resets to hidden on close', async () => {
+    const user = userEvent.setup();
+    mockUsersGet.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 'u-1',
+            name: 'Ada Lovelace',
+            email: 'ada@example.com',
+            role: 'admin',
+            createdAt: '2026-01-15T00:00:00.000Z',
+          },
+        ],
+      },
+      error: null,
+    });
+
+    renderWithProviders(<UsersView />);
+    await screen.findByText('Ada Lovelace');
+
+    await user.click(screen.getByRole('button', { name: /change password/i }));
+
+    const passwordInput = screen.getByLabelText(/new password/i);
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(
+      screen.getByRole('button', { name: 'Hide password' })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /change password/i }));
+    expect(screen.getByLabelText(/new password/i)).toHaveAttribute(
+      'type',
+      'password'
+    );
+    expect(
+      screen.getByRole('button', { name: 'Show password' })
+    ).toHaveAttribute('aria-pressed', 'false');
   });
 });
