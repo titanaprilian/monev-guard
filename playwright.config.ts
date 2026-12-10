@@ -3,6 +3,10 @@ import { defineConfig, devices } from '@playwright/test';
 const databaseUrl =
   process.env.DATABASE_URL ??
   'postgres://postgres:root_password@localhost:5432/test_db';
+const backendPort = process.env.E2E_BACKEND_PORT ?? '3000';
+const webPort = process.env.E2E_WEB_PORT ?? '5173';
+const backendUrl = `http://localhost:${backendPort}`;
+const webUrl = `http://localhost:${webPort}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -12,7 +16,7 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: webUrl,
     headless: true,
     trace: 'retain-on-failure',
   },
@@ -26,25 +30,25 @@ export default defineConfig({
     {
       command:
         'bun e2e/setup-db.ts && bun --no-env-file --conditions=development run --cwd apps/backend src/index.ts',
-      url: 'http://localhost:3000/health',
+      url: `${backendUrl}/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
       env: {
         NODE_ENV: 'test',
-        PORT: '3000',
+        PORT: backendPort,
         DATABASE_URL: databaseUrl,
         JWT_SECRET:
           process.env.JWT_SECRET ?? 'e2e-test-secret-do-not-use-in-production',
-        CORS_ORIGIN: 'http://localhost:5173',
+        CORS_ORIGIN: webUrl,
       },
     },
     {
-      command: 'bun run --cwd apps/web dev --port 5173 --strictPort',
-      url: 'http://localhost:5173',
+      command: `bun run --cwd apps/web dev --port ${webPort} --strictPort`,
+      url: webUrl,
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
       env: {
-        VITE_API_URL: 'http://localhost:3000',
+        VITE_API_URL: backendUrl,
       },
     },
   ],

@@ -75,3 +75,20 @@ export async function cleanupE2eUsers(databaseUrl: string): Promise<void> {
     await sql.end();
   }
 }
+
+export async function updateE2eUserRole(
+  databaseUrl: string,
+  userId: string,
+  role: 'admin' | 'user'
+): Promise<void> {
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    await sql`
+      UPDATE users
+      SET role = ${role}
+      WHERE id = ${userId}
+    `;
+  } finally {
+    await sql.end();
+  }
+}
