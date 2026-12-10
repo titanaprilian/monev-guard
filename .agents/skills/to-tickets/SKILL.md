@@ -42,6 +42,7 @@ Give each ticket its **blocking edges** — the other tickets that must complete
 Present the proposed breakdown as a numbered list. For each ticket, show:
 
 - **Title**: short descriptive name
+- **Category & Priority**: proposed category label and triage priority (`high`, `medium`, or `low`) with brief rationale
 - **Blocked by**: which other tickets (if any) must complete first
 - **What it delivers**: the end-to-end behavior this ticket makes work
 
@@ -49,6 +50,7 @@ Ask the user:
 
 - Does the granularity feel right? (too coarse / too fine)
 - Are the blocking edges correct — does each ticket only depend on tickets that genuinely gate it?
+- Are the proposed category and priority triage labels accurate?
 - Should any tickets be merged or split further?
 
 Iterate until the user approves the breakdown.
@@ -59,16 +61,20 @@ Publish the approved tickets to GitHub, one issue per ticket, in dependency orde
 
 **CRITICAL RULES FOR TICKET CREATION:**
 
-1. **Numbering suffix:** You MUST explicitly prefix the title of each ticket issue with its sequential number from the breakdown so the user can easily identify the order in the issue tracker (e.g., `1 — Scaffold Foundation`, `2 — Wire State Management`).
-2. **Labeling:** Each generated ticket issue MUST have exactly **two labels** applied to it:
-   - The `"ticket"` label (do not omit this!).
-   - Exactly ONE of the following category labels based on the work:
+1. **Numbering prefix:** You MUST explicitly prefix the title of each ticket issue with its sequential number from the breakdown so the user can easily identify the order in the issue tracker (e.g., `1 — Scaffold Foundation`, `2 — Wire State Management`).
+2. **Labeling & Triage:** Before creating issues, check `gh label list` and create any missing triage labels (`gh label create "<name>" --force`) using the exact names and icons below. Each generated ticket issue MUST have exactly **three labels** applied to it:
+   - The `"ticket 🎫"` label (do not omit this!).
+   - Exactly ONE category label based on the work:
      - `"Bug Reports 🐛"` (fixing something that isn't working)
      - `"Feature Requests ✨"` (building new features)
      - `"Enhancements 🚀"` (improving existing features)
      - `"Chores / Tech Debt 🧹"` (maintenance, refactoring, prefactoring)
+   - Exactly ONE priority label based on triage:
+     - `"priority: high 🔴"` (critical path, unblocked foundation, blockers gating downstream tickets, or severe bugs)
+     - `"priority: medium 🟡"` (core feature slices or standard enhancements)
+     - `"priority: low 🟢"` (follow-up capabilities, nice-to-haves, or non-blocking polish)
 
-   _(Example CLI usage: `gh issue create ... --label "ticket" --label "Bug Reports 🐛"`)_.
+   _(Example CLI usage: `gh issue create ... --label "ticket 🎫" --label "Feature Requests ✨" --label "priority: high 🔴"`)_.
 
 3. Use native GitHub sub-issue/blocking relationships where available; otherwise set each ticket's "Blocked by" section to reference the blocking issue numbers/URLs.
 

@@ -40,10 +40,14 @@ export const createApp = (deps: CreateAppDeps) => {
         maxAge: 86400,
       })
     )
-    .onError(({ code, set }) => {
+    .onError(({ code, error, request, set }) => {
       if (code === 'NOT_FOUND') {
         return;
       }
+      console.error(
+        `[${request.method}] ${new URL(request.url).pathname}`,
+        error
+      );
       return errorResponse(set, 500, new InternalServerError());
     })
     .use(
