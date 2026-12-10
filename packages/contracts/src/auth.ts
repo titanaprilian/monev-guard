@@ -37,6 +37,11 @@ export type CreateUserInput = {
   role?: UserRole;
 };
 
+export type ChangeUserPasswordInput = {
+  userId: string;
+  password: string;
+};
+
 export type RefreshTokenInput = {
   refreshToken: string;
 };
@@ -120,4 +125,5 @@ export interface AuthenticationService {
 export interface UsersService {
   listUsers(): Promise<User[]>;
   createUser(input: CreateUserInput): Promise<User>;
+  changeUserPassword(input: ChangeUserPasswordInput): Promise<void>;
 }

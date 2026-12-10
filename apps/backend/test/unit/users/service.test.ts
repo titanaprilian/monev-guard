@@ -3,6 +3,7 @@ import type { DbClient } from '@repo/db';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  UserNotFoundError,
 } from '@repo/contracts';
 import { createUsersService } from '../../../src/modules/users';
 
@@ -177,5 +178,88 @@ describe('UsersService (unit)', () => {
         password: 'password123',
       })
     ).rejects.toBeInstanceOf(EmailAlreadyExistsError);
+  });
+
+  it('throws InvalidUserInputError when changing password with fewer than 8 characters', async () => {
+    const mockDb = {} as unknown as DbClient;
+    const service = createUsersService(mockDb);
+
+    await expect(
+      service.changeUserPassword({ userId: 'u-1', password: 'short' })
+    ).rejects.toBeInstanceOf(InvalidUserInputError);
+
+    await expect(
+      service.changeUserPassword({ userId: 'u-1', password: '' })
+    ).rejects.toBeInstanceOf(InvalidUserInputError);
+  });
+
+  it('throws UserNotFoundError when target user does not exist', async () => {
+    const returning = vi.fn().mockResolvedValue([]);
+    const where = vi.fn().mockReturnValue({ returning });
+    const set = vi.fn().mockReturnValue({ where });
+    const update = vi.fn().mockReturnValue({ set });
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<void>) =>
+      fn({ update })
+    );
+
+    const mockDb = { transaction } as unknown as DbClient;
+    const service = createUsersService(mockDb);
+
+    await expect(
+      service.changeUserPassword({
+        userId: 'missing-user',
+        password: 'new-password-123',
+      })
+    ).rejects.toBeInstanceOf(UserNotFoundError);
+  });
+
+  it('hashes new password, updates sessionsValidAfter, clears lockout, and revokes active refresh tokens', async () => {
+    const updateCalls: Array<Record<string, unknown>> = [];
+    let callIndex = 0;
+
+    const update = vi.fn().mockImplementation(() => {
+      const idx = callIndex++;
+      return {
+        set: vi.fn().mockImplementation((values: Record<string, unknown>) => {
+          updateCalls.push(values);
+          if (idx === 0) {
+            return {
+              where: vi.fn().mockReturnValue({
+                returning: vi.fn().mockResolvedValue([{ id: 'u-1' }]),
+              }),
+            };
+          }
+          return {
+            where: vi.fn().mockResolvedValue(undefined),
+          };
+        }),
+      };
+    });
+
+    const transaction = vi.fn(async (fn: (tx: unknown) => Promise<void>) =>
+      fn({ update })
+    );
+
+    const mockDb = { transaction } as unknown as DbClient;
+    const service = createUsersService(mockDb);
+
+    await service.changeUserPassword({
+      userId: 'u-1',
+      password: 'new-secure-password',
+    });
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(updateCalls[0]).toMatchObject({
+      failedAttempts: 0,
+      lockedUntil: null,
+    });
+    expect(updateCalls[0]?.passwordHash).toBeTypeOf('string');
+    expect(updateCalls[0]?.passwordHash).not.toBe('new-secure-password');
+    expect(updateCalls[0]?.sessionsValidAfter).toBeInstanceOf(Date);
+    expect(updateCalls[1]).toMatchObject({
+      revoked: true,
+    });
+    expect(updateCalls[1]?.revokedAt).toBeInstanceOf(Date);
   });
 });

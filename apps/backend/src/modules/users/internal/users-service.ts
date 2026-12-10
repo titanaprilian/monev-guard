@@ -1,19 +1,31 @@
 import { randomUUID } from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   EmailAlreadyExistsError,
   InvalidUserInputError,
+  UserNotFoundError,
+  type ChangeUserPasswordInput,
   type CreateUserInput,
   type User,
   type UserRole,
   type UsersService,
 } from '@repo/contracts';
-import { users } from '@repo/db';
+import { refreshTokens, users } from '@repo/db';
 import { hashPassword } from '../../authentication';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
+
+function parsePassword(rawPassword: unknown): string {
+  const password = typeof rawPassword === 'string' ? rawPassword : '';
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new InvalidUserInputError(
+      `password must be at least ${MIN_PASSWORD_LENGTH} characters`
+    );
+  }
+  return password;
+}
 
 function parseCreateUserInput(input: CreateUserInput): {
   name: string;
@@ -32,12 +44,7 @@ function parseCreateUserInput(input: CreateUserInput): {
     throw new InvalidUserInputError('valid email is required');
   }
 
-  const password = typeof input.password === 'string' ? input.password : '';
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new InvalidUserInputError(
-      `password must be at least ${MIN_PASSWORD_LENGTH} characters`
-    );
-  }
+  const password = parsePassword(input.password);
 
   const role = input.role ?? 'user';
   if (role !== 'admin' && role !== 'user') {
@@ -130,6 +137,42 @@ export function createUsersServiceInternal<
         }
         throw err;
       }
+    },
+
+    async changeUserPassword(input: ChangeUserPasswordInput): Promise<void> {
+      const password = parsePassword(input.password);
+      const passwordHash = await hashPassword(password);
+      const now = new Date();
+
+      await db.transaction(async (tx) => {
+        const [updated] = await tx
+          .update(users)
+          .set({
+            passwordHash,
+            sessionsValidAfter: now,
+            failedAttempts: 0,
+            lockedUntil: null,
+          })
+          .where(eq(users.id, input.userId))
+          .returning({ id: users.id });
+
+        if (!updated) {
+          throw new UserNotFoundError();
+        }
+
+        await tx
+          .update(refreshTokens)
+          .set({
+            revoked: true,
+            revokedAt: now,
+          })
+          .where(
+            and(
+              eq(refreshTokens.userId, input.userId),
+              eq(refreshTokens.revoked, false)
+            )
+          );
+      });
     },
   };
 }

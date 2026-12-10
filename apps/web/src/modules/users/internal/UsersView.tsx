@@ -1,6 +1,7 @@
 import type { UserRole } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import { AddUserDialog } from './AddUserDialog';
+import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { useUsersDirectory } from './useUsersDirectory';
 
 const ROLE_BADGE_STYLES: Record<UserRole, string> = {
@@ -108,6 +109,12 @@ export function UsersView() {
                   >
                     Created
                   </th>
+                  <th
+                    scope="col"
+                    className="px-4 py-2.5 text-right text-xs mono font-medium text-muted uppercase tracking-wide"
+                  >
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
@@ -128,6 +135,9 @@ export function UsersView() {
                     </td>
                     <td className="px-4 py-2.5 text-right text-xs mono tabular-nums text-muted">
                       {formatCreatedDate(entry.createdAt)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <ChangePasswordDialog user={entry} />
                     </td>
                   </tr>
                 ))}
