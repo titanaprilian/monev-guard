@@ -1,4 +1,5 @@
 import { renderWithProviders, screen, within } from '../../utils';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { Shell } from '@/modules/shell';
 import { useUIStore } from '@/store/uiStore';
@@ -276,5 +277,62 @@ describe('Shell layout component', () => {
 
     expect(screen.getByText('U')).toBeInTheDocument();
     expect(screen.getByText('Account')).toBeInTheDocument();
+  });
+
+  it('hides User Management navigation in desktop sidebar and mobile drawer for regular users', async () => {
+    const user = userEvent.setup();
+    setAuthUser({
+      id: '4',
+      email: 'member@example.com',
+      name: 'Regular User',
+      role: 'user',
+    });
+
+    renderWithProviders(
+      <Shell>
+        <div>Content</div>
+      </Shell>
+    );
+
+    expect(
+      screen.queryByRole('link', { name: 'User Management' })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /open menu/i }));
+    const mobileSidebar = screen.getByTestId('mobile-sidebar');
+    expect(
+      within(mobileSidebar).queryByRole('link', { name: 'User Management' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows User Management navigation in desktop sidebar and mobile drawer for admins', async () => {
+    const user = userEvent.setup();
+    mockPathname = '/users';
+    setAuthUser({
+      id: '5',
+      email: 'admin@example.com',
+      name: 'Admin User',
+      role: 'admin',
+    });
+
+    renderWithProviders(
+      <Shell>
+        <div>Users Directory</div>
+      </Shell>
+    );
+
+    const desktopLink = screen.getByRole('link', { name: 'User Management' });
+    expect(desktopLink).toHaveAttribute('href', '/users');
+    expect(desktopLink).toHaveAttribute('aria-current', 'page');
+
+    const breadcrumb = screen.getByRole('navigation', { name: /breadcrumb/i });
+    expect(within(breadcrumb).getByText('User Management')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /open menu/i }));
+    const mobileSidebar = screen.getByTestId('mobile-sidebar');
+    const mobileLink = within(mobileSidebar).getByRole('link', {
+      name: 'User Management',
+    });
+    expect(mobileLink).toHaveAttribute('href', '/users');
   });
 });

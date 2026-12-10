@@ -3,7 +3,11 @@ import { ChevronLeft, Layers } from 'lucide-react';
 import type { User } from '@repo/contracts';
 import { cn } from '@/lib/utils';
 import { SidebarUserFooter } from './SidebarUserFooter';
-import { NAV_ITEMS, getNavItemClassName, isNavItemActive } from './navItems';
+import {
+  getNavItemClassName,
+  getVisibleNavItems,
+  isNavItemActive,
+} from './navItems';
 
 export interface SidebarNavProps {
   collapsed: boolean;
@@ -67,7 +71,7 @@ export function SidebarNav({
         aria-label="Primary navigation"
         className="flex-1 px-2 py-3 space-y-1"
       >
-        {NAV_ITEMS.map(({ label, to, icon: Icon }) => {
+        {getVisibleNavItems(user).map(({ label, to, icon: Icon }) => {
           const active = isNavItemActive(pathname, to);
 
           return (

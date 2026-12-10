@@ -1,19 +1,35 @@
-import { FileText, LayoutGrid, UserCog, type LucideIcon } from 'lucide-react';
+import {
+  FileText,
+  LayoutGrid,
+  UserCog,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import { isAdmin, type User } from '@repo/contracts';
 import { cn } from '@/lib/utils';
 
-export type NavRoute = '/' | '/form' | '/profile';
+export type NavRoute = '/' | '/form' | '/profile' | '/users';
 
 export interface NavItem {
   label: string;
   to: NavRoute;
   icon: LucideIcon;
+  adminOnly?: boolean;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Overview', to: '/', icon: LayoutGrid },
   { label: 'Form Pattern', to: '/form', icon: FileText },
+  { label: 'User Management', to: '/users', icon: Users, adminOnly: true },
   { label: 'Account & Sessions', to: '/profile', icon: UserCog },
 ];
+
+export function getVisibleNavItems(
+  user: Pick<User, 'role'> | null | undefined
+): readonly NavItem[] {
+  const admin = isAdmin(user);
+  return NAV_ITEMS.filter((item) => !item.adminOnly || admin);
+}
 
 export function isNavItemActive(pathname: string, to: NavRoute): boolean {
   if (to === '/') {

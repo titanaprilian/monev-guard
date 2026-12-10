@@ -3,7 +3,11 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { X } from 'lucide-react';
 import type { User } from '@repo/contracts';
 import { SidebarUserFooter } from './SidebarUserFooter';
-import { NAV_ITEMS, getNavItemClassName, isNavItemActive } from './navItems';
+import {
+  getNavItemClassName,
+  getVisibleNavItems,
+  isNavItemActive,
+} from './navItems';
 
 export interface MobileDrawerProps {
   isOpen: boolean;
@@ -57,7 +61,7 @@ export function MobileDrawer({ isOpen, onClose, user }: MobileDrawerProps) {
             aria-label="Mobile navigation"
             className="flex-1 px-2 py-3 space-y-1"
           >
-            {NAV_ITEMS.map(({ label, to, icon: Icon }) => {
+            {getVisibleNavItems(user).map(({ label, to, icon: Icon }) => {
               const active = isNavItemActive(pathname, to);
 
               return (
