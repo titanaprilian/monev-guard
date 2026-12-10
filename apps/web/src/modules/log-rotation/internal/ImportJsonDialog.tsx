@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import {
   MAX_LOG_ROTATION_BULK_ENTRIES,
+  MIN_LOG_ROTATION_FIELD_LENGTH,
   type LogRotationFields,
 } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
@@ -23,17 +24,46 @@ function textValue(
   return typeof value === 'string' ? value.trim() : '';
 }
 
+type FieldResult = { value: string } | { error: string };
+
+function fieldValue(
+  source: Record<string, unknown>,
+  camelKey: string,
+  snakeKey: string,
+  index: number
+): FieldResult {
+  const value = textValue(source, camelKey, snakeKey);
+  if (!value) {
+    return { error: `Entry ${index + 1}: ${camelKey} is required.` };
+  }
+  if (value.length < MIN_LOG_ROTATION_FIELD_LENGTH) {
+    return {
+      error: `Entry ${index + 1}: ${camelKey} must be at least ${MIN_LOG_ROTATION_FIELD_LENGTH} characters.`,
+    };
+  }
+  return { value };
+}
+
 function parseEntry(
   source: Record<string, unknown>,
   index: number
 ): LogRotationFields | string {
-  const activityLog = textValue(source, 'activityLog', 'activity_log');
-  if (!activityLog) return `Entry ${index + 1}: activityLog is required.`;
-  const lessonLearned = textValue(source, 'lessonLearned', 'lesson_learned');
-  if (!lessonLearned) return `Entry ${index + 1}: lessonLearned is required.`;
-  const obstacles = textValue(source, 'obstacles', 'obstacles');
-  if (!obstacles) return `Entry ${index + 1}: obstacles is required.`;
-  return { activityLog, lessonLearned, obstacles };
+  const activityLog = fieldValue(source, 'activityLog', 'activity_log', index);
+  if ('error' in activityLog) return activityLog.error;
+  const lessonLearned = fieldValue(
+    source,
+    'lessonLearned',
+    'lesson_learned',
+    index
+  );
+  if ('error' in lessonLearned) return lessonLearned.error;
+  const obstacles = fieldValue(source, 'obstacles', 'obstacles', index);
+  if ('error' in obstacles) return obstacles.error;
+  return {
+    activityLog: activityLog.value,
+    lessonLearned: lessonLearned.value,
+    obstacles: obstacles.value,
+  };
 }
 
 function parseEntries(raw: string): ParseResult {

@@ -36,6 +36,8 @@ export type ReorderLogRotationEntriesInput = {
   entryIds: string[];
 };
 
+export const MIN_LOG_ROTATION_FIELD_LENGTH = 100;
+
 export const MAX_LOG_ROTATION_BULK_ENTRIES = 100;
 
 export type BulkCreateLogRotationEntriesInput = {

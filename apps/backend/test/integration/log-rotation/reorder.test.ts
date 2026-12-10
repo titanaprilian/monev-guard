@@ -1,14 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { MIN_LOG_ROTATION_FIELD_LENGTH } from '@repo/contracts';
 import { logRotationEntries } from '@repo/db';
 import { buildApp, request, type App } from '../../utils/app';
 import { authHeaders, registerUser, type AuthResult } from '../../utils/auth';
 import { db } from '../../utils/db';
 
+const MIN = MIN_LOG_ROTATION_FIELD_LENGTH;
+const long = (label: string) => `${label} ${'x'.repeat(MIN)}`;
 const makePayload = (label: string) => ({
-  activityLog: label,
-  lessonLearned: `Lesson for ${label}`,
-  obstacles: 'None',
+  activityLog: long(label),
+  lessonLearned: long(`Lesson for ${label}`),
+  obstacles: long('None'),
 });
 
 describe('/log-rotations/reorder integration', () => {

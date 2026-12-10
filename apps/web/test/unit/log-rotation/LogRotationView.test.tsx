@@ -9,9 +9,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import {
   MAX_LOG_ROTATION_BULK_ENTRIES,
+  MIN_LOG_ROTATION_FIELD_LENGTH,
   type LogRotationEntry,
 } from '@repo/contracts';
 import { LogRotationView } from '@/modules/log-rotation';
+
+const MIN = MIN_LOG_ROTATION_FIELD_LENGTH;
+const long = (label: string) => `${label} ${'x'.repeat(MIN)}`;
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
@@ -126,16 +130,71 @@ describe('LogRotationView', () => {
     ).toBeInTheDocument();
     expect(mockPost).not.toHaveBeenCalled();
 
-    await user.type(screen.getByLabelText('Activity log'), '  did stuff ');
-    await user.type(screen.getByLabelText('Lesson learned'), 'learned');
-    await user.type(screen.getByLabelText('Obstacles'), 'none');
+    const activity = long('did stuff');
+    const lesson = long('learned');
+    const obstacles = long('none');
+    await user.type(screen.getByLabelText('Activity log'), `  ${activity}  `);
+    await user.type(screen.getByLabelText('Lesson learned'), ` ${lesson} `);
+    await user.type(screen.getByLabelText('Obstacles'), `  ${obstacles}  `);
     await user.click(screen.getByRole('button', { name: 'Add to Queue' }));
 
     await waitFor(() =>
       expect(mockPost).toHaveBeenCalledWith({
-        activityLog: 'did stuff',
-        lessonLearned: 'learned',
-        obstacles: 'none',
+        activityLog: activity,
+        lessonLearned: lesson,
+        obstacles,
+      })
+    );
+  });
+
+  it('shows a live trimmed counter and rejects fields under 100 characters', async () => {
+    mockPost.mockResolvedValue({ data: { data: {} }, error: null });
+    const { user } = renderWithProviders(<LogRotationView />);
+    await screen.findByRole('region', { name: 'Queued (Unused)' });
+
+    await user.click(screen.getByRole('button', { name: 'Add Entry' }));
+    expect(screen.getAllByText(`0 / ${MIN} min`)).toHaveLength(3);
+
+    const activity = screen.getByLabelText('Activity log');
+    await user.type(activity, `${'a'.repeat(40)}   `);
+    expect(screen.getByText(`40 / ${MIN} min`)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Lesson learned'), 'short');
+    await user.type(screen.getByLabelText('Obstacles'), 'short');
+    await user.click(screen.getByRole('button', { name: 'Add to Queue' }));
+
+    expect(
+      await screen.findByText(
+        `Activity log must be at least ${MIN} characters.`
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(`Lesson learned must be at least ${MIN} characters.`)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(`Obstacles must be at least ${MIN} characters.`)
+    ).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+
+    const validActivity = long('activity');
+    await user.clear(activity);
+    await user.type(activity, validActivity);
+    expect(
+      screen.getByText(`${validActivity.length} / ${MIN} min`)
+    ).toBeInTheDocument();
+    const lesson = screen.getByLabelText('Lesson learned');
+    await user.clear(lesson);
+    await user.type(lesson, long('lesson'));
+    const obstacles = screen.getByLabelText('Obstacles');
+    await user.clear(obstacles);
+    await user.type(obstacles, long('obstacles'));
+    await user.click(screen.getByRole('button', { name: 'Add to Queue' }));
+
+    await waitFor(() =>
+      expect(mockPost).toHaveBeenCalledWith({
+        activityLog: validActivity,
+        lessonLearned: long('lesson'),
+        obstacles: long('obstacles'),
       })
     );
   });
@@ -153,14 +212,20 @@ describe('LogRotationView', () => {
     const field = screen.getByLabelText('Activity log');
     expect(field).toHaveValue('First queued');
     await user.clear(field);
-    await user.type(field, 'Changed');
+    await user.type(field, long('Changed'));
+    const lesson = screen.getByLabelText('Lesson learned');
+    await user.clear(lesson);
+    await user.type(lesson, long('Lesson one'));
+    const obstacles = screen.getByLabelText('Obstacles');
+    await user.clear(obstacles);
+    await user.type(obstacles, long('Obstacle one'));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     await waitFor(() =>
       expect(mockPatch).toHaveBeenCalledWith('q1', {
-        activityLog: 'Changed',
-        lessonLearned: 'Lesson one',
-        obstacles: 'Obstacle one',
+        activityLog: long('Changed'),
+        lessonLearned: long('Lesson one'),
+        obstacles: long('Obstacle one'),
       })
     );
   });
@@ -227,9 +292,9 @@ describe('LogRotationView', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Add Entry' }));
-    await user.type(screen.getByLabelText('Activity log'), 'act');
-    await user.type(screen.getByLabelText('Lesson learned'), 'les');
-    await user.type(screen.getByLabelText('Obstacles'), 'obs');
+    await user.type(screen.getByLabelText('Activity log'), long('act'));
+    await user.type(screen.getByLabelText('Lesson learned'), long('les'));
+    await user.type(screen.getByLabelText('Obstacles'), long('obs'));
     await user.click(screen.getByRole('button', { name: 'Add to Queue' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Server rejected entry'
@@ -275,6 +340,15 @@ describe('LogRotationView', () => {
     await user.click(
       within(queued).getAllByRole('button', { name: 'Edit' })[0]!
     );
+    for (const [label, value] of [
+      ['Activity log', long('Edited activity')],
+      ['Lesson learned', long('Edited lesson')],
+      ['Obstacles', long('Edited obstacles')],
+    ] as const) {
+      const input = screen.getByLabelText(label);
+      await user.clear(input);
+      await user.type(input, value);
+    }
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Edit rejected');
   });
@@ -525,8 +599,16 @@ describe('LogRotationView', () => {
     fireEvent.change(textarea, {
       target: {
         value: JSON.stringify([
-          { activityLog: 'Valid', lessonLearned: 'Valid', obstacles: 'Valid' },
-          { activityLog: '   ', lessonLearned: 'Valid', obstacles: 'Valid' },
+          {
+            activityLog: long('Valid'),
+            lessonLearned: long('Valid'),
+            obstacles: long('Valid'),
+          },
+          {
+            activityLog: '   ',
+            lessonLearned: long('Valid'),
+            obstacles: long('Valid'),
+          },
         ]),
       },
     });
@@ -535,6 +617,29 @@ describe('LogRotationView', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Entry 2: activityLog is required.'
+    );
+    expect(mockBulkPost).not.toHaveBeenCalled();
+  });
+
+  it('reports a per-entry field under the minimum without calling the API', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    const textarea = await openImport(user);
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([
+          {
+            activityLog: long('Valid'),
+            lessonLearned: 'a'.repeat(MIN - 1),
+            obstacles: long('Valid'),
+          },
+        ]),
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Import Entries' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `Entry 1: lessonLearned must be at least ${MIN} characters.`
     );
     expect(mockBulkPost).not.toHaveBeenCalled();
   });
@@ -565,7 +670,9 @@ describe('LogRotationView', () => {
 
     fireEvent.change(textarea, {
       target: {
-        value: JSON.stringify([{ activityLog: 'A', obstacles: 'C' }]),
+        value: JSON.stringify([
+          { activityLog: long('A'), obstacles: long('C') },
+        ]),
       },
     });
     await submit();
@@ -575,7 +682,9 @@ describe('LogRotationView', () => {
 
     fireEvent.change(textarea, {
       target: {
-        value: JSON.stringify([{ activityLog: 'A', lessonLearned: 'B' }]),
+        value: JSON.stringify([
+          { activityLog: long('A'), lessonLearned: long('B') },
+        ]),
       },
     });
     await submit();
@@ -592,7 +701,11 @@ describe('LogRotationView', () => {
     fireEvent.change(textarea, {
       target: {
         value: JSON.stringify([
-          { activityLog: 7, lessonLearned: 'B', obstacles: 'C' },
+          {
+            activityLog: 7,
+            lessonLearned: long('B'),
+            obstacles: long('C'),
+          },
         ]),
       },
     });
@@ -610,7 +723,11 @@ describe('LogRotationView', () => {
     fireEvent.change(textarea, {
       target: {
         value: JSON.stringify([
-          { activityLog: 'A', lessonLearned: 'B', obstacles: 'C' },
+          {
+            activityLog: long('A'),
+            lessonLearned: long('B'),
+            obstacles: long('C'),
+          },
         ]),
       },
     });
@@ -633,7 +750,11 @@ describe('LogRotationView', () => {
     fireEvent.change(textarea, {
       target: {
         value: JSON.stringify([
-          { activityLog: 'A', lessonLearned: 'B', obstacles: 'C' },
+          {
+            activityLog: long('A'),
+            lessonLearned: long('B'),
+            obstacles: long('C'),
+          },
         ]),
       },
     });
@@ -689,14 +810,14 @@ describe('LogRotationView', () => {
       target: {
         value: JSON.stringify([
           {
-            activity_log: '  Snake activity ',
-            lesson_learned: ' Snake lesson ',
-            obstacles: ' Snake obstacles ',
+            activity_log: `  ${long('Snake activity')} `,
+            lesson_learned: ` ${long('Snake lesson')} `,
+            obstacles: ` ${long('Snake obstacles')} `,
           },
           {
-            activityLog: 'Camel activity',
-            lessonLearned: 'Camel lesson',
-            obstacles: 'Camel obstacles',
+            activityLog: long('Camel activity'),
+            lessonLearned: long('Camel lesson'),
+            obstacles: long('Camel obstacles'),
           },
         ]),
       },
@@ -708,14 +829,14 @@ describe('LogRotationView', () => {
       expect(mockBulkPost).toHaveBeenCalledWith({
         entries: [
           {
-            activityLog: 'Snake activity',
-            lessonLearned: 'Snake lesson',
-            obstacles: 'Snake obstacles',
+            activityLog: long('Snake activity'),
+            lessonLearned: long('Snake lesson'),
+            obstacles: long('Snake obstacles'),
           },
           {
-            activityLog: 'Camel activity',
-            lessonLearned: 'Camel lesson',
-            obstacles: 'Camel obstacles',
+            activityLog: long('Camel activity'),
+            lessonLearned: long('Camel lesson'),
+            obstacles: long('Camel obstacles'),
           },
         ],
       })
@@ -734,7 +855,11 @@ describe('LogRotationView', () => {
     fireEvent.change(textarea, {
       target: {
         value: JSON.stringify([
-          { activityLog: 'A', lessonLearned: 'B', obstacles: 'C' },
+          {
+            activityLog: long('A'),
+            lessonLearned: long('B'),
+            obstacles: long('C'),
+          },
         ]),
       },
     });

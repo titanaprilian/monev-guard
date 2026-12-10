@@ -3,17 +3,35 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import type { LogRotationEntry } from '@repo/contracts';
+import {
+  MIN_LOG_ROTATION_FIELD_LENGTH,
+  type LogRotationEntry,
+} from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { extractApiErrorMessage } from '@/lib/api-error';
 import { LogbookDialog } from './LogbookDialog';
 import { LogbookTextarea } from './LogbookTextarea';
 
+const minMessage = (label: string) =>
+  `${label} must be at least ${MIN_LOG_ROTATION_FIELD_LENGTH} characters.`;
+
 const entrySchema = z.object({
-  activityLog: z.string().trim().min(1, 'Activity log is required.'),
-  lessonLearned: z.string().trim().min(1, 'Lesson learned is required.'),
-  obstacles: z.string().trim().min(1, 'Obstacles are required.'),
+  activityLog: z
+    .string()
+    .trim()
+    .min(1, 'Activity log is required.')
+    .min(MIN_LOG_ROTATION_FIELD_LENGTH, minMessage('Activity log')),
+  lessonLearned: z
+    .string()
+    .trim()
+    .min(1, 'Lesson learned is required.')
+    .min(MIN_LOG_ROTATION_FIELD_LENGTH, minMessage('Lesson learned')),
+  obstacles: z
+    .string()
+    .trim()
+    .min(1, 'Obstacles are required.')
+    .min(MIN_LOG_ROTATION_FIELD_LENGTH, minMessage('Obstacles')),
 });
 
 type EntryFormValues = z.infer<typeof entrySchema>;
@@ -46,11 +64,13 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<EntryFormValues>({
     resolver: zodResolver(entrySchema),
     defaultValues: defaults,
   });
+  const values = watch();
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (isSubmitting && !nextOpen) {
@@ -91,6 +111,10 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
       id={`${idPrefix}-${name}`}
       label={label}
       error={errors[name]?.message}
+      counter={{
+        current: (values[name] ?? '').trim().length,
+        minimum: MIN_LOG_ROTATION_FIELD_LENGTH,
+      }}
       {...register(name)}
     />
   ));
