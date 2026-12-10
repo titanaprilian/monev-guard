@@ -1,5 +1,6 @@
 import { renderWithProviders, screen, waitFor, within } from '../../utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import type { LogRotationEntry } from '@repo/contracts';
 import { LogRotationView } from '@/modules/log-rotation';
 
@@ -263,5 +264,213 @@ describe('LogRotationView', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Edit rejected');
+  });
+
+  it('renders drag handles only for queued entries, not used entries', async () => {
+    renderWithProviders(<LogRotationView />);
+    const queued = await screen.findByRole('region', {
+      name: 'Queued (Unused)',
+    });
+    const used = screen.getByRole('region', { name: 'Used' });
+
+    expect(
+      within(queued).getByRole('button', { name: 'Reorder First queued' })
+    ).toBeInTheDocument();
+    expect(
+      within(queued).getByRole('button', { name: 'Reorder Second queued' })
+    ).toBeInTheDocument();
+    expect(within(used).queryByRole('button', { name: /^Reorder / })).toBeNull();
+  });
+
+  it('reorders queued entries via keyboard, updates labels optimistically, and persists via PATCH /log-rotations/reorder', async () => {
+    let resolvePatch!: (value: unknown) => void;
+    mockPatch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePatch = resolve;
+        })
+    );
+
+    const { user } = renderWithProviders(<LogRotationView />);
+    const queued = await screen.findByRole('region', {
+      name: 'Queued (Unused)',
+    });
+    within(queued)
+      .getAllByRole('listitem')
+      .forEach((item, idx) => {
+        vi.spyOn(item, 'getBoundingClientRect').mockReturnValue({
+          x: 0,
+          y: idx * 80,
+          top: idx * 80,
+          bottom: (idx + 1) * 80,
+          left: 0,
+          right: 400,
+          width: 400,
+          height: 80,
+          toJSON: () => ({}),
+        });
+      });
+    const handle = within(queued).getByRole('button', {
+      name: 'Reorder First queued',
+    });
+
+    handle.focus();
+    await user.keyboard(' ');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
+
+    await waitFor(() =>
+      expect(mockPatch).toHaveBeenCalledWith('reorder', {
+        entryIds: ['q2', 'q1'],
+      })
+    );
+
+    const itemsOptimistic = within(queued).getAllByRole('listitem');
+    expect(within(itemsOptimistic[0]!).getByText('#1 Next')).toBeInTheDocument();
+    expect(
+      within(itemsOptimistic[0]!).getByText('Second queued')
+    ).toBeInTheDocument();
+    expect(within(itemsOptimistic[1]!).getByText('#2')).toBeInTheDocument();
+    expect(
+      within(itemsOptimistic[1]!).getByText('First queued')
+    ).toBeInTheDocument();
+
+    resolvePatch({ data: { data: null }, error: null });
+  });
+
+  it('rolls back order and shows an error toast when reorder fails', async () => {
+    mockPatch.mockResolvedValueOnce({
+      data: null,
+      error: { value: { error: { message: 'Reorder failed on server' } } },
+    });
+
+    const { user } = renderWithProviders(<LogRotationView />);
+    const queued = await screen.findByRole('region', {
+      name: 'Queued (Unused)',
+    });
+    within(queued)
+      .getAllByRole('listitem')
+      .forEach((item, idx) => {
+        vi.spyOn(item, 'getBoundingClientRect').mockReturnValue({
+          x: 0,
+          y: idx * 80,
+          top: idx * 80,
+          bottom: (idx + 1) * 80,
+          left: 0,
+          right: 400,
+          width: 400,
+          height: 80,
+          toJSON: () => ({}),
+        });
+      });
+    const handle = within(queued).getByRole('button', {
+      name: 'Reorder First queued',
+    });
+
+    handle.focus();
+    await user.keyboard(' ');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Reorder failed on server')
+    );
+
+    const itemsRolledBack = within(queued).getAllByRole('listitem');
+    expect(
+      within(itemsRolledBack[0]!).getByText('First queued')
+    ).toBeInTheDocument();
+    expect(
+      within(itemsRolledBack[1]!).getByText('Second queued')
+    ).toBeInTheDocument();
+  });
+
+  it('syncs server entries on reorder success and rolls back on thrown error', async () => {
+    const reordered = [
+      { ...ENTRIES[0]!, position: 1 },
+      { ...ENTRIES[1]!, position: 2 },
+      ENTRIES[2]!,
+    ];
+    mockPatch
+      .mockResolvedValueOnce({ data: { data: reordered }, error: null })
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockRejectedValueOnce('unexpected');
+
+    const { user } = renderWithProviders(<LogRotationView />);
+    const queued = await screen.findByRole('region', {
+      name: 'Queued (Unused)',
+    });
+    within(queued)
+      .getAllByRole('listitem')
+      .forEach((item, idx) => {
+        vi.spyOn(item, 'getBoundingClientRect').mockReturnValue({
+          x: 0,
+          y: idx * 80,
+          top: idx * 80,
+          bottom: (idx + 1) * 80,
+          left: 0,
+          right: 400,
+          width: 400,
+          height: 80,
+          toJSON: () => ({}),
+        });
+      });
+
+    const handle1 = within(queued).getByRole('button', {
+      name: 'Reorder First queued',
+    });
+    handle1.focus();
+    await user.keyboard(' ');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
+
+    await waitFor(() =>
+      expect(mockPatch).toHaveBeenCalledWith('reorder', {
+        entryIds: ['q2', 'q1'],
+      })
+    );
+
+    within(queued)
+      .getAllByRole('listitem')
+      .forEach((item, idx) => {
+        vi.spyOn(item, 'getBoundingClientRect').mockReturnValue({
+          x: 0,
+          y: idx * 80,
+          top: idx * 80,
+          bottom: (idx + 1) * 80,
+          left: 0,
+          right: 400,
+          width: 400,
+          height: 80,
+          toJSON: () => ({}),
+        });
+      });
+
+    const handle2 = within(queued).getByRole('button', {
+      name: 'Reorder Second queued',
+    });
+    handle2.focus();
+    await user.keyboard(' ');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Network down')
+    );
+
+    // Dropping without moving does not call reorder
+    handle1.focus();
+    await user.keyboard(' ');
+    await user.keyboard(' ');
+    expect(mockPatch).toHaveBeenCalledTimes(2);
+
+    // Non-Error rejection falls back to default message
+    handle2.focus();
+    await user.keyboard(' ');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Failed to reorder queue.')
+    );
   });
 });

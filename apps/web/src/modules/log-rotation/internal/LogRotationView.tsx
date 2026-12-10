@@ -1,7 +1,23 @@
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import type { LogRotationEntry } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import { EntryFormDialog } from './EntryFormDialog';
 import { EntryRow } from './EntryRow';
+import { SortableEntryRow } from './SortableEntryRow';
 import { useLogRotationEntries } from './useLogRotationEntries';
 
 function queueLabel(index: number): string {
@@ -13,7 +29,13 @@ function usedTime(entry: LogRotationEntry): number {
 }
 
 export function LogRotationView() {
-  const { state, reload } = useLogRotationEntries();
+  const { state, reload, reorderQueued } = useLogRotationEntries();
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   const queued =
     state.status === 'ready'
@@ -27,6 +49,16 @@ export function LogRotationView() {
           .filter((entry) => entry.used)
           .sort((a, b) => usedTime(b) - usedTime(a))
       : [];
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = queued.findIndex((item) => item.id === active.id);
+    const newIndex = queued.findIndex((item) => item.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+    const nextOrder = arrayMove(queued, oldIndex, newIndex);
+    void reorderQueued(nextOrder.map((item) => item.id));
+  };
 
   return (
     <div className="space-y-5 max-w-5xl">
@@ -86,16 +118,27 @@ export function LogRotationView() {
                 No queued entries. Add one to get started.
               </p>
             ) : (
-              <ul className="divide-y divide-[var(--border)]">
-                {queued.map((entry, index) => (
-                  <EntryRow
-                    key={entry.id}
-                    entry={entry}
-                    queueLabel={queueLabel(index)}
-                    onChanged={reload}
-                  />
-                ))}
-              </ul>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={queued.map((entry) => entry.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <ul className="divide-y divide-[var(--border)]">
+                    {queued.map((entry, index) => (
+                      <SortableEntryRow
+                        key={entry.id}
+                        entry={entry}
+                        queueLabel={queueLabel(index)}
+                        onChanged={reload}
+                      />
+                    ))}
+                  </ul>
+                </SortableContext>
+              </DndContext>
             )}
           </section>
 
