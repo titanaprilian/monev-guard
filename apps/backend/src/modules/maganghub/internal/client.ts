@@ -1,7 +1,16 @@
 import type {
+  MagangHubAttendance,
+  MagangHubAttendancesQuery,
   MagangHubCredentials,
+  MagangHubDailyLog,
+  MagangHubDailyLogsQuery,
   MagangHubEndpointDefinition,
+  MagangHubHoliday,
+  MagangHubListQuery,
+  MagangHubPaginatedResult,
+  MagangHubProfile,
   MagangHubSession,
+  MagangHubSystemTime,
 } from '@repo/contracts';
 import {
   requestMonev,
@@ -9,6 +18,15 @@ import {
   type MagangHubTransportOptions,
   type MonevRequestOptions,
 } from './http-transport';
+import {
+  fetchAttendances,
+  fetchDailyLogs,
+  fetchHolidaysPage,
+  fetchProfile,
+  fetchSystemTime,
+  findDailyLogByDate,
+  listAllHolidays,
+} from './read';
 import { executeKemnakerSso, type SsoCredentialsInput } from './sso';
 
 export interface MagangHubBaseClient {
@@ -18,6 +36,37 @@ export interface MagangHubBaseClient {
     endpoint: MagangHubEndpointDefinition,
     options: MonevRequestOptions
   ): Promise<T>;
+  getProfile(accessToken: string): Promise<MagangHubProfile>;
+  getDailyLogs(
+    accessToken: string,
+    params?: MagangHubDailyLogsQuery
+  ): Promise<MagangHubPaginatedResult<MagangHubDailyLog>>;
+  listDailyLogs(
+    accessToken: string,
+    query?: MagangHubListQuery
+  ): Promise<MagangHubPaginatedResult<MagangHubDailyLog>>;
+  findDailyLogByDate(
+    accessToken: string,
+    date: string
+  ): Promise<MagangHubDailyLog | null>;
+  getAttendances(
+    accessToken: string,
+    params?: MagangHubAttendancesQuery
+  ): Promise<MagangHubPaginatedResult<MagangHubAttendance>>;
+  listAttendances(
+    accessToken: string,
+    query?: MagangHubListQuery
+  ): Promise<MagangHubPaginatedResult<MagangHubAttendance>>;
+  getSystemTime(accessToken: string): Promise<MagangHubSystemTime>;
+  getHolidaysPage(
+    accessToken: string,
+    params?: MagangHubListQuery
+  ): Promise<MagangHubPaginatedResult<MagangHubHoliday>>;
+  listHolidays(
+    accessToken: string,
+    query?: MagangHubListQuery
+  ): Promise<MagangHubPaginatedResult<MagangHubHoliday>>;
+  listAllHolidays(accessToken: string): Promise<MagangHubHoliday[]>;
 }
 
 export function createMagangHubClientInternal(
@@ -28,6 +77,19 @@ export function createMagangHubClientInternal(
   const loginWithSso = (
     credentials: SsoCredentialsInput
   ): Promise<MagangHubSession> => executeKemnakerSso(config, credentials);
+
+  const getDailyLogs = (
+    accessToken: string,
+    params?: MagangHubDailyLogsQuery
+  ) => fetchDailyLogs(config, accessToken, params);
+
+  const getAttendances = (
+    accessToken: string,
+    params?: MagangHubAttendancesQuery
+  ) => fetchAttendances(config, accessToken, params);
+
+  const getHolidaysPage = (accessToken: string, params?: MagangHubListQuery) =>
+    fetchHolidaysPage(config, accessToken, params);
 
   return {
     loginWithSso,
@@ -40,5 +102,21 @@ export function createMagangHubClientInternal(
       endpoint: MagangHubEndpointDefinition,
       requestOptions: MonevRequestOptions
     ): Promise<T> => requestMonev<T>(config, endpoint, requestOptions),
+    getProfile: (accessToken: string) => fetchProfile(config, accessToken),
+    getDailyLogs,
+    listDailyLogs: (accessToken: string, query?: MagangHubListQuery) =>
+      getDailyLogs(accessToken, query),
+    findDailyLogByDate: (accessToken: string, date: string) =>
+      findDailyLogByDate(config, accessToken, date),
+    getAttendances,
+    listAttendances: (accessToken: string, query?: MagangHubListQuery) =>
+      getAttendances(accessToken, query),
+    getSystemTime: (accessToken: string) =>
+      fetchSystemTime(config, accessToken),
+    getHolidaysPage,
+    listHolidays: (accessToken: string, query?: MagangHubListQuery) =>
+      getHolidaysPage(accessToken, query),
+    listAllHolidays: (accessToken: string) =>
+      listAllHolidays(config, accessToken),
   };
 }
