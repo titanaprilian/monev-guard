@@ -194,6 +194,7 @@ export type MagangHubProfile = {
   id: string;
   name: string;
   email: string | null;
+  phone?: string | null;
   nim?: string | null;
   nik?: string | null;
   photoUrl: string | null;
@@ -248,6 +249,7 @@ export type UpdateAttendanceInput = {
 
 export type MagangHubSystemTime = {
   serverTime: string;
+  datetime?: string;
   timezone: string;
   date: string;
 };
@@ -263,6 +265,17 @@ export type MagangHubHoliday = {
 export type MagangHubListQuery = {
   page?: number;
   limit?: number;
+};
+
+export type MagangHubDailyLogsQuery = MagangHubListQuery & {
+  participantId?: string;
+  date?: string;
+};
+
+export type MagangHubAttendancesQuery = MagangHubListQuery & {
+  participantId?: string;
+  startDate?: string;
+  endDate?: string;
 };
 
 export type MagangHubPaginationMeta = {
@@ -298,6 +311,10 @@ export class MagangHubApiError extends Error {
     this.statusCode = options.statusCode;
     this.endpoint = options.endpoint;
     this.responseBody = options.responseBody;
+  }
+
+  get rawBody(): unknown {
+    return this.responseBody;
   }
 }
 
