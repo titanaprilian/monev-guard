@@ -16,22 +16,16 @@ import { LogbookTextarea } from './LogbookTextarea';
 const minMessage = (label: string) =>
   `${label} must be at least ${MIN_LOG_ROTATION_FIELD_LENGTH} characters.`;
 
+const fieldSchema = (label: string) =>
+  z
+    .string()
+    .refine((value) => value.trim().length > 0, `${label} is required.`)
+    .min(MIN_LOG_ROTATION_FIELD_LENGTH, minMessage(label));
+
 const entrySchema = z.object({
-  activityLog: z
-    .string()
-    .trim()
-    .min(1, 'Activity log is required.')
-    .min(MIN_LOG_ROTATION_FIELD_LENGTH, minMessage('Activity log')),
-  lessonLearned: z
-    .string()
-    .trim()
-    .min(1, 'Lesson learned is required.')
-    .min(MIN_LOG_ROTATION_FIELD_LENGTH, minMessage('Lesson learned')),
-  obstacles: z
-    .string()
-    .trim()
-    .min(1, 'Obstacles are required.')
-    .min(MIN_LOG_ROTATION_FIELD_LENGTH, minMessage('Obstacles')),
+  activityLog: fieldSchema('Activity log'),
+  lessonLearned: fieldSchema('Lesson learned'),
+  obstacles: fieldSchema('Obstacles'),
 });
 
 type EntryFormValues = z.infer<typeof entrySchema>;
@@ -112,7 +106,7 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
       label={label}
       error={errors[name]?.message}
       counter={{
-        current: (values[name] ?? '').trim().length,
+        current: (values[name] ?? '').length,
         minimum: MIN_LOG_ROTATION_FIELD_LENGTH,
       }}
       {...register(name)}

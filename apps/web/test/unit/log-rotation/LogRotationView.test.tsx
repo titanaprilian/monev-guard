@@ -140,14 +140,14 @@ describe('LogRotationView', () => {
 
     await waitFor(() =>
       expect(mockPost).toHaveBeenCalledWith({
-        activityLog: activity,
-        lessonLearned: lesson,
-        obstacles,
+        activityLog: `  ${activity}  `,
+        lessonLearned: ` ${lesson} `,
+        obstacles: `  ${obstacles}  `,
       })
     );
   });
 
-  it('shows a live trimmed counter and rejects fields under 100 characters', async () => {
+  it('shows a live counter including spaces and rejects fields under 100 characters', async () => {
     mockPost.mockResolvedValue({ data: { data: {} }, error: null });
     const { user } = renderWithProviders(<LogRotationView />);
     await screen.findByRole('region', { name: 'Queued (Unused)' });
@@ -157,7 +157,7 @@ describe('LogRotationView', () => {
 
     const activity = screen.getByLabelText('Activity log');
     await user.type(activity, `${'a'.repeat(40)}   `);
-    expect(screen.getByText(`40 / ${MIN} min`)).toBeInTheDocument();
+    expect(screen.getByText(`43 / ${MIN} min`)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Lesson learned'), 'short');
     await user.type(screen.getByLabelText('Obstacles'), 'short');
@@ -829,9 +829,9 @@ describe('LogRotationView', () => {
       expect(mockBulkPost).toHaveBeenCalledWith({
         entries: [
           {
-            activityLog: long('Snake activity'),
-            lessonLearned: long('Snake lesson'),
-            obstacles: long('Snake obstacles'),
+            activityLog: `  ${long('Snake activity')} `,
+            lessonLearned: ` ${long('Snake lesson')} `,
+            obstacles: ` ${long('Snake obstacles')} `,
           },
           {
             activityLog: long('Camel activity'),

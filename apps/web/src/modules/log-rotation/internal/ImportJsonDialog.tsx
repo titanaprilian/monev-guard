@@ -21,7 +21,7 @@ function textValue(
   snakeKey: string
 ): string {
   const value = source[camelKey] ?? source[snakeKey];
-  return typeof value === 'string' ? value.trim() : '';
+  return typeof value === 'string' ? value : '';
 }
 
 type FieldResult = { value: string } | { error: string };
@@ -33,7 +33,7 @@ function fieldValue(
   index: number
 ): FieldResult {
   const value = textValue(source, camelKey, snakeKey);
-  if (!value) {
+  if (!value.trim()) {
     return { error: `Entry ${index + 1}: ${camelKey} is required.` };
   }
   if (value.length < MIN_LOG_ROTATION_FIELD_LENGTH) {
