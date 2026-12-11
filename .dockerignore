@@ -1,0 +1,12 @@
+.git
+.audit
+.env*
+**/.env*
+node_modules
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/blob-report

@@ -1,4 +1,5 @@
-import { createDbClient } from '@repo/db';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import { createDbClient, MIGRATIONS_FOLDER } from '@repo/db';
 import { createApp } from './app';
 import { createAuthenticationService } from './modules/authentication';
 import { createMagangHubClient } from './modules/maganghub';
@@ -7,13 +8,16 @@ import { createClockInService } from './modules/clock-in';
 import { createGuardService } from './modules/guard';
 import { createSiapkerjaService } from './modules/siapkerja';
 
-const db = createDbClient(process.env.DATABASE_URL);
-const auth = createAuthenticationService(db);
-
 const encryptionSecret = process.env.ENCRYPTION_SECRET;
 if (!encryptionSecret) {
   throw new Error('ENCRYPTION_SECRET is required');
 }
+
+const db = createDbClient(process.env.DATABASE_URL);
+await migrate(db, {
+  migrationsFolder: process.env.DRIZZLE_MIGRATIONS_FOLDER ?? MIGRATIONS_FOLDER,
+});
+const auth = createAuthenticationService(db);
 
 const magangHub = createMagangHubClient();
 const siapkerja = createSiapkerjaService(db, {
