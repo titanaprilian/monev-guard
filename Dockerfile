@@ -3,7 +3,7 @@ FROM oven/bun:1.3.14 AS build
 WORKDIR /app
 COPY . .
 RUN bun install --frozen-lockfile
-RUN bun run build --filter=@repo/backend...
+RUN NODE_ENV=production bun run build --filter=@repo/backend...
 
 FROM oven/bun:1.3.14 AS runtime
 
