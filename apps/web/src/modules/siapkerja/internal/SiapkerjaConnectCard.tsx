@@ -1,9 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle, BadgeCheck, RefreshCw } from 'lucide-react';
+import { BadgeCheck, Pencil, RefreshCw, Unplug } from 'lucide-react';
+import type { ConnectSiapkerjaInput } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
+import { SiapkerjaAlert } from './SiapkerjaAlert';
+import { SiapkerjaCredentialsDialog } from './SiapkerjaCredentialsDialog';
+import { SiapkerjaDisconnectDialog } from './SiapkerjaDisconnectDialog';
 import { useSiapkerjaConnection } from './useSiapkerjaConnection';
 
 export interface SiapkerjaConnectCardProps {
@@ -27,10 +31,22 @@ function formatVerifiedAt(value: Date | string): string {
 export function SiapkerjaConnectCard({
   isAuthenticated,
 }: SiapkerjaConnectCardProps) {
-  const { state, isSubmitting, submitError, connect, reload } =
-    useSiapkerjaConnection(isAuthenticated);
+  const {
+    state,
+    pendingAction,
+    connectError,
+    actionError,
+    updateError,
+    connect,
+    updateCredentials,
+    verify,
+    disconnect,
+    reload,
+  } = useSiapkerjaConnection(isAuthenticated);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
+  const [disconnectOpen, setDisconnectOpen] = useState(false);
 
   if (!isAuthenticated) {
     return null;
@@ -41,6 +57,20 @@ export function SiapkerjaConnectCard({
     const connected = await connect({ username, password });
     if (connected) {
       setPassword('');
+    }
+  };
+
+  const handleUpdateCredentials = async (input: ConnectSiapkerjaInput) => {
+    const updated = await updateCredentials(input);
+    if (updated) {
+      setCredentialsOpen(false);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    const disconnected = await disconnect();
+    if (disconnected) {
+      setDisconnectOpen(false);
     }
   };
 
@@ -66,15 +96,7 @@ export function SiapkerjaConnectCard({
         className="bg-card border border-c rounded p-4 space-y-3"
       >
         <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
-        <div role="alert" className="flex items-center gap-2.5 text-sm text-fg">
-          <AlertTriangle
-            size={16}
-            strokeWidth={2}
-            className="text-[var(--error)] shrink-0"
-            aria-hidden="true"
-          />
-          <span className="mono text-xs">{state.message}</span>
-        </div>
+        <SiapkerjaAlert message={state.message} />
         <Button variant="outline" size="sm" onClick={() => void reload()}>
           <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
           <span>Retry</span>
@@ -86,6 +108,8 @@ export function SiapkerjaConnectCard({
   const { connection } = state;
 
   if (!connection.connected) {
+    const isConnecting = pendingAction === 'connect';
+
     return (
       <section
         aria-label="SiapKerja connection"
@@ -102,20 +126,7 @@ export function SiapkerjaConnectCard({
             profile. Credentials are verified live and stored encrypted.
           </p>
 
-          {submitError && (
-            <div
-              role="alert"
-              className="flex items-center gap-2.5 text-sm text-fg"
-            >
-              <AlertTriangle
-                size={16}
-                strokeWidth={2}
-                className="text-[var(--error)] shrink-0"
-                aria-hidden="true"
-              />
-              <span className="mono text-xs">{submitError}</span>
-            </div>
-          )}
+          {connectError && <SiapkerjaAlert message={connectError} />}
 
           <div className="space-y-1.5">
             <Label htmlFor="siapkerja-username">
@@ -128,7 +139,7 @@ export function SiapkerjaConnectCard({
               placeholder="ani@example.com"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
-              disabled={isSubmitting}
+              disabled={isConnecting}
               required
             />
           </div>
@@ -142,7 +153,7 @@ export function SiapkerjaConnectCard({
               placeholder="••••••••"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              disabled={isSubmitting}
+              disabled={isConnecting}
               required
             />
           </div>
@@ -150,10 +161,10 @@ export function SiapkerjaConnectCard({
           <Button
             type="submit"
             size="sm"
-            disabled={isSubmitting}
-            aria-busy={isSubmitting}
+            disabled={isConnecting}
+            aria-busy={isConnecting}
           >
-            {isSubmitting ? 'Connecting...' : 'Connect SiapKerja'}
+            {isConnecting ? 'Connecting...' : 'Connect SiapKerja'}
           </Button>
         </form>
       </section>
@@ -161,55 +172,121 @@ export function SiapkerjaConnectCard({
   }
 
   const { profile } = connection;
+  const isBusy = pendingAction !== null;
 
   return (
-    <section
-      aria-label="SiapKerja connection"
-      className="bg-card border border-c rounded"
-    >
-      <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
-        <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium mono bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
-          <BadgeCheck size={12} strokeWidth={2} aria-hidden="true" />
-          Connected
-        </span>
-      </div>
+    <>
+      <section
+        aria-label="SiapKerja connection"
+        className="bg-card border border-c rounded"
+      >
+        <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
+          <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium mono bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
+            <BadgeCheck size={12} strokeWidth={2} aria-hidden="true" />
+            Connected
+          </span>
+        </div>
 
-      <dl className="divide-y divide-[var(--border)] text-sm">
-        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-          <dt className="text-xs mono text-muted">siapkerja.username</dt>
-          <dd className="text-xs mono font-medium text-fg truncate">
-            {connection.siapkerjaUsername}
-          </dd>
+        <dl className="divide-y divide-[var(--border)] text-sm">
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+            <dt className="text-xs mono text-muted">siapkerja.username</dt>
+            <dd className="text-xs mono font-medium text-fg truncate">
+              {connection.siapkerjaUsername}
+            </dd>
+          </div>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+            <dt className="text-xs mono text-muted">last_verified_at</dt>
+            <dd
+              data-testid="siapkerja-last-verified"
+              className="text-xs mono font-medium text-fg"
+            >
+              {formatVerifiedAt(connection.lastVerifiedAt)}
+            </dd>
+          </div>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+            <dt className="text-xs mono text-muted">participant.fullname</dt>
+            <dd className="text-xs mono font-medium text-fg truncate">
+              {profile.fullname}
+            </dd>
+          </div>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+            <dt className="text-xs mono text-muted">participant.mitra</dt>
+            <dd className="text-xs mono font-medium text-fg truncate">
+              {profile.mitra ?? 'N/A'}
+            </dd>
+          </div>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+            <dt className="text-xs mono text-muted">participant.position</dt>
+            <dd className="text-xs mono font-medium text-fg truncate">
+              {profile.position ?? 'N/A'}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="px-4 py-3 border-t border-c space-y-3">
+          {actionError && !credentialsOpen && !disconnectOpen && (
+            <SiapkerjaAlert message={actionError} />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void verify()}
+              disabled={isBusy}
+              aria-busy={pendingAction === 'verify'}
+            >
+              <RefreshCw
+                size={14}
+                strokeWidth={2}
+                className={
+                  pendingAction === 'verify' ? 'animate-spin' : undefined
+                }
+                aria-hidden="true"
+              />
+              <span>
+                {pendingAction === 'verify' ? 'Re-verifying...' : 'Re-verify'}
+              </span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCredentialsOpen(true)}
+              disabled={isBusy}
+            >
+              <Pencil size={14} strokeWidth={2} aria-hidden="true" />
+              <span>Update Credentials</span>
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setDisconnectOpen(true)}
+              disabled={isBusy}
+            >
+              <Unplug size={14} strokeWidth={2} aria-hidden="true" />
+              <span>Disconnect</span>
+            </Button>
+          </div>
         </div>
-        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-          <dt className="text-xs mono text-muted">last_verified_at</dt>
-          <dd
-            data-testid="siapkerja-last-verified"
-            className="text-xs mono font-medium text-fg"
-          >
-            {formatVerifiedAt(connection.lastVerifiedAt)}
-          </dd>
-        </div>
-        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-          <dt className="text-xs mono text-muted">participant.fullname</dt>
-          <dd className="text-xs mono font-medium text-fg truncate">
-            {profile.fullname}
-          </dd>
-        </div>
-        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-          <dt className="text-xs mono text-muted">participant.mitra</dt>
-          <dd className="text-xs mono font-medium text-fg truncate">
-            {profile.mitra ?? 'N/A'}
-          </dd>
-        </div>
-        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-          <dt className="text-xs mono text-muted">participant.position</dt>
-          <dd className="text-xs mono font-medium text-fg truncate">
-            {profile.position ?? 'N/A'}
-          </dd>
-        </div>
-      </dl>
-    </section>
+      </section>
+
+      <SiapkerjaCredentialsDialog
+        open={credentialsOpen}
+        onOpenChange={setCredentialsOpen}
+        initialUsername={connection.siapkerjaUsername}
+        isSubmitting={pendingAction === 'update'}
+        error={updateError}
+        onSubmit={(input) => void handleUpdateCredentials(input)}
+      />
+
+      <SiapkerjaDisconnectDialog
+        open={disconnectOpen}
+        onOpenChange={setDisconnectOpen}
+        username={connection.siapkerjaUsername}
+        isSubmitting={pendingAction === 'disconnect'}
+        error={actionError}
+        onConfirm={() => void handleDisconnect()}
+      />
+    </>
   );
 }

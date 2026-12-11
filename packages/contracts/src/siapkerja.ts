@@ -28,6 +28,8 @@ export interface SiapkerjaService {
     userId: string,
     input: ConnectSiapkerjaInput
   ): Promise<SiapkerjaConnectionStatus>;
+  verify(userId: string): Promise<SiapkerjaConnectionStatus>;
+  disconnect(userId: string): Promise<SiapkerjaConnectionStatus>;
 }
 
 export class InvalidSiapkerjaInputError extends Error {
@@ -41,6 +43,13 @@ export class InvalidSiapkerjaCredentialsError extends Error {
   constructor(message: string = 'invalid SiapKerja credentials') {
     super(message);
     this.name = 'InvalidSiapkerjaCredentialsError';
+  }
+}
+
+export class SiapkerjaNotConnectedError extends Error {
+  constructor(message: string = 'no connected SiapKerja account') {
+    super(message);
+    this.name = 'SiapkerjaNotConnectedError';
   }
 }
 
