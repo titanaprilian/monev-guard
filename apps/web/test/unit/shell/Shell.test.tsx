@@ -376,4 +376,39 @@ describe('Shell layout component', () => {
       screen.queryByRole('link', { name: 'Log Rotation' })
     ).not.toBeInTheDocument();
   });
+
+  it('shows Auto-Absen & Guard navigation for regular users only', () => {
+    setAuthUser({
+      id: '8',
+      email: 'member3@example.com',
+      name: 'Regular User',
+      role: 'user',
+    });
+
+    const { unmount } = renderWithProviders(
+      <Shell>
+        <div>Content</div>
+      </Shell>
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Auto-Absen & Guard' })
+    ).toHaveAttribute('href', '/guard');
+    unmount();
+
+    setAuthUser({
+      id: '9',
+      email: 'admin3@example.com',
+      name: 'Admin User',
+      role: 'admin',
+    });
+    renderWithProviders(
+      <Shell>
+        <div>Content</div>
+      </Shell>
+    );
+    expect(
+      screen.queryByRole('link', { name: 'Auto-Absen & Guard' })
+    ).not.toBeInTheDocument();
+  });
 });

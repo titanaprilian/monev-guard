@@ -14,3 +14,14 @@ export function extractApiErrorMessage(err: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+export function isDataEnvelope<T>(payload: unknown): payload is { data: T } {
+  if (payload === null || typeof payload !== 'object' || !('data' in payload)) {
+    return false;
+  }
+  return typeof payload.data === 'object' && payload.data !== null;
+}
+
+export function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}

@@ -2,6 +2,7 @@ import {
   BookMarked,
   FileText,
   LayoutGrid,
+  ShieldCheck,
   UserCog,
   Users,
   type LucideIcon,
@@ -9,7 +10,8 @@ import {
 import { hasRole, type User, type UserRole } from '@repo/contracts';
 import { cn } from '@/lib/utils';
 
-export type NavRoute = '/' | '/form' | '/profile' | '/users' | '/log-rotations';
+export type NavRoute =
+  '/' | '/form' | '/profile' | '/users' | '/log-rotations' | '/guard';
 
 export interface NavItem {
   label: string;
@@ -31,6 +33,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Log Rotation',
     to: '/log-rotations',
     icon: BookMarked,
+    requiredRole: 'user',
+  },
+  {
+    label: 'Auto-Absen & Guard',
+    to: '/guard',
+    icon: ShieldCheck,
     requiredRole: 'user',
   },
   { label: 'Account & Sessions', to: '/profile', icon: UserCog },
