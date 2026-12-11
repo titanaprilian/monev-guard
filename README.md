@@ -36,9 +36,9 @@ bun install
 
 Copy `.env.example` to configure local environment variables:
 
-- Root reference: [`.env.example`](./.env.example) defines `DATABASE_URL`, `JWT_SECRET`, and `VITE_API_URL`.
-- Backend runtime (`apps/backend/.env`): loaded automatically by `bun run --env-file=.env` during `dev`. Set `DATABASE_URL` and `JWT_SECRET`.
-- Backend integration tests (`apps/backend/.env.test`): committed with `NODE_ENV=test`, `DATABASE_URL=postgres://postgres:root_password@localhost:5432/test_db`, and a test `JWT_SECRET`.
+- Root reference: [`.env.example`](./.env.example) defines `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_SECRET`, and `VITE_API_URL`.
+- Backend runtime (`apps/backend/.env`): loaded automatically by `bun run --env-file=.env` during `dev`. Set `DATABASE_URL`, `JWT_SECRET`, and `ENCRYPTION_SECRET`.
+- Backend integration tests (`apps/backend/.env.test`): committed with `NODE_ENV=test`, `DATABASE_URL=postgres://postgres:root_password@localhost:5432/test_db`, plus test `JWT_SECRET` and `ENCRYPTION_SECRET` values.
 - Database CLI (`packages/db/.env`): used by Drizzle Kit commands (`db:generate`, `db:push`, `db:migrate`, `db:seed`) when `DATABASE_URL` is not exported in your shell.
 
 ### Database migrations and seeding

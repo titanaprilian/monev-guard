@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
-import type { AuthenticationService } from '@repo/contracts';
+import type { AuthenticationService, SiapkerjaService } from '@repo/contracts';
 import type { DbClient } from '@repo/db';
 import { createApp } from '@/app';
 
@@ -17,7 +17,11 @@ function createTestApp() {
     },
   } as unknown as AuthenticationService;
 
-  return createApp({ db: mockDb, auth: mockAuth });
+  return createApp({
+    db: mockDb,
+    auth: mockAuth,
+    siapkerja: {} as SiapkerjaService,
+  });
 }
 
 describe('rate-limit property-based tests', () => {

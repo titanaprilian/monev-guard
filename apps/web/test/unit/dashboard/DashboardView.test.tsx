@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { renderWithProviders, screen, waitFor } from '../../utils';
+import { renderWithProviders, screen, waitFor, within } from '../../utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardView } from '@/modules/dashboard';
 
 const mockHealthGet = vi.fn();
+const mockSiapkerjaGet = vi.fn();
+const mockSiapkerjaPost = vi.fn();
 const mockUseAuth = vi.fn();
 const mockNavigate = vi.fn();
 
@@ -11,6 +13,12 @@ vi.mock('@/lib/api', () => ({
   api: {
     health: {
       get: (...args: unknown[]) => mockHealthGet(...args),
+    },
+    siapkerja: {
+      connection: {
+        get: (...args: unknown[]) => mockSiapkerjaGet(...args),
+        post: (...args: unknown[]) => mockSiapkerjaPost(...args),
+      },
     },
   },
 }));
@@ -62,6 +70,10 @@ describe('DashboardView (System Overview)', () => {
     mockUseAuth.mockReturnValue(createAuthMock());
     mockHealthGet.mockResolvedValue({
       data: { status: 'ok', db: true },
+      error: null,
+    });
+    mockSiapkerjaGet.mockResolvedValue({
+      data: { data: { connected: false } },
       error: null,
     });
   });
@@ -245,5 +257,70 @@ describe('DashboardView (System Overview)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Unable to reach API'
     );
+  });
+
+  it('renders the SiapKerja onboarding form for an authenticated disconnected user', async () => {
+    renderWithProviders(<DashboardView />);
+
+    const card = await screen.findByRole('region', {
+      name: /siapkerja connection/i,
+    });
+    expect(
+      within(card).getByRole('heading', { name: /siapkerja account/i })
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByLabelText(/siapkerja username or email/i)
+    ).toBeInTheDocument();
+    expect(within(card).queryByText('Connected')).not.toBeInTheDocument();
+  });
+
+  it('renders the connected SiapKerja summary instead of the onboarding form', async () => {
+    mockSiapkerjaGet.mockResolvedValue({
+      data: {
+        data: {
+          connected: true,
+          siapkerjaUsername: 'ani@example.com',
+          lastVerifiedAt: '2026-12-11T02:00:00.000Z',
+          profile: {
+            fullname: 'Ani Lestari',
+            mitra: 'PT Maju',
+            position: 'Frontend Developer',
+            participantId: 'participant-42',
+            startDate: '2026-01-05',
+            endDate: '2026-06-05',
+            companyAddress: 'Jl. Sudirman 1',
+          },
+        },
+      },
+      error: null,
+    });
+
+    renderWithProviders(<DashboardView />);
+
+    const card = await screen.findByRole('region', {
+      name: /siapkerja connection/i,
+    });
+    expect(await within(card).findByText('Connected')).toBeInTheDocument();
+    expect(within(card).getByText('ani@example.com')).toBeInTheDocument();
+    expect(within(card).getByText('Ani Lestari')).toBeInTheDocument();
+    expect(within(card).getByText('PT Maju')).toBeInTheDocument();
+    expect(within(card).getByText('Frontend Developer')).toBeInTheDocument();
+    expect(
+      within(card).queryByLabelText(/siapkerja password/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it('hides the SiapKerja card and skips its request when unauthenticated', async () => {
+    mockUseAuth.mockReturnValue(
+      createAuthMock({ user: null, isAuthenticated: false })
+    );
+
+    renderWithProviders(<DashboardView />);
+
+    await screen.findByText('Operational');
+    expect(
+      screen.queryByRole('heading', { name: /siapkerja account/i })
+    ).not.toBeInTheDocument();
+    expect(mockSiapkerjaGet).not.toHaveBeenCalled();
   });
 });

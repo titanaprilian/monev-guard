@@ -1,0 +1,215 @@
+import { useState, type FormEvent } from 'react';
+import { AlertTriangle, BadgeCheck, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
+import { useSiapkerjaConnection } from './useSiapkerjaConnection';
+
+export interface SiapkerjaConnectCardProps {
+  isAuthenticated: boolean;
+}
+
+function formatVerifiedAt(value: Date | string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return 'Unknown';
+  }
+  return date.toLocaleString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function SiapkerjaConnectCard({
+  isAuthenticated,
+}: SiapkerjaConnectCardProps) {
+  const { state, isSubmitting, submitError, connect, reload } =
+    useSiapkerjaConnection(isAuthenticated);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const connected = await connect({ username, password });
+    if (connected) {
+      setPassword('');
+    }
+  };
+
+  if (state.status === 'loading') {
+    return (
+      <section
+        aria-label="SiapKerja connection"
+        className="bg-card border border-c rounded p-4 space-y-3"
+      >
+        <span
+          data-testid="siapkerja-skeleton"
+          className="block h-5 w-40 rounded bg-panel animate-pulse"
+        />
+        <span className="block h-9 w-full rounded bg-panel animate-pulse" />
+      </section>
+    );
+  }
+
+  if (state.status === 'error') {
+    return (
+      <section
+        aria-label="SiapKerja connection"
+        className="bg-card border border-c rounded p-4 space-y-3"
+      >
+        <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
+        <div role="alert" className="flex items-center gap-2.5 text-sm text-fg">
+          <AlertTriangle
+            size={16}
+            strokeWidth={2}
+            className="text-[var(--error)] shrink-0"
+            aria-hidden="true"
+          />
+          <span className="mono text-xs">{state.message}</span>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => void reload()}>
+          <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
+          <span>Retry</span>
+        </Button>
+      </section>
+    );
+  }
+
+  const { connection } = state;
+
+  if (!connection.connected) {
+    return (
+      <section
+        aria-label="SiapKerja connection"
+        className="bg-card border border-c rounded"
+      >
+        <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
+          <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
+          <span className="text-xs mono text-muted">not connected</span>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+          <p className="text-xs text-muted">
+            Link your Kemnaker SiapKerja account to sync your participant
+            profile. Credentials are verified live and stored encrypted.
+          </p>
+
+          {submitError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2.5 text-sm text-fg"
+            >
+              <AlertTriangle
+                size={16}
+                strokeWidth={2}
+                className="text-[var(--error)] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="mono text-xs">{submitError}</span>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="siapkerja-username">
+              SiapKerja username or email
+            </Label>
+            <Input
+              id="siapkerja-username"
+              name="username"
+              autoComplete="username"
+              placeholder="ani@example.com"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              disabled={isSubmitting}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="siapkerja-password">SiapKerja password</Label>
+            <PasswordInput
+              id="siapkerja-password"
+              name="password"
+              autoComplete="current-password"
+              placeholder="••••••••"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={isSubmitting}
+              required
+            />
+          </div>
+
+          <Button
+            type="submit"
+            size="sm"
+            disabled={isSubmitting}
+            aria-busy={isSubmitting}
+          >
+            {isSubmitting ? 'Connecting...' : 'Connect SiapKerja'}
+          </Button>
+        </form>
+      </section>
+    );
+  }
+
+  const { profile } = connection;
+
+  return (
+    <section
+      aria-label="SiapKerja connection"
+      className="bg-card border border-c rounded"
+    >
+      <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
+        <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium mono bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
+          <BadgeCheck size={12} strokeWidth={2} aria-hidden="true" />
+          Connected
+        </span>
+      </div>
+
+      <dl className="divide-y divide-[var(--border)] text-sm">
+        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+          <dt className="text-xs mono text-muted">siapkerja.username</dt>
+          <dd className="text-xs mono font-medium text-fg truncate">
+            {connection.siapkerjaUsername}
+          </dd>
+        </div>
+        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+          <dt className="text-xs mono text-muted">last_verified_at</dt>
+          <dd
+            data-testid="siapkerja-last-verified"
+            className="text-xs mono font-medium text-fg"
+          >
+            {formatVerifiedAt(connection.lastVerifiedAt)}
+          </dd>
+        </div>
+        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+          <dt className="text-xs mono text-muted">participant.fullname</dt>
+          <dd className="text-xs mono font-medium text-fg truncate">
+            {profile.fullname}
+          </dd>
+        </div>
+        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+          <dt className="text-xs mono text-muted">participant.mitra</dt>
+          <dd className="text-xs mono font-medium text-fg truncate">
+            {profile.mitra ?? 'N/A'}
+          </dd>
+        </div>
+        <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+          <dt className="text-xs mono text-muted">participant.position</dt>
+          <dd className="text-xs mono font-medium text-fg truncate">
+            {profile.position ?? 'N/A'}
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
