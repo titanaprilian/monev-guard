@@ -5,6 +5,7 @@ import { cors } from '@elysiajs/cors';
 import { rateLimit } from '@elysiajs/rate-limit';
 import { errorResponse } from './lib/response';
 import { authRoutes } from './modules/authentication/http';
+import { guardRoutes } from './modules/guard/http';
 import { healthRoutes } from './modules/health/http';
 import { logRotationRoutes } from './modules/log-rotation/http';
 import { siapkerjaRoutes } from './modules/siapkerja/http';
@@ -99,6 +100,7 @@ export const createApp = (deps: CreateAppDeps) => {
     .use(authRoutes({ authService: auth }))
     .use(usersRoutes({ db }))
     .use(logRotationRoutes({ db }))
+    .use(guardRoutes({ db }))
     .use(siapkerjaRoutes({ db, siapkerjaService: siapkerja }));
 };
 

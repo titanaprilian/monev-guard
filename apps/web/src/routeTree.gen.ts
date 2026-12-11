@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as FormRouteImport } from './routes/form'
+import { Route as GuardRouteImport } from './routes/guard'
 import { Route as LogRotationsRouteImport } from './routes/log-rotations'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const FormRoute = FormRouteImport.update({
   id: '/form',
   path: '/form',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuardRoute = GuardRouteImport.update({
+  id: '/guard',
+  path: '/guard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LogRotationsRoute = LogRotationsRouteImport.update({
@@ -50,6 +56,7 @@ const UsersRoute = UsersRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/form': typeof FormRoute
+  '/guard': typeof GuardRoute
   '/log-rotations': typeof LogRotationsRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/form': typeof FormRoute
+  '/guard': typeof GuardRoute
   '/log-rotations': typeof LogRotationsRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/form': typeof FormRoute
+  '/guard': typeof GuardRoute
   '/log-rotations': typeof LogRotationsRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
@@ -74,13 +83,28 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/form' | '/log-rotations' | '/login' | '/profile' | '/users'
+  fullPaths:
+    | '/'
+    | '/form'
+    | '/guard'
+    | '/log-rotations'
+    | '/login'
+    | '/profile'
+    | '/users'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/form' | '/log-rotations' | '/login' | '/profile' | '/users'
+  to:
+    | '/'
+    | '/form'
+    | '/guard'
+    | '/log-rotations'
+    | '/login'
+    | '/profile'
+    | '/users'
   id:
     | '__root__'
     | '/'
     | '/form'
+    | '/guard'
     | '/log-rotations'
     | '/login'
     | '/profile'
@@ -90,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   FormRoute: typeof FormRoute
+  GuardRoute: typeof GuardRoute
   LogRotationsRoute: typeof LogRotationsRoute
   LoginRoute: typeof LoginRoute
   ProfileRoute: typeof ProfileRoute
@@ -110,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/form'
       fullPath: '/form'
       preLoaderRoute: typeof FormRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guard': {
+      id: '/guard'
+      path: '/guard'
+      fullPath: '/guard'
+      preLoaderRoute: typeof GuardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/log-rotations': {
@@ -146,6 +178,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   FormRoute: FormRoute,
+  GuardRoute: GuardRoute,
   LogRotationsRoute: LogRotationsRoute,
   LoginRoute: LoginRoute,
   ProfileRoute: ProfileRoute,

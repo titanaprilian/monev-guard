@@ -4,7 +4,11 @@ import type {
   SiapkerjaConnectionStatus,
 } from '@repo/contracts';
 import { api } from '@/lib/api';
-import { extractApiErrorMessage } from '@/lib/api-error';
+import {
+  errorMessage,
+  extractApiErrorMessage,
+  isDataEnvelope,
+} from '@/lib/api-error';
 
 export type SiapkerjaConnectionState =
   | { status: 'loading' }
@@ -20,19 +24,6 @@ const VERIFY_ERROR = 'Failed to re-verify SiapKerja.';
 const UPDATE_ERROR = 'Failed to update SiapKerja credentials.';
 const DISCONNECT_ERROR = 'Failed to disconnect SiapKerja.';
 
-function isStatusEnvelope(
-  payload: unknown
-): payload is { data: SiapkerjaConnectionStatus } {
-  if (payload === null || typeof payload !== 'object' || !('data' in payload)) {
-    return false;
-  }
-  return typeof payload.data === 'object' && payload.data !== null;
-}
-
-function thrownMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
-}
-
 export function useSiapkerjaConnection(isAuthenticated: boolean) {
   const [state, setState] = useState<SiapkerjaConnectionState>({
     status: 'loading',
@@ -47,7 +38,7 @@ export function useSiapkerjaConnection(isAuthenticated: boolean) {
     setState({ status: 'loading' });
     try {
       const res = await api.siapkerja.connection.get();
-      if (res.error || !isStatusEnvelope(res.data)) {
+      if (res.error || !isDataEnvelope<SiapkerjaConnectionStatus>(res.data)) {
         setState({ status: 'error', message: LOAD_ERROR });
         return;
       }
@@ -72,14 +63,14 @@ export function useSiapkerjaConnection(isAuthenticated: boolean) {
     setConnectError(null);
     try {
       const res = await api.siapkerja.connection.post(input);
-      if (res.error || !isStatusEnvelope(res.data)) {
+      if (res.error || !isDataEnvelope<SiapkerjaConnectionStatus>(res.data)) {
         setConnectError(extractApiErrorMessage(res.error, CONNECT_ERROR));
         return false;
       }
       setState({ status: 'ready', connection: res.data.data });
       return true;
     } catch (err: unknown) {
-      setConnectError(thrownMessage(err, CONNECT_ERROR));
+      setConnectError(errorMessage(err, CONNECT_ERROR));
       return false;
     } finally {
       setPendingAction(null);
@@ -92,14 +83,14 @@ export function useSiapkerjaConnection(isAuthenticated: boolean) {
       setUpdateError(null);
       try {
         const res = await api.siapkerja.connection.put(input);
-        if (res.error || !isStatusEnvelope(res.data)) {
+        if (res.error || !isDataEnvelope<SiapkerjaConnectionStatus>(res.data)) {
           setUpdateError(extractApiErrorMessage(res.error, UPDATE_ERROR));
           return false;
         }
         setState({ status: 'ready', connection: res.data.data });
         return true;
       } catch (err: unknown) {
-        setUpdateError(thrownMessage(err, UPDATE_ERROR));
+        setUpdateError(errorMessage(err, UPDATE_ERROR));
         return false;
       } finally {
         setPendingAction(null);
@@ -113,13 +104,13 @@ export function useSiapkerjaConnection(isAuthenticated: boolean) {
     setActionError(null);
     try {
       const res = await api.siapkerja.verify.post();
-      if (res.error || !isStatusEnvelope(res.data)) {
+      if (res.error || !isDataEnvelope<SiapkerjaConnectionStatus>(res.data)) {
         setActionError(extractApiErrorMessage(res.error, VERIFY_ERROR));
         return;
       }
       setState({ status: 'ready', connection: res.data.data });
     } catch (err: unknown) {
-      setActionError(thrownMessage(err, VERIFY_ERROR));
+      setActionError(errorMessage(err, VERIFY_ERROR));
     } finally {
       setPendingAction(null);
     }
@@ -130,14 +121,14 @@ export function useSiapkerjaConnection(isAuthenticated: boolean) {
     setActionError(null);
     try {
       const res = await api.siapkerja.delete();
-      if (res.error || !isStatusEnvelope(res.data)) {
+      if (res.error || !isDataEnvelope<SiapkerjaConnectionStatus>(res.data)) {
         setActionError(extractApiErrorMessage(res.error, DISCONNECT_ERROR));
         return false;
       }
       setState({ status: 'ready', connection: res.data.data });
       return true;
     } catch (err: unknown) {
-      setActionError(thrownMessage(err, DISCONNECT_ERROR));
+      setActionError(errorMessage(err, DISCONNECT_ERROR));
       return false;
     } finally {
       setPendingAction(null);

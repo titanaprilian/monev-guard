@@ -1,4 +1,5 @@
 export * from './log-rotation';
 export * from './siapkerja';
+export * from './guard';
 export * from './auth';
 export * from './maganghub';
