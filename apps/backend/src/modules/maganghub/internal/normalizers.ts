@@ -1,6 +1,5 @@
 import type {
   MagangHubAttendance,
-
   MagangHubDailyLog,
   MagangHubHoliday,
   MagangHubPaginationMeta,
@@ -9,7 +8,6 @@ import type {
 } from '@repo/contracts';
 
 type JsonRecord = Record<string, unknown>;
-
 
 function asRecord(value: unknown): JsonRecord | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {

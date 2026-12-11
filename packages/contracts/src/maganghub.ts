@@ -215,11 +215,7 @@ export type MagangHubDailyLog = {
 };
 
 export type MagangHubAttendanceStatus =
-  | 'PRESENT'
-  | 'PERMIT'
-  | 'SICK'
-  | 'ABSENT'
-  | 'ON_LEAVE';
+  'PRESENT' | 'PERMIT' | 'SICK' | 'ABSENT' | 'ON_LEAVE';
 
 export type MagangHubAttendance = {
   id: string;

@@ -257,9 +257,9 @@ describe('MagangHub DTOs and MagangHubClient interface types', () => {
       Promise<MagangHubPaginatedResult<MagangHubDailyLog>>
     >();
 
-    expectTypeOf<
-      Parameters<MagangHubClient['getAttendances']>
-    >().toEqualTypeOf<[string, MagangHubAttendancesQuery?]>();
+    expectTypeOf<Parameters<MagangHubClient['getAttendances']>>().toEqualTypeOf<
+      [string, MagangHubAttendancesQuery?]
+    >();
     expectTypeOf<
       Parameters<MagangHubClient['listAttendances']>
     >().toEqualTypeOf<[string, MagangHubAttendancesQuery?]>();
@@ -319,9 +319,9 @@ describe('MagangHub DTOs and MagangHubClient interface types', () => {
 
   it('models attendance statuses and preserves review, leave, and coordinate fields', () => {
     expectTypeOf<MagangHubAttendance['status']>().toEqualTypeOf<string>();
-    expectTypeOf<Extract<MagangHubAttendanceStatus, 'ON_LEAVE'>>().toEqualTypeOf<
-      'ON_LEAVE'
-    >();
+    expectTypeOf<
+      Extract<MagangHubAttendanceStatus, 'ON_LEAVE'>
+    >().toEqualTypeOf<'ON_LEAVE'>();
     expectTypeOf<MagangHubAttendance['approvalStatus']>().toEqualTypeOf<
       string | null
     >();

@@ -80,7 +80,9 @@ describe('attendance routes', () => {
     const response = await app.handle(
       new Request(
         `http://localhost/attendances?startDate=2026-12-01&endDate=2026-12-31`,
-        { headers: { Authorization: `Bearer ${signToken(USER.id, USER.role)}` } }
+        {
+          headers: { Authorization: `Bearer ${signToken(USER.id, USER.role)}` },
+        }
       )
     );
 
@@ -94,21 +96,24 @@ describe('attendance routes', () => {
   it.each([
     ['anonymous caller', null, 401],
     ['admin caller', ADMIN, 403],
-  ])('denies %s from user-only attendance endpoints', async (_label, user, status) => {
-    const attendanceService = createService();
-    const app = attendanceRoutes({
-      db: createDb(user),
-      attendanceService,
-    });
-    const headers = user
-      ? { Authorization: `Bearer ${signToken(user.id, user.role)}` }
-      : undefined;
+  ])(
+    'denies %s from user-only attendance endpoints',
+    async (_label, user, status) => {
+      const attendanceService = createService();
+      const app = attendanceRoutes({
+        db: createDb(user),
+        attendanceService,
+      });
+      const headers = user
+        ? { Authorization: `Bearer ${signToken(user.id, user.role)}` }
+        : undefined;
 
-    const response = await app.handle(
-      new Request('http://localhost/attendances/today', { headers })
-    );
+      const response = await app.handle(
+        new Request('http://localhost/attendances/today', { headers })
+      );
 
-    expect(response.status).toBe(status);
-    expect(attendanceService.getTodayStatus).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(status);
+      expect(attendanceService.getTodayStatus).not.toHaveBeenCalled();
+    }
+  );
 });

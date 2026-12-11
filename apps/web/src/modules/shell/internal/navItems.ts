@@ -12,7 +12,13 @@ import { hasRole, type User, type UserRole } from '@repo/contracts';
 import { cn } from '@/lib/utils';
 
 export type NavRoute =
-  '/' | '/form' | '/profile' | '/users' | '/log-rotations' | '/guard' | '/attendances';
+  | '/'
+  | '/form'
+  | '/profile'
+  | '/users'
+  | '/log-rotations'
+  | '/guard'
+  | '/attendances';
 
 export interface NavItem {
   label: string;

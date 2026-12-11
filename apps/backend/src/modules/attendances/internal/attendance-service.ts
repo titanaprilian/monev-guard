@@ -48,21 +48,28 @@ export interface AttendanceServiceDeps {
 }
 
 export class InvalidAttendanceDateRangeError extends Error {
-  constructor(message = 'attendance date range must use valid YYYY-MM-DD dates') {
+  constructor(
+    message = 'attendance date range must use valid YYYY-MM-DD dates'
+  ) {
     super(message);
     this.name = 'InvalidAttendanceDateRangeError';
   }
 }
 
 export class AttendanceNotConfiguredError extends Error {
-  constructor(message = 'complete your SiapKerja profile before viewing attendance') {
+  constructor(
+    message = 'complete your SiapKerja profile before viewing attendance'
+  ) {
     super(message);
     this.name = 'AttendanceNotConfiguredError';
   }
 }
 
 export class AttendanceUpstreamError extends Error {
-  constructor(message = 'Monev attendance service is unavailable', options?: { cause?: unknown }) {
+  constructor(
+    message = 'Monev attendance service is unavailable',
+    options?: { cause?: unknown }
+  ) {
     super(message, options);
     this.name = 'AttendanceUpstreamError';
   }
@@ -75,7 +82,9 @@ function jakartaDateNow(): string {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value])
+  );
   return `${values.year}-${values.month}-${values.day}`;
 }
 
@@ -84,7 +93,10 @@ function isValidDate(value: string): boolean {
     return false;
   }
   const parsed = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return (
+    Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
 }
 
 function validateDateRange(range: AttendanceDateRange): void {
@@ -208,7 +220,11 @@ export function createAttendanceService(
         });
       } catch (error) {
         if (error instanceof SiapkerjaNotConnectedError) {
-          return { status: 'unconfigured', date, reason: 'siapkerja_not_connected' };
+          return {
+            status: 'unconfigured',
+            date,
+            reason: 'siapkerja_not_connected',
+          };
         }
         return {
           status: 'error',

@@ -1,4 +1,1 @@
-export {
-  AttendanceView,
-  TodayAttendanceCard,
-} from './internal/AttendanceView';
+export { AttendanceView, TodayAttendanceCard } from './internal/AttendanceView';

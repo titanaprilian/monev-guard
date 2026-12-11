@@ -36,7 +36,9 @@ function createDb() {
 }
 
 function createMagangHub() {
-  const login = vi.fn().mockResolvedValue({ accessToken: 'ephemeral-access-token' });
+  const login = vi
+    .fn()
+    .mockResolvedValue({ accessToken: 'ephemeral-access-token' });
   const getProfile = vi.fn().mockResolvedValue(PROFILE);
   return {
     client: { login, getProfile } as unknown as Pick<
@@ -66,8 +68,9 @@ describe('SiapKerja Monev access', () => {
     expect(status).not.toHaveProperty('password');
     expect(status).not.toHaveProperty('encryptedPassword');
 
-    const context = await service.withMonevAccess('user-1', async (access) =>
-      access
+    const context = await service.withMonevAccess(
+      'user-1',
+      async (access) => access
     );
 
     expect(context).toEqual({
