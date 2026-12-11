@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { FileCheck2, RefreshCw } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/modules/auth';
 import { SiapkerjaConnectCard } from '@/modules/siapkerja';
@@ -43,24 +44,33 @@ export function DashboardView() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label="Refresh Health"
-          aria-busy={isLoading}
-          onClick={() => void runProbe()}
-          disabled={isLoading}
-          className="self-start sm:self-auto"
-        >
-          <RefreshCw
-            size={14}
-            strokeWidth={2}
-            className={isLoading ? 'animate-spin' : undefined}
-            aria-hidden="true"
-          />
-          <span>{isLoading ? 'Refreshing...' : 'Refresh Health'}</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {isAuthenticated && isRegularUser && (
+            <Button asChild size="sm">
+              <Link to="/clock-in">
+                <FileCheck2 aria-hidden="true" />
+                Fill the report today
+              </Link>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Refresh Health"
+            aria-busy={isLoading}
+            onClick={() => void runProbe()}
+            disabled={isLoading}
+          >
+            <RefreshCw
+              size={14}
+              strokeWidth={2}
+              className={isLoading ? 'animate-spin' : undefined}
+              aria-hidden="true"
+            />
+            <span>{isLoading ? 'Refreshing...' : 'Refresh Health'}</span>
+          </Button>
+        </div>
       </header>
 
       <ReadinessStrip probe={probe} isAuthenticated={isAuthenticated} />

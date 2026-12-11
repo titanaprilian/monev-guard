@@ -1,11 +1,13 @@
 import { Elysia } from 'elysia';
 import type { AuthenticationService, SiapkerjaService } from '@repo/contracts';
 import type { AttendanceService } from './modules/attendances';
+import type { ClockInService } from '@repo/contracts';
 import type { DbClient } from '@repo/db';
 import { cors } from '@elysiajs/cors';
 import { rateLimit } from '@elysiajs/rate-limit';
 import { errorResponse } from './lib/response';
 import { attendanceRoutes } from './modules/attendances/http';
+import { clockInRoutes } from './modules/clock-in/http';
 import { authRoutes } from './modules/authentication/http';
 import { guardRoutes } from './modules/guard/http';
 import { healthRoutes } from './modules/health/http';
@@ -19,6 +21,7 @@ export interface CreateAppDeps {
   auth: AuthenticationService;
   siapkerja: SiapkerjaService;
   attendance: AttendanceService;
+  clockIn: ClockInService;
 }
 
 function getAllowedOrigin(): string | undefined {
@@ -29,7 +32,7 @@ function getAllowedOrigin(): string | undefined {
 }
 
 export const createApp = (deps: CreateAppDeps) => {
-  const { db, auth, siapkerja, attendance } = deps;
+  const { db, auth, siapkerja, attendance, clockIn } = deps;
   const allowedOrigin = getAllowedOrigin();
 
   return new Elysia({ name: 'app' })
@@ -105,7 +108,8 @@ export const createApp = (deps: CreateAppDeps) => {
     .use(logRotationRoutes({ db }))
     .use(guardRoutes({ db }))
     .use(siapkerjaRoutes({ db, siapkerjaService: siapkerja }))
-    .use(attendanceRoutes({ db, attendanceService: attendance }));
+    .use(attendanceRoutes({ db, attendanceService: attendance }))
+    .use(clockInRoutes({ db, clockInService: clockIn }));
 };
 
 export type App = ReturnType<typeof createApp>;

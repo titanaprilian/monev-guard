@@ -53,6 +53,7 @@ function createAuthMock(overrides: Record<string, unknown> = {}) {
       createdAt: new Date('2025-01-01T00:00:00.000Z'),
     },
     isAuthenticated: true,
+    isRegularUser: false,
     isLoading: false,
     error: null,
     checkAuth: vi.fn(),
@@ -76,6 +77,25 @@ describe('DashboardView (System Overview)', () => {
       data: { data: { connected: false } },
       error: null,
     });
+  });
+
+  it('links regular users to the clock-in page', async () => {
+    mockUseAuth.mockReturnValue(createAuthMock({ isRegularUser: true }));
+    renderWithProviders(<DashboardView />);
+
+    const action = await screen.findByRole('link', {
+      name: /fill the report today/i,
+    });
+    expect(action).toHaveAttribute('href', '/clock-in');
+  });
+
+  it('does not show the clock-in action to admins', async () => {
+    renderWithProviders(<DashboardView />);
+    await screen.findByText('Operational');
+
+    expect(
+      screen.queryByRole('link', { name: /fill the report today/i })
+    ).not.toBeInTheDocument();
   });
 
   it('renders loading skeleton state while initial health probe is in flight', () => {

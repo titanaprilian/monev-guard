@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AttendancesRouteImport } from './routes/attendances'
+import { Route as ClockInRouteImport } from './routes/clock-in'
 import { Route as FormRouteImport } from './routes/form'
 import { Route as GuardRouteImport } from './routes/guard'
 import { Route as LogRotationsRouteImport } from './routes/log-rotations'
@@ -26,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const AttendancesRoute = AttendancesRouteImport.update({
   id: '/attendances',
   path: '/attendances',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClockInRoute = ClockInRouteImport.update({
+  id: '/clock-in',
+  path: '/clock-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FormRoute = FormRouteImport.update({
@@ -62,6 +68,7 @@ const UsersRoute = UsersRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/attendances': typeof AttendancesRoute
+  '/clock-in': typeof ClockInRoute
   '/form': typeof FormRoute
   '/guard': typeof GuardRoute
   '/log-rotations': typeof LogRotationsRoute
@@ -72,6 +79,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/attendances': typeof AttendancesRoute
+  '/clock-in': typeof ClockInRoute
   '/form': typeof FormRoute
   '/guard': typeof GuardRoute
   '/log-rotations': typeof LogRotationsRoute
@@ -83,6 +91,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/attendances': typeof AttendancesRoute
+  '/clock-in': typeof ClockInRoute
   '/form': typeof FormRoute
   '/guard': typeof GuardRoute
   '/log-rotations': typeof LogRotationsRoute
@@ -95,6 +104,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/attendances'
+    | '/clock-in'
     | '/form'
     | '/guard'
     | '/log-rotations'
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/attendances'
+    | '/clock-in'
     | '/form'
     | '/guard'
     | '/log-rotations'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/attendances'
+    | '/clock-in'
     | '/form'
     | '/guard'
     | '/log-rotations'
@@ -126,6 +138,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AttendancesRoute: typeof AttendancesRoute
+  ClockInRoute: typeof ClockInRoute
   FormRoute: typeof FormRoute
   GuardRoute: typeof GuardRoute
   LogRotationsRoute: typeof LogRotationsRoute
@@ -148,6 +161,13 @@ declare module '@tanstack/react-router' {
       path: '/attendances'
       fullPath: '/attendances'
       preLoaderRoute: typeof AttendancesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clock-in': {
+      id: '/clock-in'
+      path: '/clock-in'
+      fullPath: '/clock-in'
+      preLoaderRoute: typeof ClockInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/form': {
@@ -198,6 +218,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AttendancesRoute: AttendancesRoute,
+  ClockInRoute: ClockInRoute,
   FormRoute: FormRoute,
   GuardRoute: GuardRoute,
   LogRotationsRoute: LogRotationsRoute,

@@ -3,6 +3,7 @@ import { createApp } from './app';
 import { createAuthenticationService } from './modules/authentication';
 import { createMagangHubClient } from './modules/maganghub';
 import { createAttendanceService } from './modules/attendances';
+import { createClockInService } from './modules/clock-in';
 import { createGuardService } from './modules/guard';
 import { createSiapkerjaService } from './modules/siapkerja';
 
@@ -21,10 +22,13 @@ const siapkerja = createSiapkerjaService(db, {
 });
 const guard = createGuardService(db);
 const attendance = createAttendanceService({ guard, magangHub, siapkerja });
+const clockIn = createClockInService(db, { guard, magangHub, siapkerja });
 
 const port = Number(process.env.PORT ?? 3000);
 
-const app = createApp({ db, auth, siapkerja, attendance }).listen(port);
+const app = createApp({ db, auth, siapkerja, attendance, clockIn }).listen(
+  port
+);
 
 console.log(
   `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`
