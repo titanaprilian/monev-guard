@@ -57,6 +57,27 @@ Available database commands from the root:
 - `bun run db:push`: Push schema changes directly without generating migration files (local prototyping only).
 - `bun run db:seed`: Seed deterministic starter users (`test@example.com` and `user@example.com`, password `password123`) and system settings.
 
+### Building and running the backend image
+
+Build the backend image for `linux/amd64` from the repository root:
+
+```bash
+docker build --platform linux/amd64 -t monev-guard-backend .
+```
+
+Run the image with a PostgreSQL URL that the container can reach. The container applies pending migrations before it starts the HTTP server. Set `JWT_SECRET` and `ENCRYPTION_SECRET` to deployment secrets. Set `CORS_ORIGIN` when a browser frontend uses a different origin.
+
+```bash
+docker run --rm -p 3000:3000 \
+  -e DATABASE_URL='postgres://postgres:password@db-host:5432/postgres' \
+  -e CORS_ORIGIN='https://frontend.example.com' \
+  -e JWT_SECRET='replace-with-a-secret' \
+  -e ENCRYPTION_SECRET='replace-with-a-secret' \
+  monev-guard-backend
+```
+
+The health endpoint is available at `http://localhost:3000/health`.
+
 ### Running development servers
 
 Start all applications in parallel via Turborepo:
