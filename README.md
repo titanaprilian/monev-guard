@@ -98,6 +98,27 @@ Open `http://localhost:8080`. The API URL is fixed at build time, so rebuild the
 
 Serve the web app and the API from the same site, for example subdomains of one registrable domain. The API refresh cookie is `SameSite=Lax`, so hosting them on unrelated domains breaks token refresh.
 
+### Publishing images to GHCR
+
+The `Docker Publish` workflow builds both images for `linux/amd64` and pushes them to the GitHub Container Registry on every push to `main`, on `v*` tags, and on manual dispatch. It authenticates with the workflow `GITHUB_TOKEN`, so pushing needs no extra registry token.
+
+Set the repository variable `VITE_API_URL` under **Settings -> Secrets and variables -> Actions -> Variables** to the backend URL that browsers will call. The web image build fails when the variable is empty.
+
+The workflow publishes these images:
+
+- `ghcr.io/titanaprilian/monev-guard-backend`
+- `ghcr.io/titanaprilian/monev-guard-web`
+
+Every build is tagged `sha-<short>`. Pushes to `main` also tag `latest`, and `v*` tags publish the semver version (for example, `v1.2.3` publishes `1.2.3`).
+
+GHCR packages are private by default. Make each package public in its repository settings, or log in on the VPS with a token that has `read:packages`:
+
+```bash
+echo "$TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
+docker pull ghcr.io/titanaprilian/monev-guard-backend:latest
+docker pull ghcr.io/titanaprilian/monev-guard-web:latest
+```
+
 ### Running development servers
 
 Start all applications in parallel via Turborepo:
