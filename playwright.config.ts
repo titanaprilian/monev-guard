@@ -39,6 +39,9 @@ export default defineConfig({
         DATABASE_URL: databaseUrl,
         JWT_SECRET:
           process.env.JWT_SECRET ?? 'e2e-test-secret-do-not-use-in-production',
+        ENCRYPTION_SECRET:
+          process.env.ENCRYPTION_SECRET ??
+          'e2e-encryption-secret-do-not-use-in-production',
         CORS_ORIGIN: webUrl,
       },
     },
