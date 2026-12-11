@@ -78,6 +78,26 @@ docker run --rm -p 3000:3000 \
 
 The health endpoint is available at `http://localhost:3000/health`.
 
+### Building and running the web image
+
+Build the web image for `linux/amd64` from the repository root. `VITE_API_URL` is compiled into the static bundle, so set it to the backend URL that browsers will call:
+
+```bash
+docker build --platform linux/amd64 -f Dockerfile.web \
+  --build-arg VITE_API_URL='https://api.example.com' \
+  -t monev-guard-web .
+```
+
+Run the image and publish port 80. Nginx serves the static bundle and falls back to `index.html`, so client-side routes resolve when loaded directly:
+
+```bash
+docker run --rm -p 8080:80 monev-guard-web
+```
+
+Open `http://localhost:8080`. The API URL is fixed at build time, so rebuild the image when it changes.
+
+Serve the web app and the API from the same site, for example subdomains of one registrable domain. The API refresh cookie is `SameSite=Lax`, so hosting them on unrelated domains breaks token refresh.
+
 ### Running development servers
 
 Start all applications in parallel via Turborepo:
