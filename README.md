@@ -119,6 +119,34 @@ docker pull ghcr.io/titanaprilian/monev-guard-backend:latest
 docker pull ghcr.io/titanaprilian/monev-guard-web:latest
 ```
 
+### Deploying the production stack on a VPS
+
+`docker-compose.prod.yml` runs the published GHCR images next to a private PostgreSQL service. Compose publishes the backend on `BACKEND_PORT` (default `3000`) and the web app on `WEB_PORT` (default `80`). PostgreSQL stores its data in the `postgres_data` volume and stays inside the compose network, with no published host port.
+
+Copy the production template and replace every placeholder:
+
+```bash
+cp .env.prod.example .env
+```
+
+Compose reads `.env` from the repository root automatically. Both `.env` and `.env.prod` are gitignored, so a filled copy cannot be committed.
+
+Validate the resolved configuration, then start the stack:
+
+```bash
+docker compose -f docker-compose.prod.yml config
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml logs -f backend
+```
+
+`config` resolves every compose default, so it prints the effective configuration before any `.env` exists and validates the file in CI on every push.
+
+Keep `DATABASE_URL` pointed at the `postgres` service, with the same user, password, and database as the PostgreSQL credentials above it. Set `CORS_ORIGIN` to the browser origin that serves the web app, for example `https://monev.example.com`. The backend sends an allow-origin header only to that exact origin, so a mismatch breaks browser requests.
+
+The web bundle's API URL is compiled into the image by the `VITE_API_URL` repository variable at build time in the GHCR workflow. Editing `.env` cannot retarget a running web container; rebuild and pull the image after that variable changes.
+
 ### Running development servers
 
 Start all applications in parallel via Turborepo:

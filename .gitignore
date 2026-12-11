@@ -4,6 +4,7 @@ coverage/
 *.log
 .turbo/
 .env
+.env.prod
 test-results/
 playwright-report/
 blob-report/

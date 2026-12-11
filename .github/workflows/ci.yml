@@ -48,6 +48,9 @@ jobs:
       - name: Format check
         run: bun run format:check
 
+      - name: Validate production compose file
+        run: docker compose -f docker-compose.prod.yml config
+
       - name: Lint GitHub Actions workflows
         uses: docker://rhysd/actionlint:1.7.12
 
