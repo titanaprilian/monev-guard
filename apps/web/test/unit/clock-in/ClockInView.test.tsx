@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderWithProviders, screen, waitFor } from '../../utils';
+import { renderWithProviders, screen, waitFor, within } from '../../utils';
 import type {
   ClockInDryRunResult,
   ClockInLogEntry,
@@ -102,6 +102,77 @@ describe('ClockInView', () => {
     configureApi();
   });
 
+  it.fails(
+    'offers discoverable, task-focused help for the clock-in/report flow',
+    async () => {
+      const { user } = renderWithProviders(<ClockInView />);
+      await screen.findByRole('heading', { name: /fill the report today/i });
+
+      await user.click(
+        screen.getByRole('button', { name: /how to fill today.s report/i })
+      );
+
+      expect(
+        await screen.findByText(
+          /review attendance, choose an unused daily log, and submit both to monev/i
+        )
+      ).toBeVisible();
+      expect(
+        screen.getByText(/guard can skip the submission.*submit anyway/i)
+      ).toBeVisible();
+    }
+  );
+
+  it.each([
+    [
+      'location_missing',
+      'LOCATION MISSING',
+      /set a location and coordinates.*before submitting/i,
+      {
+        ...readyPreview,
+        state: 'location_missing',
+        location: {
+          name: null,
+          latitude: null,
+          longitude: null,
+          fromProfile: false,
+        },
+      },
+    ],
+    [
+      'queue_empty',
+      'QUEUE EMPTY',
+      /no unused log entries.*before submitting/i,
+      {
+        ...readyPreview,
+        state: 'queue_empty',
+        queuedEntries: [],
+        selectedEntryId: null,
+      },
+    ],
+    [
+      'unconfigured',
+      'UNCONFIGURED',
+      /connect your siapkerja account to check today.s monev status/i,
+      { ...readyPreview, state: 'unconfigured' },
+    ],
+  ] as const)(
+    'explains the %s status in user-facing terms',
+    async (_state, label, explanation, previewData) => {
+      configureApi({
+        ...previewData,
+        queuedEntries: [...previewData.queuedEntries],
+      });
+      renderWithProviders(<ClockInView />);
+
+      const preview = await screen.findByRole('region', {
+        name: /live dry-run preview/i,
+      });
+      expect(within(preview).getByText(label)).toBeVisible();
+      expect(within(preview).getByText(explanation)).toBeVisible();
+    }
+  );
+
   it('shows a live preview, the #1 queued entry, location, and recent audit', async () => {
     renderWithProviders(<ClockInView />);
 
@@ -128,7 +199,11 @@ describe('ClockInView', () => {
     });
     const { user } = renderWithProviders(<ClockInView />);
 
-    expect(await screen.findByText(/today is an off-day/i)).toBeInTheDocument();
+    const preview = await screen.findByRole('region', {
+      name: /live dry-run preview/i,
+    });
+    expect(within(preview).getByText('GUARDED')).toBeVisible();
+    expect(within(preview).getByText(/today is an off-day/i)).toBeVisible();
     expect(
       screen.queryByRole('button', { name: /submit clock-in/i })
     ).not.toBeInTheDocument();
