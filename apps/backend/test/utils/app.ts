@@ -1,4 +1,5 @@
 import type { createApp } from '@/app';
+import type { SiapkerjaService } from '@repo/contracts';
 
 export type App = ReturnType<typeof createApp>;
 
@@ -17,21 +18,36 @@ export interface RequestResult {
   cookies: Record<string, string>;
 }
 
+export interface BuildAppOverrides {
+  siapkerja?: SiapkerjaService;
+}
+
 /**
  * Build a real `createApp` instance wired to the test database. Use this in
  * integration tests inside a `beforeAll` hook to share one Elysia instance per
  * test file.
  */
-export async function buildApp(): Promise<App> {
+export async function buildApp(
+  overrides: BuildAppOverrides = {}
+): Promise<App> {
   const { createApp } = await import('@/app');
   const { createAuthenticationService } =
     await import('@/modules/authentication');
+  const { createMagangHubClient } = await import('@/modules/maganghub');
+  const { createSiapkerjaService } = await import('@/modules/siapkerja');
   const { createDbClient } = await import('@repo/db');
 
   const db = createDbClient(process.env.DATABASE_URL);
   const auth = createAuthenticationService(db);
+  const siapkerja =
+    overrides.siapkerja ??
+    createSiapkerjaService(db, {
+      magangHub: createMagangHubClient(),
+      encryptionSecret:
+        process.env.ENCRYPTION_SECRET ?? 'test-only-encryption-secret',
+    });
 
-  return createApp({ db, auth });
+  return createApp({ db, auth, siapkerja });
 }
 
 /**

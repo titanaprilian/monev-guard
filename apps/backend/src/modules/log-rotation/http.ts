@@ -5,12 +5,8 @@ import {
   type LogRotationService,
 } from '@repo/contracts';
 import type { DbClient } from '@repo/db';
-import {
-  errorResponse,
-  successResponse,
-  type ResponseSetLike,
-} from '../../lib/response';
-import { requireRole } from '../authentication';
+import { errorResponse, type ResponseSetLike } from '../../lib/response';
+import { createUserRoute } from '../../lib/role-route';
 import { createLogRotationService } from './index';
 
 function handleLogRotationRouteError(set: ResponseSetLike, err: unknown) {
@@ -54,29 +50,10 @@ export interface LogRotationRoutesOptions {
   logRotationService?: LogRotationService;
 }
 
-interface RouteContext {
-  headers: Record<string, string | undefined>;
-  set: ResponseSetLike;
-}
-
 export const logRotationRoutes = (options: LogRotationRoutesOptions) => {
   const service =
     options.logRotationService ?? createLogRotationService(options.db);
-
-  async function asUser(
-    ctx: RouteContext,
-    run: (userId: string) => Promise<unknown>
-  ) {
-    const guard = await requireRole(options.db, 'user', ctx);
-    if (!guard.ok) {
-      return guard.response;
-    }
-    try {
-      return successResponse(await run(guard.user.id));
-    } catch (err) {
-      return handleLogRotationRouteError(ctx.set, err);
-    }
-  }
+  const asUser = createUserRoute(options.db, handleLogRotationRouteError);
 
   const textFields = {
     activityLog: t.Optional(t.String()),

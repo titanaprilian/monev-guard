@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/modules/auth';
+import { SiapkerjaConnectCard } from '@/modules/siapkerja';
 import { probeHealth, type HealthProbeState } from './healthProbe';
 import { ReadinessStrip } from './ReadinessStrip';
 import { SystemSettingsLedger } from './SystemSettingsLedger';
@@ -62,6 +63,8 @@ export function DashboardView() {
       </header>
 
       <ReadinessStrip probe={probe} isAuthenticated={isAuthenticated} />
+
+      <SiapkerjaConnectCard isAuthenticated={isAuthenticated} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <SystemSettingsLedger />

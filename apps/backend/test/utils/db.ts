@@ -21,6 +21,6 @@ export const db = drizzle(sql);
  */
 export async function truncateAll(): Promise<void> {
   await sql.unsafe(
-    'TRUNCATE TABLE log_rotation_entries, refresh_tokens, users, system CASCADE'
+    'TRUNCATE TABLE siapkerja_accounts, log_rotation_entries, refresh_tokens, users, system CASCADE'
   );
 }
