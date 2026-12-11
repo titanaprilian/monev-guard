@@ -114,6 +114,20 @@ describe('DashboardView (System Overview)', () => {
     );
   });
 
+  it('uses understandable labels for failed technical health checks', async () => {
+    mockHealthGet.mockRejectedValueOnce(new Error('Network timeout'));
+    renderWithProviders(<DashboardView />);
+
+    const readiness = await screen.findByRole('region', {
+      name: /live readiness/i,
+    });
+    expect(within(readiness).getByText('Unreachable')).toBeVisible();
+    expect(within(readiness).getByText('Unavailable')).toBeVisible();
+    expect(
+      within(readiness).getByText(/health probe failed: network timeout/i)
+    ).toBeVisible();
+  });
+
   it('renders healthy readiness strip, system settings ledger, and current session without fake chrome', async () => {
     renderWithProviders(<DashboardView />);
 
