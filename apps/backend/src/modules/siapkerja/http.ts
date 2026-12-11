@@ -2,6 +2,8 @@ import { Elysia, t } from 'elysia';
 import {
   InvalidSiapkerjaCredentialsError,
   InvalidSiapkerjaInputError,
+  MagangHubApiError,
+  MagangHubSsoError,
   SiapkerjaNotConnectedError,
   SiapkerjaUpstreamError,
   type ConnectSiapkerjaInput,
@@ -27,6 +29,16 @@ function handleSiapkerjaRouteError(set: ResponseSetLike, err: unknown) {
     return errorResponse(set, 401, err);
   }
   if (err instanceof SiapkerjaUpstreamError) {
+    if (err.cause instanceof MagangHubApiError) {
+      const cause = err.cause;
+      console.error('SiapKerja upstream request failed', {
+        ...(cause instanceof MagangHubSsoError ? { step: cause.step } : {}),
+        ...(cause.endpoint ? { endpoint: cause.endpoint } : {}),
+        ...(cause.statusCode !== undefined
+          ? { statusCode: cause.statusCode }
+          : {}),
+      });
+    }
     return errorResponse(set, 502, err);
   }
   throw err;

@@ -4,6 +4,7 @@ import type { DbClient } from '@repo/db';
 import {
   InvalidSiapkerjaCredentialsError,
   InvalidSiapkerjaInputError,
+  MagangHubSsoError,
   SiapkerjaNotConnectedError,
   SiapkerjaUpstreamError,
   type SiapkerjaConnectionStatus,
@@ -291,6 +292,52 @@ describe('siapkerjaRoutes HTTP adapter (unit)', () => {
     expect(await res.json()).toMatchObject({
       error: { code: 'SIAPKERJA_UPSTREAM' },
     });
+  });
+
+  it('logs safe upstream SSO diagnostics without logging response bodies or secrets', async () => {
+    const cause = new MagangHubSsoError(
+      'callback',
+      'Callback rejected with sensitive response details',
+      {
+        statusCode: 401,
+        endpoint: 'ssoCallback',
+        responseBody: {
+          password: 'user-password',
+          access_token: 'bearer-secret',
+        },
+      }
+    );
+    const service = makeService({
+      connect: vi
+        .fn()
+        .mockRejectedValue(new SiapkerjaUpstreamError(undefined, { cause })),
+    });
+    const app = siapkerjaRoutes({
+      db: makeMockDbForGuard(REGULAR_USER),
+      siapkerjaService: service,
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await app.handle(
+      new Request('http://localhost/siapkerja/connection', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${signToken('u-regular', 'user')}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ username: 'ani', password: 'user-password' }),
+      })
+    );
+
+    expect(res.status).toBe(502);
+    expect(log).toHaveBeenCalledWith('SiapKerja upstream request failed', {
+      step: 'callback',
+      endpoint: 'ssoCallback',
+      statusCode: 401,
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('user-password');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('bearer-secret');
+    log.mockRestore();
   });
 
   it('POST /siapkerja/verify re-verifies the authenticated user and returns the refreshed status', async () => {

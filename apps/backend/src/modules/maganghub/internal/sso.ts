@@ -25,7 +25,7 @@ export async function executeKemnakerSso(
 ): Promise<MagangHubSession> {
   const jar = new CookieJar();
 
-  const { ssoUrl, state } = await initiateSso(config);
+  const { ssoUrl, state } = await initiateSso(config, jar);
   const { csrfToken, pageUrl } = await fetchSsoPageAndCsrf(config, jar, ssoUrl);
   const redirectUri = await submitSsoCredentials(
     config,
@@ -45,7 +45,8 @@ export async function executeKemnakerSso(
 }
 
 async function initiateSso(
-  config: ResolvedMagangHubConfig
+  config: ResolvedMagangHubConfig,
+  jar: CookieJar
 ): Promise<{ ssoUrl: string; state: string }> {
   const url = `${config.monevApiBaseUrl}/auth/login`;
   const response = await runSsoFetch(
@@ -63,6 +64,7 @@ async function initiateSso(
     'init',
     'ssoInit'
   );
+  jar.capture(response.headers, url);
 
   const payload = await readResponsePayload(response);
   if (!response.ok) {
@@ -148,7 +150,7 @@ async function submitSsoCredentials(
     Origin: config.kemnakerSsoBaseUrl,
     Referer: refererUrl,
   };
-  const cookieHeader = jar.toHeader();
+  const cookieHeader = jar.toHeader(url);
   if (cookieHeader) {
     headers.Cookie = cookieHeader;
   }
@@ -168,7 +170,7 @@ async function submitSsoCredentials(
     'credentials',
     'ssoLogin'
   );
-  jar.capture(response.headers);
+  jar.capture(response.headers, url);
 
   const location = response.headers.get('location');
   if (isRedirectStatus(response.status) && location) {
@@ -249,7 +251,7 @@ async function exchangeCallbackCode(
     Origin: config.webOrigin,
     Referer: `${config.webOrigin}/`,
   };
-  const cookieHeader = jar.toHeader();
+  const cookieHeader = jar.toHeader(url.toString());
   if (cookieHeader) {
     headers.Cookie = cookieHeader;
   }
@@ -308,7 +310,7 @@ async function fetchManualRedirects(
     }
 
     const headers: Record<string, string> = {};
-    const cookieHeader = jar.toHeader();
+    const cookieHeader = jar.toHeader(currentUrl);
     if (cookieHeader) {
       headers.Cookie = cookieHeader;
     }
@@ -320,7 +322,7 @@ async function fetchManualRedirects(
       step,
       endpoint
     );
-    jar.capture(response.headers);
+    jar.capture(response.headers, currentUrl);
 
     const location = response.headers.get('location');
     if (isRedirectStatus(response.status) && location) {

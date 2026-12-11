@@ -1,7 +1,9 @@
 export class CookieJar {
-  private readonly cookies = new Map<string, string>();
+  private readonly cookies = new Map<string, Map<string, string>>();
 
-  capture(headers: Headers): void {
+  capture(headers: Headers, requestUrl: string): void {
+    const hostname = new URL(requestUrl).hostname;
+    const hostCookies = this.cookies.get(hostname) ?? new Map<string, string>();
     const rawSetCookies = readSetCookieHeaders(headers);
     for (const rawCookie of rawSetCookies) {
       const [nameValue] = rawCookie.split(';', 1);
@@ -15,13 +17,19 @@ export class CookieJar {
       const name = nameValue.slice(0, separatorIndex).trim();
       const value = nameValue.slice(separatorIndex + 1).trim();
       if (name) {
-        this.cookies.set(name, value);
+        hostCookies.set(name, value);
       }
     }
+    this.cookies.set(hostname, hostCookies);
   }
 
-  toHeader(): string {
-    return Array.from(this.cookies.entries())
+  toHeader(requestUrl: string): string {
+    const hostname = new URL(requestUrl).hostname;
+    const hostCookies = this.cookies.get(hostname);
+    if (!hostCookies) {
+      return '';
+    }
+    return Array.from(hostCookies.entries())
       .map(([name, value]) => `${name}=${value}`)
       .join('; ');
   }
