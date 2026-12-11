@@ -109,9 +109,20 @@ function createHappyPathHandler(
 
   return (req, index) => {
     if (index === 0) {
-      return makeResponse({
-        sso_url: `${authBase}/login?client_id=monev&state=state-123`,
-      });
+      return makeResponse(
+        {
+          sso_url: `${authBase}/login?client_id=monev&state=state-123`,
+        },
+        {
+          status: 201,
+          headers: {
+            'set-cookie': [
+              'monev_oauth_state=state-cookie; Path=/; HttpOnly; Secure; SameSite=Lax',
+              'acw_tc=api-edge; Path=/; HttpOnly',
+            ],
+          },
+        }
+      );
     }
     if (index === 1) {
       return makeResponse(
@@ -135,7 +146,10 @@ function createHappyPathHandler(
         },
         {
           headers: {
-            'set-cookie': 'kemnaker_session=sess-2; Path=/; HttpOnly',
+            'set-cookie': [
+              'kemnaker_session=sess-2; Path=/; HttpOnly',
+              'acw_tc=account-edge; Path=/; HttpOnly',
+            ],
           },
         }
       );
@@ -200,6 +214,7 @@ describe('createMagangHubClient — Kemnaker SSO', () => {
       `${MAGANGHUB_DEFAULT_URLS.kemnakerSso}/login?client_id=monev&state=state-123`
     );
     expect(req1.redirect).toBe('manual');
+    expect(req1.headers.get('cookie')).toBeNull();
 
     const req2 = reqAt(requests, 2);
     expect(req2.url).toBe(`${MAGANGHUB_DEFAULT_URLS.kemnakerSso}/auth/login`);
@@ -209,6 +224,8 @@ describe('createMagangHubClient — Kemnaker SSO', () => {
     expect(req2.headers.get('origin')).toBe(MAGANGHUB_DEFAULT_URLS.kemnakerSso);
     expect(req2.headers.get('cookie')).toContain('kemnaker_session=sess-1');
     expect(req2.headers.get('cookie')).toContain('XSRF-TOKEN=xsrf-1');
+    expect(req2.headers.get('cookie')).not.toContain('monev_oauth_state');
+    expect(req2.headers.get('cookie')).not.toContain('acw_tc=api-edge');
     expect(JSON.parse(req2.body ?? '{}')).toEqual({
       username: 'user@example.com',
       password: 'secret-password',
@@ -229,6 +246,12 @@ describe('createMagangHubClient — Kemnaker SSO', () => {
     expect(req5.url).toBe(
       `${MAGANGHUB_DEFAULT_URLS.monevApi}/auth/login/callback?code=oauth-code-999&state=state-123`
     );
+    expect(req5.headers.get('cookie')).toContain(
+      'monev_oauth_state=state-cookie'
+    );
+    expect(req5.headers.get('cookie')).toContain('acw_tc=api-edge');
+    expect(req5.headers.get('cookie')).not.toContain('acw_tc=account-edge');
+    expect(req5.headers.get('cookie')).not.toContain('kemnaker_session');
   });
 
   it('extracts accessToken from nested data.access_token and supports login({ email, password })', async () => {
