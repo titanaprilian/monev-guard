@@ -4,6 +4,7 @@ import type { DbClient } from '@repo/db';
 import {
   InvalidSiapkerjaCredentialsError,
   InvalidSiapkerjaInputError,
+  SiapkerjaNotConnectedError,
   SiapkerjaUpstreamError,
   type SiapkerjaConnectionStatus,
   type SiapkerjaService,
@@ -62,6 +63,8 @@ function makeService(
   return {
     getConnectionStatus: vi.fn().mockResolvedValue({ connected: false }),
     connect: vi.fn().mockResolvedValue(CONNECTED),
+    verify: vi.fn().mockResolvedValue(CONNECTED),
+    disconnect: vi.fn().mockResolvedValue({ connected: false }),
     ...overrides,
   };
 }
@@ -288,5 +291,104 @@ describe('siapkerjaRoutes HTTP adapter (unit)', () => {
     expect(await res.json()).toMatchObject({
       error: { code: 'SIAPKERJA_UPSTREAM' },
     });
+  });
+
+  it('POST /siapkerja/verify re-verifies the authenticated user and returns the refreshed status', async () => {
+    const service = makeService();
+    const app = siapkerjaRoutes({
+      db: makeMockDbForGuard(REGULAR_USER),
+      siapkerjaService: service,
+    });
+
+    const res = await app.handle(
+      new Request('http://localhost/siapkerja/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${signToken('u-regular', 'user')}` },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(service.verify).toHaveBeenCalledWith('u-regular');
+    const body = (await res.json()) as { data: SiapkerjaConnectionStatus };
+    expect(body.data).toMatchObject({
+      connected: true,
+      siapkerjaUsername: 'ani@example.com',
+    });
+  });
+
+  it('POST /siapkerja/verify maps a missing connection to 404', async () => {
+    const service = makeService({
+      verify: vi.fn().mockRejectedValue(new SiapkerjaNotConnectedError()),
+    });
+    const app = siapkerjaRoutes({
+      db: makeMockDbForGuard(REGULAR_USER),
+      siapkerjaService: service,
+    });
+
+    const res = await app.handle(
+      new Request('http://localhost/siapkerja/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${signToken('u-regular', 'user')}` },
+      })
+    );
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({
+      error: { code: 'SIAPKERJA_NOT_CONNECTED' },
+    });
+  });
+
+  it('POST /siapkerja/verify maps rejected stored credentials to 401 and outages to 502', async () => {
+    const service = makeService({
+      verify: vi
+        .fn()
+        .mockRejectedValueOnce(new InvalidSiapkerjaCredentialsError())
+        .mockRejectedValueOnce(new SiapkerjaUpstreamError()),
+    });
+    const app = siapkerjaRoutes({
+      db: makeMockDbForGuard(REGULAR_USER),
+      siapkerjaService: service,
+    });
+
+    const rejected = await app.handle(
+      new Request('http://localhost/siapkerja/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${signToken('u-regular', 'user')}` },
+      })
+    );
+    expect(rejected.status).toBe(401);
+    expect(await rejected.json()).toMatchObject({
+      error: { code: 'INVALID_SIAPKERJA_CREDENTIALS' },
+    });
+
+    const outage = await app.handle(
+      new Request('http://localhost/siapkerja/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${signToken('u-regular', 'user')}` },
+      })
+    );
+    expect(outage.status).toBe(502);
+    expect(await outage.json()).toMatchObject({
+      error: { code: 'SIAPKERJA_UPSTREAM' },
+    });
+  });
+
+  it('DELETE /siapkerja disconnects the authenticated user', async () => {
+    const service = makeService();
+    const app = siapkerjaRoutes({
+      db: makeMockDbForGuard(REGULAR_USER),
+      siapkerjaService: service,
+    });
+
+    const res = await app.handle(
+      new Request('http://localhost/siapkerja', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${signToken('u-regular', 'user')}` },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(service.disconnect).toHaveBeenCalledWith('u-regular');
+    expect(await res.json()).toEqual({ data: { connected: false } });
   });
 });

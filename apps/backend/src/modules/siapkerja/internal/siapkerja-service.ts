@@ -6,9 +6,11 @@ import {
   MagangHubApiError,
   MagangHubSsoError,
   MagangHubUnauthorizedError,
+  SiapkerjaNotConnectedError,
   SiapkerjaUpstreamError,
   type ConnectSiapkerjaInput,
   type MagangHubClient,
+  type MagangHubProfile,
   type SiapkerjaConnectionStatus,
   type SiapkerjaService,
 } from '@repo/contracts';
@@ -59,6 +61,25 @@ function isCredentialRejection(error: unknown): boolean {
   return false;
 }
 
+async function authenticateAndFetchProfile(
+  client: SiapkerjaUpstreamClient,
+  username: string,
+  password: string
+): Promise<MagangHubProfile> {
+  try {
+    const session = await client.login({ email: username, password });
+    return await client.getProfile(session.accessToken);
+  } catch (error) {
+    if (isCredentialRejection(error)) {
+      throw new InvalidSiapkerjaCredentialsError();
+    }
+    if (error instanceof MagangHubApiError) {
+      throw new SiapkerjaUpstreamError(undefined, { cause: error });
+    }
+    throw error;
+  }
+}
+
 function toConnectionStatus(
   row: SiapkerjaAccountRow
 ): SiapkerjaConnectionStatus {
@@ -101,24 +122,11 @@ export function createSiapkerjaServiceInternal<
       input: ConnectSiapkerjaInput
     ): Promise<SiapkerjaConnectionStatus> {
       const { username, password } = parseInput(input);
-
-      let profile;
-      try {
-        const session = await deps.magangHub.login({
-          email: username,
-          password,
-        });
-        profile = await deps.magangHub.getProfile(session.accessToken);
-      } catch (error) {
-        if (isCredentialRejection(error)) {
-          throw new InvalidSiapkerjaCredentialsError();
-        }
-        if (error instanceof MagangHubApiError) {
-          throw new SiapkerjaUpstreamError(undefined, { cause: error });
-        }
-        throw error;
-      }
-
+      const profile = await authenticateAndFetchProfile(
+        deps.magangHub,
+        username,
+        password
+      );
       const summary = toProfileSummary(profile, username);
       const now = new Date();
       const values = {
@@ -143,6 +151,48 @@ export function createSiapkerjaServiceInternal<
       }
 
       return toConnectionStatus(row);
+    },
+
+    async verify(userId: string): Promise<SiapkerjaConnectionStatus> {
+      const [existing] = await db
+        .select()
+        .from(siapkerjaAccounts)
+        .where(eq(siapkerjaAccounts.userId, userId));
+
+      if (!existing) {
+        throw new SiapkerjaNotConnectedError();
+      }
+
+      const profile = await authenticateAndFetchProfile(
+        deps.magangHub,
+        existing.siapkerjaUsername,
+        cipher.decrypt(existing.encryptedPassword)
+      );
+      const summary = toProfileSummary(profile, existing.siapkerjaUsername);
+      const now = new Date();
+
+      const [row] = await db
+        .update(siapkerjaAccounts)
+        .set({
+          lastVerifiedAt: now,
+          ...summary,
+          updatedAt: now,
+        })
+        .where(eq(siapkerjaAccounts.userId, userId))
+        .returning();
+
+      if (!row) {
+        throw new SiapkerjaNotConnectedError();
+      }
+
+      return toConnectionStatus(row);
+    },
+
+    async disconnect(userId: string): Promise<SiapkerjaConnectionStatus> {
+      await db
+        .delete(siapkerjaAccounts)
+        .where(eq(siapkerjaAccounts.userId, userId));
+      return { connected: false };
     },
   };
 }
