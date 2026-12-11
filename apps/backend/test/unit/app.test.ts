@@ -1,11 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { createApp } from '@/app';
 import type { DbClient } from '@repo/db';
-import type { AuthenticationService, SiapkerjaService } from '@repo/contracts';
+import type {
+  AuthenticationService,
+  ClockInService,
+  SiapkerjaService,
+} from '@repo/contracts';
 import type { AttendanceService } from '@/modules/attendances';
 
 const siapkerja = {} as SiapkerjaService;
 const attendance = {} as AttendanceService;
+const clockIn = {} as ClockInService;
 
 describe('composition root global error handler', () => {
   it('passes through 404 for unknown routes (NOT_FOUND)', async () => {
@@ -14,6 +19,7 @@ describe('composition root global error handler', () => {
       auth: {} as unknown as AuthenticationService,
       siapkerja,
       attendance,
+      clockIn,
     });
 
     const response = await app.handle(
@@ -38,6 +44,7 @@ describe('composition root global error handler', () => {
       auth: {} as unknown as AuthenticationService,
       siapkerja,
       attendance,
+      clockIn,
     });
 
     const response = await app.handle(new Request('http://localhost/health'));

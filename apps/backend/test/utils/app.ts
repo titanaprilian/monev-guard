@@ -1,5 +1,5 @@
 import type { createApp } from '@/app';
-import type { SiapkerjaService } from '@repo/contracts';
+import type { ClockInService, SiapkerjaService } from '@repo/contracts';
 import type { AttendanceService } from '../../src/modules/attendances';
 import type { SiapkerjaMonevAccessProvider } from '../../src/modules/siapkerja';
 
@@ -23,6 +23,7 @@ export interface RequestResult {
 export interface BuildAppOverrides {
   siapkerja?: SiapkerjaService & SiapkerjaMonevAccessProvider;
   attendance?: AttendanceService;
+  clockIn?: ClockInService;
 }
 
 /**
@@ -38,6 +39,7 @@ export async function buildApp(
     await import('@/modules/authentication');
   const { createMagangHubClient } = await import('@/modules/maganghub');
   const { createAttendanceService } = await import('@/modules/attendances');
+  const { createClockInService } = await import('@/modules/clock-in');
   const { createGuardService } = await import('@/modules/guard');
   const { createSiapkerjaService } = await import('@/modules/siapkerja');
   const { createDbClient } = await import('@repo/db');
@@ -52,15 +54,13 @@ export async function buildApp(
       encryptionSecret:
         process.env.ENCRYPTION_SECRET ?? 'test-only-encryption-secret',
     });
+  const guard = createGuardService(db);
   const attendance =
-    overrides.attendance ??
-    createAttendanceService({
-      guard: createGuardService(db),
-      magangHub,
-      siapkerja,
-    });
+    overrides.attendance ?? createAttendanceService({ guard, magangHub, siapkerja });
+  const clockIn =
+    overrides.clockIn ?? createClockInService(db, { guard, magangHub, siapkerja });
 
-  return createApp({ db, auth, siapkerja, attendance });
+  return createApp({ db, auth, siapkerja, attendance, clockIn });
 }
 
 /**

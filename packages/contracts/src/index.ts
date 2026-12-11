@@ -4,3 +4,4 @@ export * from './guard';
 export * from './auth';
 export * from './maganghub';
 export * from './attendances';
+export * from './clock-in';

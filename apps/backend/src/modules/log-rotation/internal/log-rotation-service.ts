@@ -253,15 +253,20 @@ export function createLogRotationServiceInternal<
     },
 
     async deleteEntry(input: DeleteLogRotationEntryInput): Promise<void> {
-      const deleted = await db
-        .delete(logRotationEntries)
-        .where(
-          and(
-            eq(logRotationEntries.id, input.entryId),
-            eq(logRotationEntries.userId, input.userId)
+      const deleted = await db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`
+        );
+        return tx
+          .delete(logRotationEntries)
+          .where(
+            and(
+              eq(logRotationEntries.id, input.entryId),
+              eq(logRotationEntries.userId, input.userId)
+            )
           )
-        )
-        .returning({ id: logRotationEntries.id });
+          .returning({ id: logRotationEntries.id });
+      });
       if (deleted.length === 0) {
         throw new LogRotationEntryNotFoundError();
       }

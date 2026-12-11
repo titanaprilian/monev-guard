@@ -11,7 +11,7 @@ const text = (label: string) => `${label} ${'x'.repeat(MIN)}`;
 
 type Row = Record<string, unknown>;
 
-function fakeDb(inserted: Row[] = []) {
+function fakeDb(inserted: Row[] = [], deleted: Row[] = []) {
   const tx = {
     execute: vi.fn().mockResolvedValue(undefined),
     select: vi.fn(() => ({
@@ -26,6 +26,9 @@ function fakeDb(inserted: Row[] = []) {
           return [values];
         },
       }),
+    })),
+    delete: vi.fn(() => ({
+      where: () => ({ returning: async () => deleted }),
     })),
   };
   const db = {
@@ -105,6 +108,18 @@ describe('log rotation service field length', () => {
       })
     ).rejects.toThrow(`obstacles must be at least ${MIN} characters`);
     expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('serializes deletion with clock-in queue consumption', async () => {
+    const { db, tx } = fakeDb([], [{ id: 'e1' }]);
+    const service = createLogRotationServiceInternal(db);
+
+    await expect(
+      service.deleteEntry({ userId: 'u1', entryId: 'e1' })
+    ).resolves.toBeUndefined();
+
+    expect(tx.execute).toHaveBeenCalledTimes(1);
+    expect(tx.delete).toHaveBeenCalledTimes(1);
   });
 
   it('prefixes bulk validation errors with the entry number', async () => {
