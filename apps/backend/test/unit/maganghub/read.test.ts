@@ -324,6 +324,12 @@ describe('MagangHubClient — Monev Read Endpoints & Pagination Helpers', () => 
               status: 'PRESENT',
               check_in_time: '08:01:00',
               check_out_time: '17:02:00',
+              created_at: '2026-12-10T01:01:00.000Z',
+              approval_status: 'SUBMITTED',
+              reviewed_at: null,
+              leave_reason: 'Medical appointment',
+              latitude: '-6.2',
+              longitude: 106.8,
               notes: 'On time',
               daily_log: {
                 id: 101,
@@ -355,6 +361,12 @@ describe('MagangHubClient — Monev Read Endpoints & Pagination Helpers', () => 
         status: 'PRESENT',
         checkInTime: '08:01:00',
         checkOutTime: '17:02:00',
+        createdAt: '2026-12-10T01:01:00.000Z',
+        approvalStatus: 'SUBMITTED',
+        reviewedAt: null,
+        leaveReason: 'Medical appointment',
+        latitude: -6.2,
+        longitude: 106.8,
         notes: 'On time',
         dailyLog: {
           id: '101',
@@ -365,6 +377,43 @@ describe('MagangHubClient — Monev Read Endpoints & Pagination Helpers', () => 
           createdAt: null,
           updatedAt: null,
         },
+      });
+    });
+
+    it('preserves ON_LEAVE and all upstream review and location fields', async () => {
+      const { mockFetch } = createMockFetch(() =>
+        jsonResponse({
+          data: [
+            {
+              id: 56,
+              date: '2026-12-11',
+              status: 'ON_LEAVE',
+              approval_status: 'APPROVED',
+              created_at: '2026-12-11T01:00:00.000Z',
+              reviewed_at: '2026-12-11T02:00:00.000Z',
+              leave_reason: 'Family matter',
+              latitude: -6.2,
+              longitude: '106.8',
+            },
+          ],
+          meta: { page: 1, limit: 20, total: 1, total_pages: 1 },
+        })
+      );
+      const client = createMagangHubClient({ fetch: mockFetch });
+
+      const result = await client.getAttendances('token', {
+        startDate: '2026-12-11',
+        endDate: '2026-12-11',
+      });
+
+      expect(result.items[0]).toMatchObject({
+        status: 'ON_LEAVE',
+        approvalStatus: 'APPROVED',
+        createdAt: '2026-12-11T01:00:00.000Z',
+        reviewedAt: '2026-12-11T02:00:00.000Z',
+        leaveReason: 'Family matter',
+        latitude: -6.2,
+        longitude: 106.8,
       });
     });
   });

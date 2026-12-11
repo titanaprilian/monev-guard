@@ -7,9 +7,10 @@ import { probeHealth, type HealthProbeState } from './healthProbe';
 import { ReadinessStrip } from './ReadinessStrip';
 import { SystemSettingsLedger } from './SystemSettingsLedger';
 import { CurrentSessionPanel } from './CurrentSessionPanel';
+import { TodayAttendanceCard } from '@/modules/attendances';
 
 export function DashboardView() {
-  const { user, isAuthenticated, logoutAll } = useAuth();
+  const { user, isAuthenticated, isRegularUser, logoutAll } = useAuth();
   const [probe, setProbe] = useState<HealthProbeState>({ status: 'loading' });
   const mountedRef = useRef(true);
 
@@ -65,6 +66,8 @@ export function DashboardView() {
       <ReadinessStrip probe={probe} isAuthenticated={isAuthenticated} />
 
       <SiapkerjaConnectCard isAuthenticated={isAuthenticated} />
+
+      {isAuthenticated && isRegularUser && <TodayAttendanceCard />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <SystemSettingsLedger />

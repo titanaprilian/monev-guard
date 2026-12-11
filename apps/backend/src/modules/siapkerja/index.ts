@@ -2,10 +2,12 @@ import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type { SiapkerjaService } from '@repo/contracts';
 import {
   createSiapkerjaServiceInternal,
+  type SiapkerjaMonevAccessProvider,
   type SiapkerjaServiceDeps,
 } from './internal/siapkerja-service';
 
 export type CreateSiapkerjaServiceDeps = SiapkerjaServiceDeps;
+export type { SiapkerjaMonevAccessProvider } from './internal/siapkerja-service';
 
 export function createSiapkerjaService<
   THKT extends PgQueryResultHKT,
@@ -13,6 +15,6 @@ export function createSiapkerjaService<
 >(
   db: PgDatabase<THKT, TSchema>,
   deps: CreateSiapkerjaServiceDeps
-): SiapkerjaService {
+): SiapkerjaService & SiapkerjaMonevAccessProvider {
   return createSiapkerjaServiceInternal(db, deps);
 }

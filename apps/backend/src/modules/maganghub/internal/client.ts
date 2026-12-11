@@ -51,7 +51,7 @@ export interface MagangHubBaseClient {
   ): Promise<MagangHubPaginatedResult<MagangHubDailyLog>>;
   listDailyLogs(
     accessToken: string,
-    query?: MagangHubListQuery
+    query?: MagangHubDailyLogsQuery
   ): Promise<MagangHubPaginatedResult<MagangHubDailyLog>>;
   findDailyLogByDate(
     accessToken: string,
@@ -63,7 +63,7 @@ export interface MagangHubBaseClient {
   ): Promise<MagangHubPaginatedResult<MagangHubAttendance>>;
   listAttendances(
     accessToken: string,
-    query?: MagangHubListQuery
+    query?: MagangHubAttendancesQuery
   ): Promise<MagangHubPaginatedResult<MagangHubAttendance>>;
   getSystemTime(accessToken: string): Promise<MagangHubSystemTime>;
   getHolidaysPage(
@@ -126,12 +126,12 @@ export function createMagangHubClientInternal(
     ): Promise<T> => requestMonev<T>(config, endpoint, requestOptions),
     getProfile: (accessToken: string) => fetchProfile(config, accessToken),
     getDailyLogs,
-    listDailyLogs: (accessToken: string, query?: MagangHubListQuery) =>
+    listDailyLogs: (accessToken: string, query?: MagangHubDailyLogsQuery) =>
       getDailyLogs(accessToken, query),
     findDailyLogByDate: (accessToken: string, date: string) =>
       findDailyLogByDate(config, accessToken, date),
     getAttendances,
-    listAttendances: (accessToken: string, query?: MagangHubListQuery) =>
+    listAttendances: (accessToken: string, query?: MagangHubAttendancesQuery) =>
       getAttendances(accessToken, query),
     getSystemTime: (accessToken: string) =>
       fetchSystemTime(config, accessToken),

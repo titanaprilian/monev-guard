@@ -11,6 +11,7 @@ import {
   type ConnectSiapkerjaInput,
   type MagangHubClient,
   type MagangHubProfile,
+  type MagangHubSession,
   type SiapkerjaConnectionStatus,
   type SiapkerjaService,
 } from '@repo/contracts';
@@ -26,6 +27,17 @@ export type SiapkerjaUpstreamClient = Pick<
 export interface SiapkerjaServiceDeps {
   magangHub: SiapkerjaUpstreamClient;
   encryptionSecret: string;
+}
+
+export type SiapkerjaMonevAccess =
+  | { kind: 'ready'; accessToken: string; participantId: string }
+  | { kind: 'unconfigured' };
+
+export interface SiapkerjaMonevAccessProvider {
+  withMonevAccess<T>(
+    userId: string,
+    run: (access: SiapkerjaMonevAccess) => Promise<T>
+  ): Promise<T>;
 }
 
 function parseInput(input: ConnectSiapkerjaInput): {
@@ -61,22 +73,38 @@ function isCredentialRejection(error: unknown): boolean {
   return false;
 }
 
+function mapAuthenticationError(error: unknown): never {
+  if (isCredentialRejection(error)) {
+    throw new InvalidSiapkerjaCredentialsError();
+  }
+  if (error instanceof MagangHubApiError) {
+    throw new SiapkerjaUpstreamError(undefined, { cause: error });
+  }
+  throw error;
+}
+
+async function loginWithCredentials(
+  client: SiapkerjaUpstreamClient,
+  username: string,
+  password: string
+): Promise<MagangHubSession> {
+  try {
+    return await client.login({ email: username, password });
+  } catch (error) {
+    return mapAuthenticationError(error);
+  }
+}
+
 async function authenticateAndFetchProfile(
   client: SiapkerjaUpstreamClient,
   username: string,
   password: string
 ): Promise<MagangHubProfile> {
+  const session = await loginWithCredentials(client, username, password);
   try {
-    const session = await client.login({ email: username, password });
     return await client.getProfile(session.accessToken);
   } catch (error) {
-    if (isCredentialRejection(error)) {
-      throw new InvalidSiapkerjaCredentialsError();
-    }
-    if (error instanceof MagangHubApiError) {
-      throw new SiapkerjaUpstreamError(undefined, { cause: error });
-    }
-    throw error;
+    return mapAuthenticationError(error);
   }
 }
 
@@ -102,7 +130,10 @@ function toConnectionStatus(
 export function createSiapkerjaServiceInternal<
   THKT extends PgQueryResultHKT,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
->(db: PgDatabase<THKT, TSchema>, deps: SiapkerjaServiceDeps): SiapkerjaService {
+>(
+  db: PgDatabase<THKT, TSchema>,
+  deps: SiapkerjaServiceDeps
+): SiapkerjaService & SiapkerjaMonevAccessProvider {
   const cipher = createPasswordCipher(deps.encryptionSecret);
 
   return {
@@ -193,6 +224,35 @@ export function createSiapkerjaServiceInternal<
         .delete(siapkerjaAccounts)
         .where(eq(siapkerjaAccounts.userId, userId));
       return { connected: false };
+    },
+
+    async withMonevAccess<T>(
+      userId: string,
+      run: (access: SiapkerjaMonevAccess) => Promise<T>
+    ): Promise<T> {
+      const [account] = await db
+        .select()
+        .from(siapkerjaAccounts)
+        .where(eq(siapkerjaAccounts.userId, userId));
+
+      if (!account) {
+        throw new SiapkerjaNotConnectedError();
+      }
+      if (!account.participantId) {
+        return run({ kind: 'unconfigured' });
+      }
+
+      const session = await loginWithCredentials(
+        deps.magangHub,
+        account.siapkerjaUsername,
+        cipher.decrypt(account.encryptedPassword)
+      );
+
+      return run({
+        kind: 'ready',
+        accessToken: session.accessToken,
+        participantId: account.participantId,
+      });
     },
   };
 }

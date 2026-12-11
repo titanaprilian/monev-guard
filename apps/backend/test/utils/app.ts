@@ -1,5 +1,7 @@
 import type { createApp } from '@/app';
 import type { SiapkerjaService } from '@repo/contracts';
+import type { AttendanceService } from '../../src/modules/attendances';
+import type { SiapkerjaMonevAccessProvider } from '../../src/modules/siapkerja';
 
 export type App = ReturnType<typeof createApp>;
 
@@ -19,7 +21,8 @@ export interface RequestResult {
 }
 
 export interface BuildAppOverrides {
-  siapkerja?: SiapkerjaService;
+  siapkerja?: SiapkerjaService & SiapkerjaMonevAccessProvider;
+  attendance?: AttendanceService;
 }
 
 /**
@@ -34,20 +37,30 @@ export async function buildApp(
   const { createAuthenticationService } =
     await import('@/modules/authentication');
   const { createMagangHubClient } = await import('@/modules/maganghub');
+  const { createAttendanceService } = await import('@/modules/attendances');
+  const { createGuardService } = await import('@/modules/guard');
   const { createSiapkerjaService } = await import('@/modules/siapkerja');
   const { createDbClient } = await import('@repo/db');
 
   const db = createDbClient(process.env.DATABASE_URL);
   const auth = createAuthenticationService(db);
+  const magangHub = createMagangHubClient();
   const siapkerja =
     overrides.siapkerja ??
     createSiapkerjaService(db, {
-      magangHub: createMagangHubClient(),
+      magangHub,
       encryptionSecret:
         process.env.ENCRYPTION_SECRET ?? 'test-only-encryption-secret',
     });
+  const attendance =
+    overrides.attendance ??
+    createAttendanceService({
+      guard: createGuardService(db),
+      magangHub,
+      siapkerja,
+    });
 
-  return createApp({ db, auth, siapkerja });
+  return createApp({ db, auth, siapkerja, attendance });
 }
 
 /**

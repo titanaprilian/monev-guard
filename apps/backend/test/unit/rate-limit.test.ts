@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import type { AuthenticationService, SiapkerjaService } from '@repo/contracts';
+import type { AttendanceService } from '@/modules/attendances';
 import type { DbClient } from '@repo/db';
 import { createApp } from '@/app';
 
@@ -21,6 +22,7 @@ function createTestApp() {
     db: mockDb,
     auth: mockAuth,
     siapkerja: {} as SiapkerjaService,
+    attendance: {} as AttendanceService,
   });
 }
 

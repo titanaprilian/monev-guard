@@ -8,9 +8,12 @@ import {
   MagangHubTimeoutError,
   MagangHubUnauthorizedError,
   type MagangHubAttendance,
+  type MagangHubAttendanceStatus,
+  type MagangHubAttendancesQuery,
   type MagangHubClient,
   type MagangHubCredentials,
   type MagangHubDailyLog,
+  type MagangHubDailyLogsQuery,
   type MagangHubEndpointId,
   type MagangHubHoliday,
   type MagangHubListQuery,
@@ -248,15 +251,18 @@ describe('MagangHub DTOs and MagangHubClient interface types', () => {
     >();
 
     expectTypeOf<Parameters<MagangHubClient['listDailyLogs']>>().toEqualTypeOf<
-      [string, MagangHubListQuery?]
+      [string, MagangHubDailyLogsQuery?]
     >();
     expectTypeOf<ReturnType<MagangHubClient['listDailyLogs']>>().toEqualTypeOf<
       Promise<MagangHubPaginatedResult<MagangHubDailyLog>>
     >();
 
+    expectTypeOf<Parameters<MagangHubClient['getAttendances']>>().toEqualTypeOf<
+      [string, MagangHubAttendancesQuery?]
+    >();
     expectTypeOf<
       Parameters<MagangHubClient['listAttendances']>
-    >().toEqualTypeOf<[string, MagangHubListQuery?]>();
+    >().toEqualTypeOf<[string, MagangHubAttendancesQuery?]>();
     expectTypeOf<
       ReturnType<MagangHubClient['listAttendances']>
     >().toEqualTypeOf<Promise<MagangHubPaginatedResult<MagangHubAttendance>>>();
@@ -309,6 +315,31 @@ describe('MagangHub DTOs and MagangHubClient interface types', () => {
     expectTypeOf<
       ReturnType<MagangHubClient['listAllHolidays']>
     >().toEqualTypeOf<Promise<MagangHubHoliday[]>>();
+  });
+
+  it('models attendance statuses and preserves review, leave, and coordinate fields', () => {
+    expectTypeOf<MagangHubAttendance['status']>().toEqualTypeOf<string>();
+    expectTypeOf<
+      Extract<MagangHubAttendanceStatus, 'ON_LEAVE'>
+    >().toEqualTypeOf<'ON_LEAVE'>();
+    expectTypeOf<MagangHubAttendance['approvalStatus']>().toEqualTypeOf<
+      string | null
+    >();
+    expectTypeOf<MagangHubAttendance['createdAt']>().toEqualTypeOf<
+      string | null
+    >();
+    expectTypeOf<MagangHubAttendance['reviewedAt']>().toEqualTypeOf<
+      string | null
+    >();
+    expectTypeOf<MagangHubAttendance['leaveReason']>().toEqualTypeOf<
+      string | null
+    >();
+    expectTypeOf<MagangHubAttendance['latitude']>().toEqualTypeOf<
+      number | null
+    >();
+    expectTypeOf<MagangHubAttendance['longitude']>().toEqualTypeOf<
+      number | null
+    >();
   });
 
   it('requires raw record on MagangHubProfile and isNational boolean on MagangHubHoliday', () => {

@@ -215,14 +215,20 @@ export type MagangHubDailyLog = {
 };
 
 export type MagangHubAttendanceStatus =
-  'PRESENT' | 'PERMIT' | 'SICK' | 'ABSENT';
+  'PRESENT' | 'PERMIT' | 'SICK' | 'ABSENT' | 'ON_LEAVE';
 
 export type MagangHubAttendance = {
   id: string;
   date: string;
-  status: MagangHubAttendanceStatus;
+  status: string;
   checkInTime?: string | null;
   checkOutTime?: string | null;
+  createdAt: string | null;
+  approvalStatus: string | null;
+  reviewedAt: string | null;
+  leaveReason: string | null;
+  latitude: number | null;
+  longitude: number | null;
   notes?: string | null;
   dailyLog?: MagangHubDailyLog | null;
 };
@@ -364,11 +370,15 @@ export interface MagangHubClient {
   getProfile(accessToken: string): Promise<MagangHubProfile>;
   listDailyLogs(
     accessToken: string,
-    query?: MagangHubListQuery
+    query?: MagangHubDailyLogsQuery
   ): Promise<MagangHubPaginatedResult<MagangHubDailyLog>>;
+  getAttendances(
+    accessToken: string,
+    query?: MagangHubAttendancesQuery
+  ): Promise<MagangHubPaginatedResult<MagangHubAttendance>>;
   listAttendances(
     accessToken: string,
-    query?: MagangHubListQuery
+    query?: MagangHubAttendancesQuery
   ): Promise<MagangHubPaginatedResult<MagangHubAttendance>>;
   submitAttendanceWithDailyLog(
     accessToken: string,
