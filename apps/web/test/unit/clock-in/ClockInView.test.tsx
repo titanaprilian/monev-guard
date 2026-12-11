@@ -142,6 +142,11 @@ describe('ClockInView', () => {
         logRotationEntryId: 'entry-1',
       });
     });
+    expect(
+      await screen.findByText(
+        'Attendance and daily log submitted successfully.'
+      )
+    ).toBeInTheDocument();
   });
 
   it('lets the user choose a different queued entry and refreshes the preview', async () => {
@@ -158,6 +163,165 @@ describe('ClockInView', () => {
         logRotationEntryId: 'entry-2',
       });
     });
+  });
+
+  it('shows preview and history errors, then retries both requests', async () => {
+    mockDryRun.mockRejectedValueOnce(new Error('preview request failed'));
+    mockLogs.mockRejectedValueOnce(new Error('history request failed'));
+    const { user } = renderWithProviders(<ClockInView />);
+
+    expect(
+      await screen.findByText('preview request failed')
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('history request failed')
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Retry preview' }));
+
+    expect(await screen.findByText('Office Jakarta')).toBeInTheDocument();
+    expect(await screen.findByText(/attendance-2/)).toBeInTheDocument();
+  });
+
+  it('shows an empty execution history', async () => {
+    mockLogs.mockResolvedValue(response([]));
+    renderWithProviders(<ClockInView />);
+
+    expect(
+      await screen.findByText('No clock-in attempts have been recorded yet.')
+    ).toBeInTheDocument();
+  });
+
+  it('reports an execution error returned by the API', async () => {
+    mockExecute.mockResolvedValueOnce({
+      data: null,
+      error: new Error('Monev rejected the request'),
+    });
+    const { user } = renderWithProviders(<ClockInView />);
+    await screen.findByRole('button', { name: /submit clock-in/i });
+
+    await user.click(screen.getByRole('button', { name: /submit clock-in/i }));
+
+    expect(
+      await screen.findByText('Monev rejected the request')
+    ).toBeInTheDocument();
+  });
+
+  it('reports a thrown execution error', async () => {
+    mockExecute.mockRejectedValueOnce(new Error('network request failed'));
+    const { user } = renderWithProviders(<ClockInView />);
+    await screen.findByRole('button', { name: /submit clock-in/i });
+
+    await user.click(screen.getByRole('button', { name: /submit clock-in/i }));
+
+    expect(
+      await screen.findByText('network request failed')
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'already_clocked_in',
+      'Monev already has attendance for today. The queue entry was left unused.',
+    ],
+    [null, 'Clock-in skipped (guarded). The queue entry was left unused.'],
+  ] as const)(
+    'explains skipped executions with reason %s',
+    async (reason, message) => {
+      mockExecute.mockResolvedValueOnce(
+        response({
+          outcome: 'skipped',
+          log: { ...audit, outcome: 'skipped', reason },
+        })
+      );
+      const { user } = renderWithProviders(<ClockInView />);
+      await screen.findByRole('button', { name: /submit clock-in/i });
+
+      await user.click(
+        screen.getByRole('button', { name: /submit clock-in/i })
+      );
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+    }
+  );
+
+  it('explains failed submissions and disables invalid guard overrides', async () => {
+    mockExecute.mockResolvedValueOnce(
+      response({
+        outcome: 'failed',
+        log: { ...audit, outcome: 'failed', reason: 'submission_failed' },
+      })
+    );
+    const { user } = renderWithProviders(<ClockInView />);
+    await screen.findByRole('button', { name: /submit clock-in/i });
+    await user.click(screen.getByRole('button', { name: /submit clock-in/i }));
+    expect(
+      await screen.findByText(
+        'Monev could not accept the submission. The queue entry was left unused.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('disables guard override when location is missing', async () => {
+    configureApi({
+      ...readyPreview,
+      state: 'guarded',
+      guard: { status: 'blocked', reason: 'off_day', holiday: null },
+      location: {
+        name: null,
+        latitude: null,
+        longitude: null,
+        fromProfile: false,
+      },
+    });
+    renderWithProviders(<ClockInView />);
+
+    expect(
+      await screen.findByRole('button', { name: /submit anyway/i })
+    ).toBeDisabled();
+  });
+
+  it('shows national-holiday and missing-location preview details', async () => {
+    configureApi({
+      ...readyPreview,
+      state: 'guarded',
+      guard: {
+        status: 'blocked',
+        reason: 'national_holiday',
+        holiday: {
+          id: 'holiday-1',
+          date: '2026-12-11',
+          name: 'National Holiday',
+          type: 'national',
+          isNational: true,
+        },
+      },
+      holidayWarning: 'Holiday data may be out of date.',
+    });
+    const { user } = renderWithProviders(<ClockInView />);
+    expect(
+      await screen.findByText('Today is a national holiday: National Holiday.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Holiday data may be out of date.')
+    ).toBeInTheDocument();
+
+    configureApi({
+      ...readyPreview,
+      state: 'location_missing',
+      location: {
+        name: null,
+        latitude: null,
+        longitude: null,
+        fromProfile: false,
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Refresh preview' }));
+    expect(await screen.findByText('Not configured')).toBeInTheDocument();
+    expect(screen.getByText('Coordinates not configured')).toBeInTheDocument();
+    expect(
+      screen.getByText(/set a location and coordinates/i)
+    ).toBeInTheDocument();
   });
 
   it('disables submission when the queue is empty and links to queue management', async () => {

@@ -8,9 +8,6 @@ export type { ClockInServiceDeps } from './internal/clock-in-service';
 export function createClockInService<
   THKT extends PgQueryResultHKT,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
->(
-  db: PgDatabase<THKT, TSchema>,
-  deps: ClockInServiceDeps
-): ClockInService {
+>(db: PgDatabase<THKT, TSchema>, deps: ClockInServiceDeps): ClockInService {
   return createClockInServiceInternal(db, deps);
 }

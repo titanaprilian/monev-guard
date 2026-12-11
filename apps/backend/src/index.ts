@@ -26,7 +26,9 @@ const clockIn = createClockInService(db, { guard, magangHub, siapkerja });
 
 const port = Number(process.env.PORT ?? 3000);
 
-const app = createApp({ db, auth, siapkerja, attendance, clockIn }).listen(port);
+const app = createApp({ db, auth, siapkerja, attendance, clockIn }).listen(
+  port
+);
 
 console.log(
   `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`

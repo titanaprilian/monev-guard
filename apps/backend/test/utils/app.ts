@@ -56,9 +56,11 @@ export async function buildApp(
     });
   const guard = createGuardService(db);
   const attendance =
-    overrides.attendance ?? createAttendanceService({ guard, magangHub, siapkerja });
+    overrides.attendance ??
+    createAttendanceService({ guard, magangHub, siapkerja });
   const clockIn =
-    overrides.clockIn ?? createClockInService(db, { guard, magangHub, siapkerja });
+    overrides.clockIn ??
+    createClockInService(db, { guard, magangHub, siapkerja });
 
   return createApp({ db, auth, siapkerja, attendance, clockIn });
 }
