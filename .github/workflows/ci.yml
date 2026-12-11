@@ -48,6 +48,9 @@ jobs:
       - name: Format check
         run: bun run format:check
 
+      - name: Lint GitHub Actions workflows
+        uses: docker://rhysd/actionlint:1.7.12
+
       - name: L4 Quality Gate
         run: bun run quality:check
 
@@ -84,6 +87,7 @@ jobs:
       - name: Write coverage summary
         if: always()
         run: |
+          # shellcheck disable=SC2016
           bun -e '
             import { readdirSync, readFileSync, existsSync, appendFileSync } from "node:fs";
             import { join } from "node:path";
