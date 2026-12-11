@@ -25,8 +25,8 @@ const FIELD_LABELS: Record<TextField, string> = {
 };
 
 function parseTextField(field: TextField, raw: unknown): string {
-  const value = typeof raw === 'string' ? raw.trim() : '';
-  if (!value) {
+  const value = typeof raw === 'string' ? raw : '';
+  if (!value.trim()) {
     throw new InvalidLogRotationInputError(
       `${FIELD_LABELS[field]} is required`
     );

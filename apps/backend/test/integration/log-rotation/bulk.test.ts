@@ -105,22 +105,25 @@ describe('/log-rotations/bulk integration', () => {
     expect(listed.map((entry) => entry.position)).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it('accepts snake_case entries, trims them, and returns camelCase fields', async () => {
+  it('accepts snake_case entries and returns camelCase fields', async () => {
     const user = await registerUser(app, { role: 'user' });
+    const activity = `  ${long('Snake activity')}  `;
+    const lesson = ` ${long('Snake lesson')} `;
+    const obstacles = ` ${long('Snake obstacles')} `;
     const res = await bulk(user, [
       {
-        activity_log: `  ${long('Snake activity')}  `,
-        lesson_learned: ` ${long('Snake lesson')} `,
-        obstacles: ` ${long('Snake obstacles')} `,
+        activity_log: activity,
+        lesson_learned: lesson,
+        obstacles,
       },
     ]);
     expect(res.status).toBe(200);
 
     const [created] = entriesFrom(res);
     expect(created).toMatchObject({
-      activityLog: long('Snake activity'),
-      lessonLearned: long('Snake lesson'),
-      obstacles: long('Snake obstacles'),
+      activityLog: activity,
+      lessonLearned: lesson,
+      obstacles,
     });
   });
 

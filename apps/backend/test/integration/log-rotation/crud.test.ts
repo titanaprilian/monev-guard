@@ -70,7 +70,7 @@ describe('/log-rotations integration', () => {
     }
   });
 
-  it('creates trimmed entries appended to the end of the queue', async () => {
+  it('creates entries appended to the end of the queue', async () => {
     const user = await registerUser(app);
     const first = await create(user);
     const second = await create(user);
@@ -112,7 +112,7 @@ describe('/log-rotations integration', () => {
     'rejects %s shorter than the minimum on create and edit with 400',
     async (field) => {
       const user = await registerUser(app);
-      const short = 'a'.repeat(MIN - 1);
+      const short = 'a'.repeat(MIN - 5);
 
       const bad = await create(user, { ...valid, [field]: `  ${short}  ` });
       expect(bad.status).toBe(400);
@@ -135,31 +135,32 @@ describe('/log-rotations integration', () => {
     }
   );
 
-  it('accepts exactly 100 trimmed characters and counts internal whitespace', async () => {
+  it('accepts exactly 100 characters including leading, trailing, and internal whitespace', async () => {
     const user = await registerUser(app);
-    const value = `${'a'.repeat(50)}\n${'b'.repeat(49)}`;
+    const value = `  ${'a'.repeat(48)}\n${'b'.repeat(47)}  `;
 
     const res = await create(user, {
       ...valid,
-      activityLog: `  ${value}  `,
+      activityLog: value,
     });
     expect(res.status).toBe(200);
     expect(value).toHaveLength(MIN);
     expect(res.body).toMatchObject({ data: { activityLog: value } });
   });
 
-  it('edits fields with trimming', async () => {
+  it('edits fields preserving whitespace', async () => {
     const user = await registerUser(app);
     const entry = entryFrom(await create(user));
+    const updatedObstacles = ` ${long('Flaky CI')} `;
     const res = await request(app, {
       method: 'PATCH',
       path: `/log-rotations/${entry.id}`,
       headers: authHeaders(user.accessToken),
-      body: { obstacles: ` ${long('Flaky CI')} ` },
+      body: { obstacles: updatedObstacles },
     });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
-      data: { obstacles: long('Flaky CI') },
+      data: { obstacles: updatedObstacles },
     });
   });
 

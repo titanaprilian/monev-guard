@@ -41,7 +41,7 @@ const validFields = {
 
 describe('log rotation service field length', () => {
   it.each(['activityLog', 'lessonLearned', 'obstacles'] as const)(
-    'rejects %s shorter than 100 trimmed characters on create',
+    'rejects %s shorter than 100 characters on create',
     async (field) => {
       const { db, tx } = fakeDb();
       const service = createLogRotationServiceInternal(db);
@@ -59,14 +59,14 @@ describe('log rotation service field length', () => {
     }
   );
 
-  it('trims before counting and accepts exactly 100 characters with internal whitespace', async () => {
+  it('counts all spaces including leading and trailing toward 100 characters', async () => {
     const { db, inserted } = fakeDb();
     const service = createLogRotationServiceInternal(db);
-    const value = `${'a'.repeat(50)}\n${'b'.repeat(49)}`;
+    const value = `  ${'a'.repeat(48)}\n${'b'.repeat(47)}  `;
 
     const entry = await service.createEntry({
       userId: 'u1',
-      activityLog: `  ${value}  `,
+      activityLog: value,
       lessonLearned: validFields.lessonLearned,
       obstacles: validFields.obstacles,
     });
@@ -74,6 +74,21 @@ describe('log rotation service field length', () => {
     expect(value).toHaveLength(MIN);
     expect(inserted[0]!.activityLog).toBe(value);
     expect(entry.activityLog).toBe(value);
+  });
+
+  it('rejects whitespace-only fields even when 100+ spaces', async () => {
+    const { db, tx } = fakeDb();
+    const service = createLogRotationServiceInternal(db);
+
+    await expect(
+      service.createEntry({
+        userId: 'u1',
+        activityLog: ' '.repeat(MIN),
+        lessonLearned: validFields.lessonLearned,
+        obstacles: validFields.obstacles,
+      })
+    ).rejects.toThrow('activityLog is required');
+    expect(tx.insert).not.toHaveBeenCalled();
   });
 
   it('rejects short field updates before touching the database', async () => {
