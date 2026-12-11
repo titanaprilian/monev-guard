@@ -77,7 +77,7 @@ describe('/log-rotations integration', () => {
 
     expect(first.status).toBe(200);
     expect(first.body).toMatchObject({
-      data: { activityLog: long('Reviewed PRs') },
+      data: { activityLog: valid.activityLog },
     });
     expect(entryFrom(first).position).toBeLessThan(entryFrom(second).position);
 
