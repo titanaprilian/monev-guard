@@ -1,6 +1,6 @@
 import type {
   MagangHubAttendance,
-  MagangHubAttendanceStatus,
+
   MagangHubDailyLog,
   MagangHubHoliday,
   MagangHubPaginationMeta,
@@ -10,12 +10,6 @@ import type {
 
 type JsonRecord = Record<string, unknown>;
 
-const VALID_ATTENDANCE_STATUSES = new Set<MagangHubAttendanceStatus>([
-  'PRESENT',
-  'PERMIT',
-  'SICK',
-  'ABSENT',
-]);
 
 function asRecord(value: unknown): JsonRecord | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -208,17 +202,8 @@ export function normalizeDailyLog(item: unknown): MagangHubDailyLog {
   };
 }
 
-function normalizeAttendanceStatus(
-  value: string | null
-): MagangHubAttendanceStatus {
-  const upper = value?.toUpperCase();
-  if (
-    upper &&
-    VALID_ATTENDANCE_STATUSES.has(upper as MagangHubAttendanceStatus)
-  ) {
-    return upper as MagangHubAttendanceStatus;
-  }
-  return 'ABSENT';
+function normalizeAttendanceStatus(value: string | null): string {
+  return value ?? 'ABSENT';
 }
 
 export function normalizeAttendance(item: unknown): MagangHubAttendance {
@@ -245,6 +230,12 @@ export function normalizeAttendance(item: unknown): MagangHubAttendance {
       'checkOutTime',
       'clock_out',
     ]),
+    createdAt: pickString(record, ['created_at', 'createdAt']),
+    approvalStatus: pickString(record, ['approval_status', 'approvalStatus']),
+    reviewedAt: pickString(record, ['reviewed_at', 'reviewedAt']),
+    leaveReason: pickString(record, ['leave_reason', 'leaveReason']),
+    latitude: pickNumber(record, ['latitude']),
+    longitude: pickNumber(record, ['longitude']),
     notes: pickString(record, ['notes', 'note', 'catatan', 'keterangan']),
     dailyLog: nestedLog ? normalizeDailyLog(nestedLog) : null,
   };
