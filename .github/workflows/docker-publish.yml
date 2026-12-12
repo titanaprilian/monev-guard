@@ -32,7 +32,7 @@ jobs:
             build-args: 'VITE_API_URL=${{ vars.VITE_API_URL }}'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate web release configuration
         if: matrix.image == 'web'
