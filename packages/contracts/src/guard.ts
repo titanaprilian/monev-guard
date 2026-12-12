@@ -10,7 +10,9 @@ export const WEEKDAYS = [
 
 export type Weekday = (typeof WEEKDAYS)[number];
 
-export const DEFAULT_CLOCK_IN_TIME = '08:00';
+export const AUTO_CLOCK_IN_WINDOW = { from: '17:00', to: '23:00' } as const;
+
+export const DEFAULT_CLOCK_IN_TIME = AUTO_CLOCK_IN_WINDOW.from;
 
 export const DEFAULT_OFF_DAYS: readonly Weekday[] = ['saturday', 'sunday'];
 

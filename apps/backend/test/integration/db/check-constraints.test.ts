@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { refreshTokens, users } from '@repo/db';
+import { clockInLogs, refreshTokens, users } from '@repo/db';
 import { db } from '../../utils/db';
 
 function getPgErrorCode(error: unknown): string | undefined {
@@ -89,6 +89,46 @@ describe('PostgreSQL CHECK constraints', () => {
     }
     expect(invalidRoleError).toBeDefined();
     expect(getPgErrorCode(invalidRoleError)).toBe('23514');
+  });
+
+  it('allows auto clock-in logs and rejects unknown modes', async () => {
+    const now = new Date('2026-01-01T00:00:00.000Z');
+    await db.insert(users).values({
+      id: 'user-clock-in-mode',
+      name: 'Clock In Owner',
+      email: 'clock-in-mode@example.com',
+      passwordHash: 'hash',
+      createdAt: now,
+    });
+
+    await expect(
+      db.insert(clockInLogs).values({
+        id: 'log-auto',
+        userId: 'user-clock-in-mode',
+        date: '2026-01-01',
+        mode: 'auto',
+        outcome: 'succeeded',
+        reason: null,
+        createdAt: now,
+      })
+    ).resolves.toBeDefined();
+
+    let insertError: unknown;
+    try {
+      await db.insert(clockInLogs).values({
+        id: 'log-bogus',
+        userId: 'user-clock-in-mode',
+        date: '2026-01-01',
+        mode: 'bogus',
+        outcome: 'succeeded',
+        reason: null,
+        createdAt: now,
+      });
+    } catch (error) {
+      insertError = error;
+    }
+    expect(insertError).toBeDefined();
+    expect(getPgErrorCode(insertError)).toBe('23514');
   });
 
   it('allows refresh_tokens with expires_at > created_at and rejects expires_at <= created_at', async () => {

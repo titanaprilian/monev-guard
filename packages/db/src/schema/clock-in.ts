@@ -36,7 +36,7 @@ export const clockInLogs = pgTable(
     ),
     check(
       'clock_in_logs_mode_valid',
-      sql`${table.mode} IN ('manual', 'override')`
+      sql`${table.mode} IN ('manual', 'override', 'auto')`
     ),
     check(
       'clock_in_logs_outcome_valid',

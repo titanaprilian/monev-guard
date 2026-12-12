@@ -5,8 +5,12 @@ import {
   ClockInInvalidInputError,
   ClockInQueueEntryNotFoundError,
   ClockInUpstreamError,
+  InvalidSiapkerjaCredentialsError,
   SiapkerjaNotConnectedError,
+  SiapkerjaUpstreamError,
   MagangHubApiError,
+  type AutoClockInResult,
+  type AutoClockInRunner,
   type ClockInDryRunResult,
   type ClockInExecutionInput,
   type ClockInExecutionResult,
@@ -14,6 +18,7 @@ import {
   type ClockInLogEntry,
   type ClockInMode,
   type ClockInOutcome,
+  type ClockInReason,
   type ClockInService,
   type GuardConfig,
   type LogRotationEntry,
@@ -66,23 +71,30 @@ type RemoteEvaluation =
       guard: ClockInGuardEvaluation;
       attendanceId: null;
       holidayWarning: null;
+    }
+  | {
+      date: string;
+      status: 'not_connected';
+      guard: ClockInGuardEvaluation;
+      attendanceId: null;
+      holidayWarning: null;
     };
 
 type ReadyEvaluation = Extract<RemoteEvaluation, { status: 'ready' }>;
 
-type ClockInExecutionPlan =
+type ClockInDecision =
   | {
-      status: 'skip';
-      date: string;
-      reason: string;
-      monevAttendanceId: string | null;
-    }
-  | {
-      status: 'submit';
+      kind: 'submit';
       remote: ReadyEvaluation;
       location: string;
       latitude: number;
       longitude: number;
+    }
+  | {
+      kind: 'settle';
+      date: string;
+      reason: ClockInReason;
+      monevAttendanceId: string | null;
     };
 
 type AuditInput = {
@@ -90,10 +102,29 @@ type AuditInput = {
   date: string;
   mode: ClockInMode;
   outcome: ClockInOutcome;
-  reason: string | null;
+  reason: ClockInReason | null;
   logRotationEntryId: string | null;
   monevAttendanceId: string | null;
 };
+
+const MANUAL_SKIPPED_REASONS: readonly ClockInReason[] = [
+  'already_clocked_in',
+  'off_day',
+  'national_holiday',
+  'monev_not_configured',
+  'queue_empty',
+  'location_missing',
+];
+
+const SKIPPED_REASONS: Record<ClockInMode, readonly ClockInReason[]> = {
+  manual: MANUAL_SKIPPED_REASONS,
+  override: MANUAL_SKIPPED_REASONS,
+  auto: ['already_clocked_in', 'off_day', 'national_holiday'],
+};
+
+function outcomeFor(mode: ClockInMode, reason: ClockInReason): ClockInOutcome {
+  return SKIPPED_REASONS[mode].includes(reason) ? 'skipped' : 'failed';
+}
 
 function jakartaDateNow(): string {
   const values = Object.fromEntries(
@@ -154,7 +185,9 @@ function evaluateGuard(input: {
 }
 
 function parseMode(value: string): ClockInMode {
-  if (value === 'manual' || value === 'override') return value;
+  if (value === 'manual' || value === 'override' || value === 'auto') {
+    return value;
+  }
   throw new Error(`Unexpected clock-in mode in database: ${value}`);
 }
 
@@ -184,7 +217,12 @@ function resolveDryRunState(input: {
   config: GuardConfig;
   queuedEntries: LogRotationEntry[];
 }): ClockInDryRunResult['state'] {
-  if (input.remote.status === 'unconfigured') return 'unconfigured';
+  if (
+    input.remote.status === 'unconfigured' ||
+    input.remote.status === 'not_connected'
+  ) {
+    return 'unconfigured';
+  }
   if (input.remote.attendanceId) return 'already_clocked_in';
   if (input.remote.guard.status === 'blocked') return 'guarded';
   if (
@@ -201,7 +239,10 @@ function resolveDryRunState(input: {
 export function createClockInServiceInternal<
   THKT extends PgQueryResultHKT,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
->(db: PgDatabase<THKT, TSchema>, deps: ClockInServiceDeps): ClockInService {
+>(
+  db: PgDatabase<THKT, TSchema>,
+  deps: ClockInServiceDeps
+): ClockInService & AutoClockInRunner {
   async function evaluateToday(
     userId: string,
     config: GuardConfig
@@ -259,6 +300,7 @@ export function createClockInServiceInternal<
           };
         } catch (error) {
           if (error instanceof ClockInUpstreamError) throw error;
+          if (error instanceof InvalidSiapkerjaCredentialsError) throw error;
           throw new ClockInUpstreamError(undefined, { cause: error });
         }
       });
@@ -266,19 +308,23 @@ export function createClockInServiceInternal<
       if (error instanceof SiapkerjaNotConnectedError) {
         return {
           date: jakartaDateNow(),
-          status: 'unconfigured',
+          status: 'not_connected',
           guard: { status: 'allowed' },
           attendanceId: null,
           holidayWarning: null,
         };
       }
+      if (error instanceof InvalidSiapkerjaCredentialsError) throw error;
       if (error instanceof ClockInUpstreamError) throw error;
       throw new ClockInUpstreamError(undefined, { cause: error });
     }
   }
 
-  async function queuedEntries(userId: string): Promise<LogRotationEntry[]> {
-    const rows = await db
+  async function queuedEntries(
+    tx: typeof db,
+    userId: string
+  ): Promise<LogRotationEntry[]> {
+    const rows = await tx
       .select({
         id: logRotationEntries.id,
         activityLog: logRotationEntries.activityLog,
@@ -309,6 +355,49 @@ export function createClockInServiceInternal<
     const selected = entries.find((entry) => entry.id === selectedEntryId);
     if (!selected) throw new ClockInQueueEntryNotFoundError();
     return selected;
+  }
+
+  async function submitAttendance(
+    input: {
+      remote: ReadyEvaluation;
+      location: string;
+      latitude: number;
+      longitude: number;
+    },
+    entry: LogRotationEntry
+  ) {
+    return deps.magangHub.submitAttendanceWithDailyLog(
+      input.remote.accessToken,
+      {
+        date: input.remote.date,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        location: input.location,
+        activityLog: entry.activityLog,
+        lessonLearned: entry.lessonLearned,
+        obstacles: entry.obstacles,
+      }
+    );
+  }
+
+  async function consumeQueueEntry(
+    tx: typeof db,
+    userId: string,
+    entryId: string
+  ): Promise<void> {
+    const now = new Date();
+    const [usedEntry] = await tx
+      .update(logRotationEntries)
+      .set({ used: true, usedAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(logRotationEntries.id, entryId),
+          eq(logRotationEntries.userId, userId),
+          eq(logRotationEntries.used, false)
+        )
+      )
+      .returning({ id: logRotationEntries.id });
+    if (!usedEntry) throw new ClockInQueueEntryNotFoundError();
   }
 
   function makeDryRun(input: {
@@ -352,21 +441,39 @@ export function createClockInServiceInternal<
     return { outcome: log.outcome, log };
   }
 
-  async function recordSkipped(
+  async function recordSettlement(
     tx: typeof db,
-    input: Omit<AuditInput, 'outcome'>
+    input: {
+      userId: string;
+      date: string;
+      mode: ClockInMode;
+      reason: ClockInReason;
+      monevAttendanceId: string | null;
+      logRotationEntryId?: string | null;
+    }
   ): Promise<ClockInExecutionResult> {
-    return writeAudit(tx, { ...input, outcome: 'skipped' });
+    return writeAudit(tx, {
+      userId: input.userId,
+      date: input.date,
+      mode: input.mode,
+      outcome: outcomeFor(input.mode, input.reason),
+      reason: input.reason,
+      logRotationEntryId: input.logRotationEntryId ?? null,
+      monevAttendanceId: input.monevAttendanceId,
+    });
   }
 
-  function executionPlan(input: {
+  function decide(input: {
     remote: RemoteEvaluation;
     config: GuardConfig;
     force: boolean;
-  }): ClockInExecutionPlan {
-    if (input.remote.status === 'unconfigured') {
+  }): ClockInDecision {
+    if (
+      input.remote.status === 'unconfigured' ||
+      input.remote.status === 'not_connected'
+    ) {
       return {
-        status: 'skip',
+        kind: 'settle',
         date: input.remote.date,
         reason: 'monev_not_configured',
         monevAttendanceId: null,
@@ -374,7 +481,7 @@ export function createClockInServiceInternal<
     }
     if (input.remote.attendanceId) {
       return {
-        status: 'skip',
+        kind: 'settle',
         date: input.remote.date,
         reason: 'already_clocked_in',
         monevAttendanceId: input.remote.attendanceId,
@@ -382,7 +489,7 @@ export function createClockInServiceInternal<
     }
     if (input.remote.guard.status === 'blocked' && !input.force) {
       return {
-        status: 'skip',
+        kind: 'settle',
         date: input.remote.date,
         reason: input.remote.guard.reason,
         monevAttendanceId: null,
@@ -391,14 +498,14 @@ export function createClockInServiceInternal<
     const { location, latitude, longitude } = input.config;
     if (!location || latitude === null || longitude === null) {
       return {
-        status: 'skip',
+        kind: 'settle',
         date: input.remote.date,
-        reason: 'location_not_configured',
+        reason: 'location_missing',
         monevAttendanceId: null,
       };
     }
     return {
-      status: 'submit',
+      kind: 'submit',
       remote: input.remote,
       location,
       latitude,
@@ -416,67 +523,57 @@ export function createClockInServiceInternal<
     let remote: RemoteEvaluation;
     try {
       remote = await evaluateToday(userId, config);
-    } catch {
+    } catch (error) {
       return writeAudit(tx, {
         userId,
         date: jakartaDateNow(),
         mode,
         outcome: 'failed',
-        reason: 'monev_unavailable',
+        reason:
+          error instanceof InvalidSiapkerjaCredentialsError
+            ? 'siapkerja_auth_failed'
+            : 'monev_unavailable',
         logRotationEntryId: null,
         monevAttendanceId: null,
       });
     }
 
-    const plan = executionPlan({
+    const decision = decide({
       remote,
       config,
       force: input.force ?? false,
     });
-    if (plan.status === 'skip') {
-      return recordSkipped(tx, {
+    if (decision.kind === 'settle') {
+      return recordSettlement(tx, {
         userId,
-        date: plan.date,
+        date: decision.date,
         mode,
-        reason: plan.reason,
-        logRotationEntryId: null,
-        monevAttendanceId: plan.monevAttendanceId,
+        reason: decision.reason,
+        monevAttendanceId: decision.monevAttendanceId,
       });
     }
 
-    const entries = await queuedEntries(userId);
+    const entries = await queuedEntries(tx, userId);
     const selected = selectQueueEntry(entries, input.logRotationEntryId);
     if (!selected) {
-      return recordSkipped(tx, {
+      return recordSettlement(tx, {
         userId,
-        date: plan.remote.date,
+        date: decision.remote.date,
         mode,
-        reason: 'log_rotation_queue_empty',
-        logRotationEntryId: null,
+        reason: 'queue_empty',
         monevAttendanceId: null,
       });
     }
 
     let attendance;
     try {
-      attendance = await deps.magangHub.submitAttendanceWithDailyLog(
-        plan.remote.accessToken,
-        {
-          date: plan.remote.date,
-          latitude: plan.latitude,
-          longitude: plan.longitude,
-          location: plan.location,
-          activityLog: selected.activityLog,
-          lessonLearned: selected.lessonLearned,
-          obstacles: selected.obstacles,
-        }
-      );
+      attendance = await submitAttendance(decision, selected);
     } catch (error) {
       const conflict =
         error instanceof MagangHubApiError && error.statusCode === 409;
       return writeAudit(tx, {
         userId,
-        date: plan.remote.date,
+        date: decision.remote.date,
         mode,
         outcome: conflict ? 'skipped' : 'failed',
         reason: conflict ? 'already_clocked_in' : 'submission_failed',
@@ -485,23 +582,11 @@ export function createClockInServiceInternal<
       });
     }
 
-    const now = new Date();
-    const [usedEntry] = await tx
-      .update(logRotationEntries)
-      .set({ used: true, usedAt: now, updatedAt: now })
-      .where(
-        and(
-          eq(logRotationEntries.id, selected.id),
-          eq(logRotationEntries.userId, userId),
-          eq(logRotationEntries.used, false)
-        )
-      )
-      .returning({ id: logRotationEntries.id });
-    if (!usedEntry) throw new ClockInQueueEntryNotFoundError();
+    await consumeQueueEntry(tx, userId, selected.id);
 
     return writeAudit(tx, {
       userId,
-      date: plan.remote.date,
+      date: decision.remote.date,
       mode,
       outcome: 'succeeded',
       reason: null,
@@ -510,14 +595,135 @@ export function createClockInServiceInternal<
     });
   }
 
+  async function recordAutoSettlement(
+    tx: typeof db,
+    input: {
+      userId: string;
+      date: string;
+      reason: ClockInReason;
+      monevAttendanceId: string | null;
+    }
+  ): Promise<AutoClockInResult> {
+    const result = await recordSettlement(tx, { ...input, mode: 'auto' });
+    return { kind: 'logged', outcome: result.outcome, log: result.log };
+  }
+
+  async function executeAutoLocked(
+    tx: typeof db,
+    userId: string
+  ): Promise<AutoClockInResult> {
+    const config = await deps.guard.getConfig(userId);
+    let remote: RemoteEvaluation;
+    try {
+      remote = await evaluateToday(userId, config);
+    } catch (error) {
+      if (error instanceof InvalidSiapkerjaCredentialsError) {
+        return recordAutoSettlement(tx, {
+          userId,
+          date: jakartaDateNow(),
+          reason: 'siapkerja_auth_failed',
+          monevAttendanceId: null,
+        });
+      }
+      return {
+        kind: 'retry',
+        reason: 'monev_unavailable',
+        date: jakartaDateNow(),
+      };
+    }
+
+    if (remote.status === 'not_connected') {
+      return recordAutoSettlement(tx, {
+        userId,
+        date: remote.date,
+        reason: 'siapkerja_not_connected',
+        monevAttendanceId: null,
+      });
+    }
+
+    const decision = decide({ remote, config, force: false });
+    if (decision.kind === 'settle') {
+      return recordAutoSettlement(tx, {
+        userId,
+        date: decision.date,
+        reason: decision.reason,
+        monevAttendanceId: decision.monevAttendanceId,
+      });
+    }
+
+    const entries = await queuedEntries(tx, userId);
+    const selected = selectQueueEntry(entries);
+    if (!selected) {
+      return recordAutoSettlement(tx, {
+        userId,
+        date: decision.remote.date,
+        reason: 'queue_empty',
+        monevAttendanceId: null,
+      });
+    }
+
+    let attendance;
+    try {
+      attendance = await submitAttendance(decision, selected);
+    } catch (error) {
+      if (error instanceof MagangHubApiError && error.statusCode === 409) {
+        return recordAutoSettlement(tx, {
+          userId,
+          date: decision.remote.date,
+          reason: 'already_clocked_in',
+          monevAttendanceId: null,
+        });
+      }
+      const transient =
+        error instanceof MagangHubApiError
+          ? error.statusCode === undefined || error.statusCode >= 500
+          : error instanceof ClockInUpstreamError ||
+            error instanceof SiapkerjaUpstreamError;
+      if (transient) {
+        return {
+          kind: 'retry',
+          reason: 'submission_failed',
+          date: decision.remote.date,
+        };
+      }
+      return recordAutoSettlement(tx, {
+        userId,
+        date: decision.remote.date,
+        reason: 'submission_failed',
+        monevAttendanceId: null,
+      });
+    }
+
+    await consumeQueueEntry(tx, userId, selected.id);
+
+    const result = await writeAudit(tx, {
+      userId,
+      date: decision.remote.date,
+      mode: 'auto',
+      outcome: 'succeeded',
+      reason: null,
+      logRotationEntryId: selected.id,
+      monevAttendanceId: attendance.id,
+    });
+    return { kind: 'logged', outcome: result.outcome, log: result.log };
+  }
+
   return {
     async dryRun(userId, logRotationEntryId) {
       const config = await deps.guard.getConfig(userId);
-      const remote = await evaluateToday(userId, config);
+      let remote: RemoteEvaluation;
+      try {
+        remote = await evaluateToday(userId, config);
+      } catch (error) {
+        if (error instanceof InvalidSiapkerjaCredentialsError) {
+          throw new ClockInUpstreamError(undefined, { cause: error });
+        }
+        throw error;
+      }
       return makeDryRun({
         remote,
         config,
-        entries: await queuedEntries(userId),
+        entries: await queuedEntries(db, userId),
         selectedEntryId: logRotationEntryId,
       });
     },
@@ -536,6 +742,15 @@ export function createClockInServiceInternal<
           sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`
         );
         return executeLocked(tx, userId, input);
+      });
+    },
+
+    async run(userId) {
+      return db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`
+        );
+        return executeAutoLocked(tx, userId);
       });
     },
 

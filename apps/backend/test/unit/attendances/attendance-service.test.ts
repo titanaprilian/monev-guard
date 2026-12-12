@@ -48,7 +48,7 @@ const HOLIDAY: MagangHubHoliday = {
 
 const GUARD_CONFIG: GuardConfig = {
   autoAbsen: false,
-  clockInTime: '08:15',
+  clockInTime: '17:15',
   offDays: ['saturday', 'sunday'],
   skipNationalHolidays: false,
   location: null,
@@ -197,7 +197,7 @@ describe('attendance service', () => {
     await expect(service.getTodayStatus('user-1')).resolves.toEqual({
       status: 'not_yet_absent',
       date: TODAY,
-      clockInTime: '08:15',
+      clockInTime: '17:15',
     });
     expect(listAllHolidays).not.toHaveBeenCalled();
   });

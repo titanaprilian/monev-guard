@@ -39,7 +39,7 @@ function createService(): AttendanceService {
     getTodayStatus: vi.fn().mockResolvedValue({
       status: 'not_yet_absent',
       date: '2026-12-11',
-      clockInTime: '08:00',
+      clockInTime: '17:00',
     }),
     listRange: vi.fn().mockResolvedValue([]),
   };
@@ -64,7 +64,7 @@ describe('attendance routes', () => {
       data: {
         status: 'not_yet_absent',
         date: '2026-12-11',
-        clockInTime: '08:00',
+        clockInTime: '17:00',
       },
     });
     expect(attendanceService.getTodayStatus).toHaveBeenCalledWith(USER.id);

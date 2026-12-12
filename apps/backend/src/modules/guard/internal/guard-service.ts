@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
+  AUTO_CLOCK_IN_WINDOW,
   DEFAULT_CLOCK_IN_TIME,
   DEFAULT_OFF_DAYS,
   GuardRequiresSiapkerjaError,
@@ -39,6 +40,14 @@ function parseClockInTime(value: unknown): string {
   if (!CLOCK_IN_TIME_PATTERN.test(clockInTime)) {
     throw new InvalidGuardInputError(
       'clock-in time must be HH:MM in 24-hour format'
+    );
+  }
+  if (
+    clockInTime < AUTO_CLOCK_IN_WINDOW.from ||
+    clockInTime > AUTO_CLOCK_IN_WINDOW.to
+  ) {
+    throw new InvalidGuardInputError(
+      `clock-in time must be between ${AUTO_CLOCK_IN_WINDOW.from} and ${AUTO_CLOCK_IN_WINDOW.to}`
     );
   }
   return clockInTime;

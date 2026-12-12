@@ -93,7 +93,8 @@ export function ClockInExecutionHistory(props: ClockInExecutionHistoryProps) {
             Recent execution logs
           </h2>
           <p className="mt-1 text-xs text-muted">
-            A record of today’s manual submissions and guard skips.
+            A record of today’s manual submissions, automatic runs, and guard
+            skips.
           </p>
         </div>
         <Button

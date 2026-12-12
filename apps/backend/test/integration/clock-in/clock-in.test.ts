@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import {
   MagangHubApiError,
+  type AutoClockInRunner,
   type ClockInService,
   type GuardConfig,
   type MagangHubAttendance,
@@ -29,7 +30,7 @@ const ATTENDANCE: MagangHubAttendance = {
 };
 const CONFIG: GuardConfig = {
   autoAbsen: false,
-  clockInTime: '08:00',
+  clockInTime: '17:00',
   offDays: ['saturday', 'sunday'],
   skipNationalHolidays: false,
   location: 'Office Jakarta',
@@ -83,7 +84,7 @@ function createClockInHarness(
       })
     ),
   } as SiapkerjaMonevAccessProvider;
-  const service: ClockInService = createClockInService(db, {
+  const service: ClockInService & AutoClockInRunner = createClockInService(db, {
     guard: { getConfig: vi.fn().mockResolvedValue(input.config ?? CONFIG) },
     magangHub,
     siapkerja,
@@ -260,6 +261,44 @@ describe('clock-in endpoints', () => {
       expect(await auditRows(user.user.id)).toHaveLength(1);
     }
   );
+
+  it('runs the auto clock-in for a user and exposes its auto row from the logs endpoint', async () => {
+    const { app, service } = await createTestApp();
+    const user = await registerUser(app);
+    await addQueueEntry(user.user.id);
+
+    const result = await service.run(user.user.id);
+
+    expect(result).toMatchObject({
+      kind: 'logged',
+      outcome: 'succeeded',
+      log: {
+        mode: 'auto',
+        outcome: 'succeeded',
+        reason: null,
+        logRotationEntryId: 'entry-1',
+        monevAttendanceId: ATTENDANCE.id,
+      },
+    });
+    expect((await queueEntry(user.user.id))?.used).toBe(true);
+
+    const logs = await request(app, {
+      path: '/clock-in/logs',
+      headers: authHeaders(user.accessToken),
+    });
+    expect(logs.status).toBe(200);
+    expect(logs.body).toMatchObject({
+      data: [
+        {
+          mode: 'auto',
+          outcome: 'succeeded',
+          reason: null,
+          logRotationEntryId: 'entry-1',
+          monevAttendanceId: ATTENDANCE.id,
+        },
+      ],
+    });
+  });
 
   it('does not submit twice when two requests race for the same user and day', async () => {
     const { app, submitAttendanceWithDailyLog } = await createTestApp();

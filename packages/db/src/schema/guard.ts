@@ -19,7 +19,7 @@ export const guardConfigs = pgTable(
         onUpdate: 'no action',
       }),
     autoAbsen: boolean('auto_absen').notNull().default(false),
-    clockInTime: text('clock_in_time').notNull().default('08:00'),
+    clockInTime: text('clock_in_time').notNull().default('17:00'),
     offDays: text('off_days')
       .array()
       .notNull()
@@ -37,6 +37,10 @@ export const guardConfigs = pgTable(
     check(
       'guard_configs_clock_in_time_format',
       sql`${table.clockInTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`
+    ),
+    check(
+      'guard_configs_clock_in_time_window',
+      sql`${table.clockInTime}::time BETWEEN '17:00'::time AND '23:00'::time`
     ),
     check(
       'guard_configs_off_days_valid',

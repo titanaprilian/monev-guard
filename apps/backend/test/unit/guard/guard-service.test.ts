@@ -24,7 +24,7 @@ function baseInput(
 ): UpdateGuardConfigInput {
   return {
     autoAbsen: false,
-    clockInTime: '08:00',
+    clockInTime: '17:00',
     offDays: ['saturday', 'sunday'],
     skipNationalHolidays: true,
     ...overrides,
@@ -34,7 +34,7 @@ function baseInput(
 const ROW: GuardConfigRow = {
   userId: 'u-1',
   autoAbsen: false,
-  clockInTime: '07:30',
+  clockInTime: '17:30',
   offDays: ['friday'],
   skipNationalHolidays: false,
   location: null,
@@ -45,7 +45,7 @@ const ROW: GuardConfigRow = {
 };
 
 describe('GuardService (unit)', () => {
-  it.each(['', '8:00', '24:00', '12:60', '08:00:00', '0800'])(
+  it.each(['', '8:00', '24:00', '12:60', '08:00:00', '0800', '16:59', '23:01'])(
     'rejects invalid clock-in time %s before touching the database',
     async (clockInTime) => {
       const service = createGuardService({} as unknown as DbClient);
@@ -105,7 +105,7 @@ describe('GuardService (unit)', () => {
 
     await expect(service.getConfig('u-1')).resolves.toEqual({
       autoAbsen: false,
-      clockInTime: '08:00',
+      clockInTime: '17:00',
       offDays: ['saturday', 'sunday'],
       skipNationalHolidays: true,
       location: null,
@@ -124,7 +124,7 @@ describe('GuardService (unit)', () => {
     const service = createGuardService({ select } as unknown as DbClient);
 
     await expect(service.getConfig('u-1')).resolves.toMatchObject({
-      clockInTime: '07:30',
+      clockInTime: '17:30',
       offDays: ['friday'],
       skipNationalHolidays: false,
       location: 'Jl. Jenderal Sudirman 1, Jakarta',
@@ -169,7 +169,7 @@ describe('GuardService (unit)', () => {
       {
         ...ROW,
         autoAbsen: true,
-        clockInTime: '07:30',
+        clockInTime: '17:30',
         offDays: ['monday'],
         location: null,
         latitude: -6.2,
@@ -188,7 +188,7 @@ describe('GuardService (unit)', () => {
       'u-1',
       baseInput({
         autoAbsen: true,
-        clockInTime: '07:30',
+        clockInTime: '17:30',
         offDays: ['monday'],
         location: '   ',
         latitude: -6.2,
@@ -200,7 +200,7 @@ describe('GuardService (unit)', () => {
       expect.objectContaining({
         userId: 'u-1',
         autoAbsen: true,
-        clockInTime: '07:30',
+        clockInTime: '17:30',
         offDays: ['monday'],
         location: null,
         latitude: -6.2,
