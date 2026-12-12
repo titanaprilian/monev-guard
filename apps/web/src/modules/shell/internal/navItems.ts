@@ -1,7 +1,6 @@
 import {
   BookMarked,
   CalendarDays,
-  FileText,
   LayoutGrid,
   ShieldCheck,
   UserCog,
@@ -12,13 +11,7 @@ import { hasRole, type User, type UserRole } from '@repo/contracts';
 import { cn } from '@/lib/utils';
 
 export type NavRoute =
-  | '/'
-  | '/form'
-  | '/profile'
-  | '/users'
-  | '/log-rotations'
-  | '/guard'
-  | '/attendances';
+  '/' | '/profile' | '/users' | '/log-rotations' | '/guard' | '/attendances';
 
 export interface NavItem {
   label: string;
@@ -29,7 +22,6 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Overview', to: '/', icon: LayoutGrid },
-  { label: 'Form Pattern', to: '/form', icon: FileText },
   {
     label: 'User Management',
     to: '/users',
