@@ -171,7 +171,9 @@ function nonCheckConstraintsBefore(
   const latest = entries
     .flatMap((name) => {
       const match = SNAPSHOT_FILE_RE.exec(name);
-      return match ? [{ name, index: Number.parseInt(match[1] ?? '', 10) }] : [];
+      return match
+        ? [{ name, index: Number.parseInt(match[1] ?? '', 10) }]
+        : [];
     })
     .filter(({ index }) => index < beforeIndex)
     .sort((left, right) => right.index - left.index)[0];
