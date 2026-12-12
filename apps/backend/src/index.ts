@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { createDbClient, MIGRATIONS_FOLDER } from '@repo/db';
 import { createApp } from './app';
@@ -13,10 +15,17 @@ if (!encryptionSecret) {
   throw new Error('ENCRYPTION_SECRET is required');
 }
 
+const bundledMigrationsFolder = fileURLToPath(
+  new URL('./drizzle', import.meta.url)
+);
+const migrationsFolder =
+  process.env.DRIZZLE_MIGRATIONS_FOLDER ??
+  (existsSync(bundledMigrationsFolder)
+    ? bundledMigrationsFolder
+    : MIGRATIONS_FOLDER);
+
 const db = createDbClient(process.env.DATABASE_URL);
-await migrate(db, {
-  migrationsFolder: process.env.DRIZZLE_MIGRATIONS_FOLDER ?? MIGRATIONS_FOLDER,
-});
+await migrate(db, { migrationsFolder });
 const auth = createAuthenticationService(db);
 
 const magangHub = createMagangHubClient();
