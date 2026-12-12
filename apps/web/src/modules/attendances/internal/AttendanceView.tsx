@@ -320,7 +320,7 @@ export function AttendanceView() {
               {WEEKDAY_LABELS.map((label) => (
                 <div
                   key={label}
-                  className="py-2 text-center text-[10px] mono uppercase text-muted"
+                  className="py-2 text-center text-xs mono uppercase text-muted"
                 >
                   {label}
                 </div>
@@ -355,12 +355,12 @@ export function AttendanceView() {
                           className={`h-2 w-2 rounded-full ${attendanceTone(record.status)}`}
                           aria-hidden="true"
                         />
-                        <span className="text-[9px] mono text-muted">
+                        <span className="text-xs mono text-muted">
                           {attendanceAbbreviation(record.status)}
                         </span>
                         {approval && (
                           <span
-                            className="text-[9px] mono text-primary"
+                            className="text-xs mono text-primary"
                             title={`Approval: ${approval}`}
                           >
                             {approval === 'APPROVED'
@@ -374,7 +374,7 @@ export function AttendanceView() {
                 );
               })}
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-muted">
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               <span>Dots show attendance status.</span>
               <span>Short labels show status and approval.</span>
             </div>

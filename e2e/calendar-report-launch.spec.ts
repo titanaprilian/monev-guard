@@ -204,14 +204,6 @@ async function expectCalendarLabelsAtLeast12px(page: Page): Promise<void> {
     ({ fontSize }) => !(Number.parseFloat(fontSize) >= 12)
   );
 
-  if (belowRamp.length > 0) {
-    test.fail(
-      true,
-      `Pending UI follow-up #64: calendar labels below 12px: ${belowRamp
-        .map(({ name, fontSize }) => `${name}=${fontSize}`)
-        .join(', ')}`
-    );
-  }
   expect(belowRamp).toEqual([]);
 }
 
