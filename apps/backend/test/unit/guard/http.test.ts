@@ -42,7 +42,7 @@ function makeMockDbForGuard(
 
 const CONFIG: GuardConfig = {
   autoAbsen: false,
-  clockInTime: '08:00',
+  clockInTime: '17:00',
   offDays: ['saturday', 'sunday'],
   skipNationalHolidays: true,
   location: null,
@@ -146,7 +146,7 @@ describe('guardRoutes HTTP adapter (unit)', () => {
         },
         body: JSON.stringify({
           autoAbsen: true,
-          clockInTime: '07:15',
+          clockInTime: '17:15',
           offDays: ['monday', 'friday'],
           skipNationalHolidays: false,
           location: '  Site A  ',
@@ -159,7 +159,7 @@ describe('guardRoutes HTTP adapter (unit)', () => {
     expect(res.status).toBe(200);
     expect(service.updateConfig).toHaveBeenCalledWith('u-regular', {
       autoAbsen: true,
-      clockInTime: '07:15',
+      clockInTime: '17:15',
       offDays: ['monday', 'friday'],
       skipNationalHolidays: false,
       location: '  Site A  ',

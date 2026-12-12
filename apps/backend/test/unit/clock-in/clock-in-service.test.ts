@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ClockInUpstreamError,
+  InvalidSiapkerjaCredentialsError,
   MagangHubApiError,
+  SiapkerjaNotConnectedError,
   type GuardConfig,
 } from '@repo/contracts';
 import {
@@ -18,7 +20,7 @@ import type { SiapkerjaMonevAccessProvider } from '../../../src/modules/siapkerj
 const TODAY = '2026-12-11';
 const CONFIG: GuardConfig = {
   autoAbsen: false,
-  clockInTime: '08:00',
+  clockInTime: '17:00',
   offDays: ['saturday', 'sunday'],
   skipNationalHolidays: true,
   location: 'Office Jakarta',
@@ -48,6 +50,7 @@ function createHarness(input: {
   submitError?: Error;
   existingAttendance?: boolean;
   accessKind?: 'ready' | 'unconfigured';
+  accessError?: Error;
   systemDate?: string;
 }) {
   const entries = (input.entries ?? [QUEUED_ENTRY]).map((entry) => ({
@@ -66,8 +69,23 @@ function createHarness(input: {
   const transaction = vi.fn(async (run: (tx: unknown) => Promise<unknown>) =>
     run(tx)
   );
+  const select = () => ({
+    from: (table: unknown) => ({
+      where: () => ({
+        orderBy: () =>
+          query(
+            table === logRotationEntries
+              ? entries.filter((entry) => !entry.used)
+              : table === clockInLogs
+                ? logs
+                : []
+          ),
+      }),
+    }),
+  });
   const tx = {
     execute: vi.fn().mockResolvedValue(undefined),
+    select,
     insert: vi.fn((table: unknown) => ({
       values: (value: Record<string, unknown>) => ({
         returning: async () => {
@@ -94,20 +112,7 @@ function createHarness(input: {
     })),
   };
   const db = {
-    select: () => ({
-      from: (table: unknown) => ({
-        where: () => ({
-          orderBy: () =>
-            query(
-              table === logRotationEntries
-                ? entries.filter((entry) => !entry.used)
-                : table === clockInLogs
-                  ? logs
-                  : []
-            ),
-        }),
-      }),
-    }),
+    select,
     transaction,
   } as unknown as DbClient;
   const guard = {
@@ -140,8 +145,9 @@ function createHarness(input: {
     | 'submitAttendanceWithDailyLog'
   >;
   const siapkerja = {
-    withMonevAccess: vi.fn(async (_userId, run) =>
-      run(
+    withMonevAccess: vi.fn(async (_userId, run) => {
+      if (input.accessError) throw input.accessError;
+      return run(
         input.accessKind === 'unconfigured'
           ? { kind: 'unconfigured' }
           : {
@@ -149,8 +155,8 @@ function createHarness(input: {
               accessToken: 'short-lived-token',
               participantId: 'participant-1',
             }
-      )
-    ),
+      );
+    }),
   } as SiapkerjaMonevAccessProvider;
 
   return {
@@ -337,7 +343,7 @@ describe('ClockInService execution', () => {
     );
     await expect(empty.service.execute('user-1')).resolves.toMatchObject({
       outcome: 'skipped',
-      log: { reason: 'log_rotation_queue_empty' },
+      log: { reason: 'queue_empty' },
     });
   });
 
@@ -355,6 +361,19 @@ describe('ClockInService execution', () => {
     expect(logs).toHaveLength(1);
   });
 
+  it('records expired SiapKerja credentials as a failed auth log', async () => {
+    const { service, entries, logs } = createHarness({
+      accessError: new InvalidSiapkerjaCredentialsError(),
+    });
+
+    await expect(service.execute('user-1')).resolves.toMatchObject({
+      outcome: 'failed',
+      log: { mode: 'manual', reason: 'siapkerja_auth_failed' },
+    });
+    expect(entries[0]?.used).toBe(false);
+    expect(logs).toHaveLength(1);
+  });
+
   it('lists recent execution audit entries', async () => {
     const { service } = createHarness({
       config: { ...CONFIG, offDays: ['friday'] },
@@ -363,6 +382,165 @@ describe('ClockInService execution', () => {
 
     await expect(service.listLogs('user-1')).resolves.toMatchObject([
       { mode: 'manual', outcome: 'skipped', reason: 'off_day' },
+    ]);
+  });
+});
+
+describe('ClockInService auto runner', () => {
+  it('submits attendance, consumes the queue entry, and records one auto success', async () => {
+    const { service, entries, logs, tx, magangHub } = createHarness({});
+
+    const result = await service.run('user-1');
+
+    expect(result).toMatchObject({
+      kind: 'logged',
+      outcome: 'succeeded',
+      log: {
+        mode: 'auto',
+        outcome: 'succeeded',
+        reason: null,
+        logRotationEntryId: 'entry-1',
+        monevAttendanceId: 'attendance-1',
+      },
+    });
+    expect(entries[0]).toMatchObject({ used: true, usedAt: expect.any(Date) });
+    expect(logs).toHaveLength(1);
+    expect(tx.execute).toHaveBeenCalledTimes(1);
+    expect(magangHub.submitAttendanceWithDailyLog).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['off_day', { config: { ...CONFIG, offDays: ['friday'] } }],
+    [
+      'national_holiday',
+      {
+        holidays: [
+          {
+            id: 'holiday-1',
+            date: TODAY,
+            name: 'National Holiday',
+            type: 'national',
+            isNational: true,
+          },
+        ],
+      },
+    ],
+    ['already_clocked_in', { existingAttendance: true }],
+  ] as Array<[string, Parameters<typeof createHarness>[0]]>)(
+    'settles auto %s with exactly one skipped row and an untouched queue',
+    async (reason, options) => {
+      const { service, entries, logs } = createHarness(options);
+
+      await expect(service.run('user-1')).resolves.toMatchObject({
+        kind: 'logged',
+        outcome: 'skipped',
+        log: { mode: 'auto', outcome: 'skipped', reason },
+      });
+      expect(entries[0]?.used).toBe(false);
+      expect(logs).toHaveLength(1);
+    }
+  );
+
+  it.each([
+    ['queue_empty', { entries: [] }],
+    ['location_missing', { config: { ...CONFIG, location: null } }],
+    ['monev_not_configured', { accessKind: 'unconfigured' }],
+    [
+      'siapkerja_not_connected',
+      { accessError: new SiapkerjaNotConnectedError() },
+    ],
+    [
+      'siapkerja_auth_failed',
+      { accessError: new InvalidSiapkerjaCredentialsError() },
+    ],
+  ] as Array<[string, Parameters<typeof createHarness>[0]]>)(
+    'records auto %s as one failed row without throwing',
+    async (reason, options) => {
+      const { service, entries, logs } = createHarness(options);
+
+      await expect(service.run('user-1')).resolves.toMatchObject({
+        kind: 'logged',
+        outcome: 'failed',
+        log: { mode: 'auto', outcome: 'failed', reason },
+      });
+      expect(entries[0]?.used ?? false).toBe(false);
+      expect(logs).toHaveLength(1);
+    }
+  );
+
+  it('returns a retry without a row for a transient evaluation failure', async () => {
+    const { service, entries, logs } = createHarness({
+      systemDate: 'not-a-date',
+    });
+
+    await expect(service.run('user-1')).resolves.toMatchObject({
+      kind: 'retry',
+      reason: 'monev_unavailable',
+      date: expect.any(String),
+    });
+    expect(entries[0]?.used).toBe(false);
+    expect(logs).toHaveLength(0);
+  });
+
+  it('returns a retry without a row when submission fails with a 503', async () => {
+    const { service, entries, logs } = createHarness({
+      submitError: new MagangHubApiError('service unavailable', {
+        statusCode: 503,
+      }),
+    });
+
+    await expect(service.run('user-1')).resolves.toMatchObject({
+      kind: 'retry',
+      reason: 'submission_failed',
+      date: TODAY,
+    });
+    expect(entries[0]?.used).toBe(false);
+    expect(logs).toHaveLength(0);
+  });
+
+  it('records a permanent submission rejection as one failed row', async () => {
+    const { service, entries, logs } = createHarness({
+      submitError: new MagangHubApiError('rejected', { statusCode: 400 }),
+    });
+
+    await expect(service.run('user-1')).resolves.toMatchObject({
+      kind: 'logged',
+      outcome: 'failed',
+      log: {
+        mode: 'auto',
+        outcome: 'failed',
+        reason: 'submission_failed',
+      },
+    });
+    expect(entries[0]?.used).toBe(false);
+    expect(logs).toHaveLength(1);
+  });
+
+  it('settles a 409 conflict as already clocked in without consuming the queue', async () => {
+    const { service, entries, logs } = createHarness({
+      submitError: new MagangHubApiError('already exists', { statusCode: 409 }),
+    });
+
+    await expect(service.run('user-1')).resolves.toMatchObject({
+      kind: 'logged',
+      outcome: 'skipped',
+      log: {
+        mode: 'auto',
+        outcome: 'skipped',
+        reason: 'already_clocked_in',
+      },
+    });
+    expect(entries[0]?.used).toBe(false);
+    expect(logs).toHaveLength(1);
+  });
+
+  it('returns auto rows from listLogs', async () => {
+    const { service } = createHarness({});
+
+    await service.run('user-1');
+
+    await expect(service.listLogs('user-1')).resolves.toMatchObject([
+      { mode: 'auto', outcome: 'succeeded' },
     ]);
   });
 });

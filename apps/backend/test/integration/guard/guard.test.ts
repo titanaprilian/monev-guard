@@ -49,7 +49,7 @@ async function linkSiapkerja(
 
 const VALID_BODY = {
   autoAbsen: false,
-  clockInTime: '07:15',
+  clockInTime: '17:15',
   offDays: ['sunday'],
   skipNationalHolidays: false,
   location: '  Site A  ',
@@ -70,7 +70,7 @@ describe('Guard configuration integration', () => {
     expect(res.body).toEqual({
       data: {
         autoAbsen: false,
-        clockInTime: '08:00',
+        clockInTime: '17:00',
         offDays: ['saturday', 'sunday'],
         skipNationalHolidays: true,
         location: null,
@@ -96,7 +96,7 @@ describe('Guard configuration integration', () => {
     expect(saved.body).toMatchObject({
       data: {
         autoAbsen: false,
-        clockInTime: '07:15',
+        clockInTime: '17:15',
         offDays: ['sunday'],
         skipNationalHolidays: false,
         location: 'Site A',
@@ -116,8 +116,10 @@ describe('Guard configuration integration', () => {
   it.each([
     ['25:00', undefined, 'INVALID_GUARD_INPUT'],
     ['7:15', undefined, 'INVALID_GUARD_INPUT'],
-    ['08:00', ['funday'], 'INVALID_GUARD_INPUT'],
-    ['08:00', ['monday', 'monday'], 'INVALID_GUARD_INPUT'],
+    ['16:59', undefined, 'INVALID_GUARD_INPUT'],
+    ['23:01', undefined, 'INVALID_GUARD_INPUT'],
+    ['17:00', ['funday'], 'INVALID_GUARD_INPUT'],
+    ['17:00', ['monday', 'monday'], 'INVALID_GUARD_INPUT'],
   ])(
     'rejects invalid clock-in time %s or off-days %s',
     async (clockInTime, offDays, code) => {
@@ -140,6 +142,28 @@ describe('Guard configuration integration', () => {
     }
   );
 
+  it.each(['17:00', '23:00'])(
+    'accepts the clock-in time %s at the window boundary',
+    async (clockInTime) => {
+      const auth = await registerUser(app);
+
+      const res = await request(app, {
+        method: 'PUT',
+        path: '/guard',
+        headers: authHeaders(auth.accessToken),
+        body: {
+          autoAbsen: false,
+          clockInTime,
+          offDays: ['saturday', 'sunday'],
+          skipNationalHolidays: true,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ data: { clockInTime } });
+    }
+  );
+
   it.each([
     [{ latitude: 91, longitude: 0 }],
     [{ latitude: 0, longitude: -181 }],
@@ -154,7 +178,7 @@ describe('Guard configuration integration', () => {
       headers: authHeaders(auth.accessToken),
       body: {
         autoAbsen: false,
-        clockInTime: '08:00',
+        clockInTime: '17:00',
         offDays: ['saturday', 'sunday'],
         skipNationalHolidays: true,
         ...coordinates,
@@ -174,7 +198,7 @@ describe('Guard configuration integration', () => {
       headers: authHeaders(auth.accessToken),
       body: {
         autoAbsen: true,
-        clockInTime: '08:00',
+        clockInTime: '17:00',
         offDays: ['saturday', 'sunday'],
         skipNationalHolidays: true,
       },
@@ -202,7 +226,7 @@ describe('Guard configuration integration', () => {
       headers: authHeaders(auth.accessToken),
       body: {
         autoAbsen: true,
-        clockInTime: '06:45',
+        clockInTime: '17:30',
         offDays: ['saturday', 'sunday'],
         skipNationalHolidays: true,
         latitude: -6.2,
@@ -214,7 +238,7 @@ describe('Guard configuration integration', () => {
     expect(res.body).toMatchObject({
       data: {
         autoAbsen: true,
-        clockInTime: '06:45',
+        clockInTime: '17:30',
         location: 'Jl. Jenderal Sudirman 1, Jakarta',
         locationFromProfile: true,
         siapkerjaConnected: true,
@@ -238,7 +262,7 @@ describe('Guard configuration integration', () => {
       headers: authHeaders(auth.accessToken),
       body: {
         autoAbsen: true,
-        clockInTime: '08:00',
+        clockInTime: '17:00',
         offDays: ['saturday', 'sunday'],
         skipNationalHolidays: true,
         location: 'Site B',
@@ -257,7 +281,7 @@ describe('Guard configuration integration', () => {
       headers: authHeaders(auth.accessToken),
       body: {
         autoAbsen: true,
-        clockInTime: '08:00',
+        clockInTime: '17:00',
         offDays: ['saturday', 'sunday'],
         skipNationalHolidays: true,
         location: null,
@@ -307,7 +331,7 @@ describe('Guard configuration integration', () => {
     const auth = await registerUser(app);
     const now = new Date();
 
-    let error: unknown;
+    let formatError: unknown;
     try {
       await db.insert(guardConfigs).values({
         userId: auth.user.id,
@@ -316,9 +340,21 @@ describe('Guard configuration integration', () => {
         updatedAt: now,
       });
     } catch (caught) {
-      error = caught;
+      formatError = caught;
     }
+    expect(getPgErrorCode(formatError)).toBe('23514');
 
-    expect(getPgErrorCode(error)).toBe('23514');
+    let windowError: unknown;
+    try {
+      await db.insert(guardConfigs).values({
+        userId: auth.user.id,
+        clockInTime: '16:59',
+        createdAt: now,
+        updatedAt: now,
+      });
+    } catch (caught) {
+      windowError = caught;
+    }
+    expect(getPgErrorCode(windowError)).toBe('23514');
   });
 });

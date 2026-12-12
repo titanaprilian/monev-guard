@@ -199,7 +199,7 @@ describe('today attendance card', () => {
         toEnvelope({
           status: 'not_yet_absent',
           date: jakartaToday(),
-          clockInTime: '08:00',
+          clockInTime: '17:00',
         } satisfies TodayAttendanceStatus)
       );
     const user = userEvent.setup();
@@ -253,7 +253,7 @@ describe('dashboard attendance status', () => {
       toEnvelope({
         status: 'not_yet_absent',
         date: today,
-        clockInTime: '08:00',
+        clockInTime: '17:00',
       } satisfies TodayAttendanceStatus)
     );
 

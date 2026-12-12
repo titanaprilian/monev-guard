@@ -1,8 +1,22 @@
 import type { LogRotationEntry } from './log-rotation';
 import type { MagangHubHoliday } from './maganghub';
 
-export type ClockInMode = 'manual' | 'override';
+export type ClockInMode = 'manual' | 'override' | 'auto';
 export type ClockInOutcome = 'succeeded' | 'skipped' | 'failed';
+
+export const CLOCK_IN_REASONS = [
+  'off_day',
+  'national_holiday',
+  'already_clocked_in',
+  'queue_empty',
+  'location_missing',
+  'monev_not_configured',
+  'siapkerja_not_connected',
+  'siapkerja_auth_failed',
+  'monev_unavailable',
+  'submission_failed',
+] as const;
+export type ClockInReason = (typeof CLOCK_IN_REASONS)[number];
 
 export type ClockInLogEntry = {
   id: string;
@@ -57,6 +71,18 @@ export type ClockInExecutionResult = {
   outcome: ClockInOutcome;
   log: ClockInLogEntry;
 };
+
+export type AutoClockInResult =
+  | { kind: 'logged'; outcome: ClockInOutcome; log: ClockInLogEntry }
+  | {
+      kind: 'retry';
+      reason: 'monev_unavailable' | 'submission_failed';
+      date: string;
+    };
+
+export interface AutoClockInRunner {
+  run(userId: string): Promise<AutoClockInResult>;
+}
 
 export class ClockInInvalidInputError extends Error {
   constructor(message: string) {

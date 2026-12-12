@@ -34,7 +34,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 const CONFIG: GuardConfig = {
   autoAbsen: false,
-  clockInTime: '08:00',
+  clockInTime: '17:00',
   offDays: ['saturday', 'sunday'],
   skipNationalHolidays: true,
   location: null,
@@ -61,7 +61,10 @@ describe('GuardView', () => {
     expect(
       await screen.findByRole('heading', { name: /auto-absen & guard/i })
     ).toBeInTheDocument();
-    expect(await screen.findByLabelText(/clock-in time/i)).toHaveValue('08:00');
+    expect(await screen.findByLabelText(/clock-in time/i)).toHaveValue('17:00');
+    const clockInInput = screen.getByLabelText(/clock-in time/i);
+    expect(clockInInput).toHaveAttribute('min', '17:00');
+    expect(clockInInput).toHaveAttribute('max', '23:00');
     expect(screen.getByLabelText(/enable auto-absen/i)).not.toBeChecked();
     expect(screen.getByLabelText(/skip national holidays/i)).toBeChecked();
     expect(screen.getByLabelText('Saturday')).toBeChecked();
@@ -132,7 +135,7 @@ describe('GuardView', () => {
       envelope({
         ...CONFIG,
         autoAbsen: true,
-        clockInTime: '07:30',
+        clockInTime: '17:30',
         offDays: ['monday', 'saturday'],
         skipNationalHolidays: false,
         location: 'Site A',
@@ -145,7 +148,7 @@ describe('GuardView', () => {
     const autoAbsen = await screen.findByLabelText(/enable auto-absen/i);
     await user.click(autoAbsen);
     fireEvent.change(screen.getByLabelText(/clock-in time/i), {
-      target: { value: '07:30' },
+      target: { value: '17:30' },
     });
     await user.click(screen.getByLabelText('Sunday'));
     await user.click(screen.getByLabelText('Monday'));
@@ -167,7 +170,7 @@ describe('GuardView', () => {
     await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
     expect(mockPut).toHaveBeenCalledWith({
       autoAbsen: true,
-      clockInTime: '07:30',
+      clockInTime: '17:30',
       offDays: ['monday', 'saturday'],
       skipNationalHolidays: false,
       location: 'Site A',

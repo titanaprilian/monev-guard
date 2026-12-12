@@ -1,0 +1,2 @@
+ALTER TABLE "clock_in_logs" DROP CONSTRAINT "clock_in_logs_mode_valid";--> statement-breakpoint
+ALTER TABLE "clock_in_logs" ADD CONSTRAINT "clock_in_logs_mode_valid" CHECK ("clock_in_logs"."mode" IN ('manual', 'override', 'auto'));

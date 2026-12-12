@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ShieldCheck } from 'lucide-react';
 import {
+  AUTO_CLOCK_IN_WINDOW,
   WEEKDAYS,
   type GuardConfig,
   type UpdateGuardConfigInput,
@@ -198,8 +199,8 @@ export function GuardView() {
                 <div>
                   <Label htmlFor="guard-auto-absen">Enable auto-absen</Label>
                   <p className="text-xs text-muted">
-                    Clock in automatically at the scheduled time on working
-                    days.
+                    Clock in automatically between 17:00 and 23:00 WIB on
+                    working days, after the normal manual clock-in window.
                   </p>
                 </div>
               </div>
@@ -209,6 +210,8 @@ export function GuardView() {
                 <Input
                   id="guard-clock-in"
                   type="time"
+                  min={AUTO_CLOCK_IN_WINDOW.from}
+                  max={AUTO_CLOCK_IN_WINDOW.to}
                   value={draft.clockInTime}
                   onChange={(event) =>
                     setDraft((current) =>
