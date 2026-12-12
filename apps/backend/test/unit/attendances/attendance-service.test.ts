@@ -1,4 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type {
   GuardConfig,
   MagangHubAttendance,
@@ -11,6 +19,17 @@ import { createAttendanceService } from '../../../src/modules/attendances/index'
 import type { SiapkerjaMonevAccessProvider } from '../../../src/modules/siapkerja';
 
 const TODAY = '2026-12-11';
+
+// The unconfigured branches date their result from the Jakarta wall clock, so
+// pin it to a moment whose Jakarta date is TODAY.
+beforeAll(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-11T03:00:00.000Z'));
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
 const DAILY_LOG: MagangHubDailyLog = {
   id: 'log-1',
   date: TODAY,
