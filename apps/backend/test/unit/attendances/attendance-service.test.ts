@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   GuardConfig,
   MagangHubAttendance,
@@ -18,18 +10,20 @@ import type { MagangHubBaseClient } from '../../../src/modules/maganghub';
 import { createAttendanceService } from '../../../src/modules/attendances/index';
 import type { SiapkerjaMonevAccessProvider } from '../../../src/modules/siapkerja';
 
+// Scenario fixtures use a fixed Friday so weekday-based cases stay stable. Only
+// the branches that date themselves from the Jakarta wall clock read the real
+// date, through jakartaToday().
 const TODAY = '2026-12-11';
 
-// The unconfigured branches date their result from the Jakarta wall clock, so
-// pin it to a moment whose Jakarta date is TODAY.
-beforeAll(() => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date('2026-12-11T03:00:00.000Z'));
-});
+function jakartaToday(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
 
-afterAll(() => {
-  vi.useRealTimers();
-});
 const DAILY_LOG: MagangHubDailyLog = {
   id: 'log-1',
   date: TODAY,
@@ -226,7 +220,7 @@ describe('attendance service', () => {
 
     await expect(service.getTodayStatus('user-1')).resolves.toMatchObject({
       status: 'unconfigured',
-      date: TODAY,
+      date: jakartaToday(),
       reason: 'participant_id_missing',
     });
     expect(getSystemTime).not.toHaveBeenCalled();
