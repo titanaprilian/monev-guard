@@ -10,19 +10,7 @@ import type { MagangHubBaseClient } from '../../../src/modules/maganghub';
 import { createAttendanceService } from '../../../src/modules/attendances/index';
 import type { SiapkerjaMonevAccessProvider } from '../../../src/modules/siapkerja';
 
-// Scenario fixtures use a fixed Friday so weekday-based cases stay stable. Only
-// the branches that date themselves from the Jakarta wall clock read the real
-// date, through jakartaToday().
 const TODAY = '2026-12-11';
-
-function jakartaToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jakarta',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
 
 const DAILY_LOG: MagangHubDailyLog = {
   id: 'log-1',
@@ -129,6 +117,7 @@ function createHarness(
     guard,
     magangHub,
     siapkerja: { withMonevAccess } as SiapkerjaMonevAccessProvider,
+    now: () => new Date('2026-12-11T03:00:00.000Z'),
   });
 
   return {
@@ -220,7 +209,7 @@ describe('attendance service', () => {
 
     await expect(service.getTodayStatus('user-1')).resolves.toMatchObject({
       status: 'unconfigured',
-      date: jakartaToday(),
+      date: TODAY,
       reason: 'participant_id_missing',
     });
     expect(getSystemTime).not.toHaveBeenCalled();
