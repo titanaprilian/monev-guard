@@ -85,7 +85,7 @@ async function loginThroughUi(page: Page): Promise<void> {
 
 async function mockAttendanceRange(page: Page): Promise<void> {
   await page.route(
-    (url) => url.pathname === '/attendances',
+    (url) => url.pathname === '/attendances' && url.search.length > 0,
     async (route) => {
       if (route.request().method() !== 'GET') {
         await route.continue();
