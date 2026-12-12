@@ -61,6 +61,19 @@ export async function createE2eUser(
   }
 }
 
+export async function cleanupE2eUser(
+  databaseUrl: string,
+  userId: string
+): Promise<void> {
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    await sql`DELETE FROM refresh_tokens WHERE user_id = ${userId}`;
+    await sql`DELETE FROM users WHERE id = ${userId}`;
+  } finally {
+    await sql.end();
+  }
+}
+
 export async function cleanupE2eUsers(databaseUrl: string): Promise<void> {
   const sql = postgres(databaseUrl, { max: 1 });
   try {
