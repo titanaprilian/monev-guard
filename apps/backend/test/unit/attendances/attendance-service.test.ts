@@ -11,6 +11,7 @@ import { createAttendanceService } from '../../../src/modules/attendances/index'
 import type { SiapkerjaMonevAccessProvider } from '../../../src/modules/siapkerja';
 
 const TODAY = '2026-12-11';
+
 const DAILY_LOG: MagangHubDailyLog = {
   id: 'log-1',
   date: TODAY,
@@ -116,6 +117,7 @@ function createHarness(
     guard,
     magangHub,
     siapkerja: { withMonevAccess } as SiapkerjaMonevAccessProvider,
+    now: () => new Date('2026-12-11T03:00:00.000Z'),
   });
 
   return {

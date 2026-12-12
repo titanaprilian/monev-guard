@@ -45,6 +45,7 @@ export interface AttendanceServiceDeps {
     'getAttendances' | 'getSystemTime' | 'listDailyLogs' | 'listAllHolidays'
   >;
   siapkerja: SiapkerjaMonevAccessProvider;
+  now?: () => Date;
 }
 
 export class InvalidAttendanceDateRangeError extends Error {
@@ -75,13 +76,13 @@ export class AttendanceUpstreamError extends Error {
   }
 }
 
-function jakartaDateNow(): string {
+function jakartaDateNow(at: Date): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: JAKARTA_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(new Date());
+  }).formatToParts(at);
   const values = Object.fromEntries(
     parts.map(({ type, value }) => [type, value])
   );
@@ -160,9 +161,10 @@ function resolveStatus(input: {
 export function createAttendanceService(
   deps: AttendanceServiceDeps
 ): AttendanceService {
+  const now = deps.now ?? (() => new Date());
   return {
     async getTodayStatus(userId) {
-      let date = jakartaDateNow();
+      let date = jakartaDateNow(now());
       try {
         const config = await deps.guard.getConfig(userId);
         return await deps.siapkerja.withMonevAccess(userId, async (access) => {
