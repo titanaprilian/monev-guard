@@ -1,5 +1,12 @@
 import { defineConfig } from 'vitest/config';
 
+// A filtered run cannot meet whole-project coverage thresholds, so CI opts in
+// to enforcement and local runs only report coverage.
+const enforceCoverageThresholds = process.env.COVERAGE_ENFORCE === 'true';
+const coverageThresholds = enforceCoverageThresholds
+  ? { lines: 75, branches: 70 }
+  : undefined;
+
 export default defineConfig({
   test: {
     globals: true,
@@ -12,10 +19,7 @@ export default defineConfig({
       reporter: ['text', 'json-summary', 'json'],
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/*.d.ts', 'src/**/routeTree.gen.ts'],
-      thresholds: {
-        lines: 75,
-        branches: 70,
-      },
+      ...(coverageThresholds ? { thresholds: coverageThresholds } : {}),
     },
   },
 });
