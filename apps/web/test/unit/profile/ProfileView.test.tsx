@@ -1,10 +1,21 @@
-import { renderWithProviders, screen, waitFor } from '../../utils';
+import { renderWithProviders, screen, waitFor, within } from '../../utils';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { ProfileView } from '@/modules/profile';
 
 const mockUseAuth = vi.fn();
 const mockLogout = vi.fn().mockResolvedValue(undefined);
 const mockNavigate = vi.fn();
+const mockSiapkerjaGet = vi.fn();
+
+vi.mock('@/lib/api', () => ({
+  api: {
+    siapkerja: {
+      connection: {
+        get: (...args: unknown[]) => mockSiapkerjaGet(...args),
+      },
+    },
+  },
+}));
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
@@ -22,6 +33,7 @@ vi.mock('@/modules/auth', () => ({
 describe('ProfileView component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockSiapkerjaGet.mockReturnValue(new Promise(() => {}));
     mockUseAuth.mockReturnValue({
       user: {
         id: '1',
@@ -38,6 +50,69 @@ describe('ProfileView component', () => {
       logout: mockLogout,
       logoutAll: vi.fn().mockResolvedValue(undefined),
     });
+  });
+
+  it('offers SiapKerja connection from the account page when disconnected', async () => {
+    mockSiapkerjaGet.mockResolvedValue({
+      data: { data: { connected: false } },
+      error: null,
+    });
+    renderWithProviders(<ProfileView />);
+
+    const connection = await screen.findByRole('region', {
+      name: /siapkerja connection/i,
+    });
+
+    expect(
+      within(connection).getByLabelText(/siapkerja username or email/i)
+    ).toBeInTheDocument();
+    expect(
+      within(connection).getByLabelText(/siapkerja password/i)
+    ).toBeInTheDocument();
+    expect(
+      within(connection).getByRole('button', { name: /connect siapkerja/i })
+    ).toBeInTheDocument();
+  });
+
+  it('shows SiapKerja management controls from the account page when connected', async () => {
+    mockSiapkerjaGet.mockResolvedValue({
+      data: {
+        data: {
+          connected: true,
+          siapkerjaUsername: 'ani@example.com',
+          lastVerifiedAt: '2026-12-11T02:00:00.000Z',
+          profile: {
+            fullname: 'Ani Lestari',
+            mitra: 'PT Maju',
+            position: 'Frontend Developer',
+            participantId: 'participant-42',
+            startDate: '2026-01-05',
+            endDate: '2026-06-05',
+            companyAddress: 'Jl. Sudirman 1',
+          },
+        },
+      },
+      error: null,
+    });
+    renderWithProviders(<ProfileView />);
+
+    const connection = await screen.findByRole('region', {
+      name: /siapkerja connection/i,
+    });
+
+    expect(within(connection).getByText('Connected')).toBeInTheDocument();
+    expect(
+      within(connection).getByRole('button', { name: /re-verify/i })
+    ).toBeInTheDocument();
+    expect(
+      within(connection).getByRole('button', { name: /update credentials/i })
+    ).toBeInTheDocument();
+    expect(
+      within(connection).getByRole('button', { name: /^disconnect$/i })
+    ).toBeInTheDocument();
+    expect(
+      within(connection).queryByLabelText(/siapkerja password/i)
+    ).not.toBeInTheDocument();
   });
 
   it('renders Account & Sessions header and user basic info without CLI comment copy', () => {

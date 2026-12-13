@@ -26,7 +26,10 @@ vi.mock('@/modules/auth', () => ({
   useAuth: () => mocks.authState,
 }));
 
-vi.mock('@/modules/siapkerja', () => ({ SiapkerjaConnectCard: () => null }));
+vi.mock('@/modules/siapkerja', () => ({
+  SiapkerjaConnectCard: () => null,
+  SiapkerjaConnectionSummary: () => null,
+}));
 vi.mock('@/modules/dashboard/internal/healthProbe', () => ({
   probeHealth: mocks.probeHealth,
 }));

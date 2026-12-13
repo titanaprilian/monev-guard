@@ -90,21 +90,12 @@ test.describe('App identity and SiapKerja account placement', () => {
     await page.goto('/profile');
     await expect(page).toHaveURL('/profile');
 
-    const siapKerjaHeading = page.getByRole('heading', {
-      name: /siapkerja/i,
+    const connection = page.getByRole('region', {
+      name: /siapkerja connection/i,
     });
+    await expect(connection).toBeVisible();
 
-    if ((await siapKerjaHeading.count()) === 0) {
-      test.fail(
-        true,
-        'Pending UI follow-up: move SiapKerja account management from System Overview to /profile'
-      );
-    }
-
-    await expect(siapKerjaHeading).toBeVisible();
-
-    // Verify management controls are available (either verification form or connected controls)
-    const managementControl = page
+    const managementControl = connection
       .getByRole('button', {
         name: /verify|connect|save|update|disconnect|unlink/i,
       })
@@ -118,30 +109,20 @@ test.describe('App identity and SiapKerja account placement', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await loginThroughUi(page, e2eUser);
 
-    // Check if the verification form is still embedded directly on System Overview
-    const duplicatedVerifyButton = page.getByRole('button', {
+    const status = page.getByRole('region', {
+      name: /siapkerja account status/i,
+    });
+    await expect(status).toBeVisible();
+
+    const duplicatedControls = status.getByRole('button', {
       name: /verify|connect siapkerja|save credentials/i,
     });
-    const profileLink = page
-      .getByRole('main')
-      .getByRole('link', { name: /profile|account|manage|siapkerja/i })
-      .first();
+    await expect(duplicatedControls).toHaveCount(0);
 
-    if (
-      (await duplicatedVerifyButton.count()) > 0 ||
-      (await profileLink.count()) === 0
-    ) {
-      test.fail(
-        true,
-        'Pending UI follow-up: replace Overview SiapKerja form with a summary link to /profile'
-      );
-    }
-
-    // Overview must not duplicate verification/connection form controls
-    await expect(duplicatedVerifyButton).toHaveCount(0);
-
-    // Overview summary should route users to /profile
-    await expect(profileLink).toBeVisible();
+    const profileLink = status.getByRole('link', {
+      name: /connect account|manage account/i,
+    });
+    await expect(profileLink).toHaveAttribute('href', '/profile');
     await profileLink.click();
     await expect(page).toHaveURL('/profile');
   });

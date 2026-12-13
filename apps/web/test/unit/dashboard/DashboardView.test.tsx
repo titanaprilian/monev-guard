@@ -73,10 +73,7 @@ describe('DashboardView (System Overview)', () => {
       data: { status: 'ok', db: true },
       error: null,
     });
-    mockSiapkerjaGet.mockResolvedValue({
-      data: { data: { connected: false } },
-      error: null,
-    });
+    mockSiapkerjaGet.mockReturnValue(new Promise(() => {}));
   });
 
   it('links regular users to the clock-in page', async () => {
@@ -149,10 +146,6 @@ describe('DashboardView (System Overview)', () => {
     expect(screen.getByText('auth.access_ttl')).toBeInTheDocument();
     expect(screen.getByText('auth.refresh_mode')).toBeInTheDocument();
 
-    // SiapKerja Account
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'SiapKerja Account' })
-    ).toBeInTheDocument();
     expect(screen.getByText('admin@example.com')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /revoke all sessions/i })
@@ -292,22 +285,32 @@ describe('DashboardView (System Overview)', () => {
     );
   });
 
-  it('renders the SiapKerja onboarding form for an authenticated disconnected user', async () => {
+  it('links disconnected users from the Overview status to account management', async () => {
+    mockSiapkerjaGet.mockResolvedValue({
+      data: { data: { connected: false } },
+      error: null,
+    });
     renderWithProviders(<DashboardView />);
 
-    const card = await screen.findByRole('region', {
-      name: /siapkerja connection/i,
+    const status = await screen.findByRole('region', {
+      name: /siapkerja account status/i,
     });
+    expect(within(status).getByText('Not connected')).toBeInTheDocument();
     expect(
-      within(card).getByRole('heading', { name: /siapkerja account/i })
-    ).toBeInTheDocument();
+      within(status).getByRole('link', { name: /connect account/i })
+    ).toHaveAttribute('href', '/profile');
     expect(
-      within(card).getByLabelText(/siapkerja username or email/i)
-    ).toBeInTheDocument();
-    expect(within(card).queryByText('Connected')).not.toBeInTheDocument();
+      within(status).queryByLabelText(/siapkerja username or email/i)
+    ).not.toBeInTheDocument();
+    expect(
+      within(status).queryByLabelText(/siapkerja password/i)
+    ).not.toBeInTheDocument();
+    expect(
+      within(status).queryByRole('button', { name: /re-verify|disconnect/i })
+    ).not.toBeInTheDocument();
   });
 
-  it('renders the connected SiapKerja summary instead of the onboarding form', async () => {
+  it('shows connected status and links to account management without duplicating controls', async () => {
     mockSiapkerjaGet.mockResolvedValue({
       data: {
         data: {
@@ -330,16 +333,21 @@ describe('DashboardView (System Overview)', () => {
 
     renderWithProviders(<DashboardView />);
 
-    const card = await screen.findByRole('region', {
-      name: /siapkerja connection/i,
+    const status = await screen.findByRole('region', {
+      name: /siapkerja account status/i,
     });
-    expect(await within(card).findByText('Connected')).toBeInTheDocument();
-    expect(within(card).getByText('ani@example.com')).toBeInTheDocument();
-    expect(within(card).getByText('Ani Lestari')).toBeInTheDocument();
-    expect(within(card).getByText('PT Maju')).toBeInTheDocument();
-    expect(within(card).getByText('Frontend Developer')).toBeInTheDocument();
+    expect(within(status).getByText('Connected')).toBeInTheDocument();
     expect(
-      within(card).queryByLabelText(/siapkerja password/i)
+      within(status).getByRole('link', { name: /manage account/i })
+    ).toHaveAttribute('href', '/profile');
+    expect(
+      within(status).queryByText('ani@example.com')
+    ).not.toBeInTheDocument();
+    expect(within(status).queryByText('Ani Lestari')).not.toBeInTheDocument();
+    expect(
+      within(status).queryByRole('button', {
+        name: /re-verify|update credentials|disconnect/i,
+      })
     ).not.toBeInTheDocument();
   });
 
