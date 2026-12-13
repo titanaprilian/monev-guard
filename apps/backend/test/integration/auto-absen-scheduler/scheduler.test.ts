@@ -195,6 +195,20 @@ describe('auto-absen scheduler', () => {
     const userId = randomUUID();
     await addUser(userId);
     const runner = createRunner();
+    let signalSecondAttempt!: () => void;
+    const secondAttempt = new Promise<void>((resolve) => {
+      signalSecondAttempt = resolve;
+    });
+    let attempts = 0;
+    runner.run.mockImplementation(async () => {
+      attempts += 1;
+      if (attempts === 2) signalSecondAttempt();
+      return {
+        kind: 'retry',
+        reason: 'monev_unavailable',
+        date: '2026-12-13',
+      };
+    });
     const now = new Date('2026-12-13T10:00:00.000Z');
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(now);
@@ -206,8 +220,11 @@ describe('auto-absen scheduler', () => {
       expect(runner.run).toHaveBeenCalledTimes(1);
 
       await vi.advanceTimersByTimeAsync(60_000);
+      await scheduler.tick(new Date('2026-12-13T10:01:00.000Z'));
       expect(runner.run).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(19 * 60_000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await secondAttempt;
       expect(runner.run).toHaveBeenCalledTimes(2);
 
       await scheduler.stop();
