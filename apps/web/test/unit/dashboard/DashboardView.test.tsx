@@ -146,15 +146,11 @@ describe('DashboardView (System Overview)', () => {
     expect(screen.getByText('auth.access_ttl')).toBeInTheDocument();
     expect(screen.getByText('auth.refresh_mode')).toBeInTheDocument();
 
-    // Current Session Panel
+    // SiapKerja Account
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Current Session' })
+      screen.getByRole('heading', { level: 2, name: 'SiapKerja Account' })
     ).toBeInTheDocument();
     expect(screen.getByText('admin@example.com')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /form pattern/i })).toHaveAttribute(
-      'href',
-      '/form'
-    );
     expect(
       screen.getByRole('button', { name: /revoke all sessions/i })
     ).toBeInTheDocument();

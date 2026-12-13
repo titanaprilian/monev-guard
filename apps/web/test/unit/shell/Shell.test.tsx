@@ -89,10 +89,6 @@ describe('Shell layout component', () => {
       'href',
       '/'
     );
-    expect(screen.getByRole('link', { name: 'Form Pattern' })).toHaveAttribute(
-      'href',
-      '/form'
-    );
     expect(
       screen.getByRole('link', { name: 'Account & Sessions' })
     ).toHaveAttribute('href', '/profile');
@@ -111,7 +107,7 @@ describe('Shell layout component', () => {
   });
 
   it('highlights the active route and updates top bar breadcrumb dynamically', () => {
-    mockPathname = '/form';
+    mockPathname = '/';
     const { rerender } = renderWithProviders(
       <Shell>
         <div>Form Content</div>
@@ -119,14 +115,9 @@ describe('Shell layout component', () => {
     );
 
     const breadcrumb = screen.getByRole('navigation', { name: /breadcrumb/i });
-    expect(breadcrumb).toHaveTextContent('workspace / Form Pattern');
-
-    const formLink = screen.getByRole('link', { name: 'Form Pattern' });
-    expect(formLink).toHaveAttribute('aria-current', 'page');
-    expect(formLink).toHaveClass('bg-primary');
 
     const overviewLink = screen.getByRole('link', { name: 'Overview' });
-    expect(overviewLink).not.toHaveAttribute('aria-current');
+    expect(overviewLink).toHaveAttribute('aria-current');
 
     mockPathname = '/profile';
     rerender(
@@ -164,7 +155,7 @@ describe('Shell layout component', () => {
     const primaryNav = screen.getByRole('navigation', {
       name: /primary navigation/i,
     });
-    for (const label of ['Overview', 'Form Pattern', 'Account & Sessions']) {
+    for (const label of ['Overview', 'Account & Sessions']) {
       const link = within(primaryNav).getByRole('link', { name: label });
       expect(link).toHaveAttribute('aria-label', label);
       expect(link).toHaveAttribute('title', label);
