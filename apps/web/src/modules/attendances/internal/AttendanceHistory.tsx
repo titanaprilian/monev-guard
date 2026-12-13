@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import type {
   MagangHubAttendance,
@@ -549,11 +550,24 @@ function TodayStatusContent({ status }: { status: TodayAttendanceStatus }) {
         </p>
       );
     case 'unconfigured':
+      if (status.reason === 'siapkerja_not_connected') {
+        return (
+          <div className="space-y-1.5">
+            <p className="text-sm text-muted">
+              Connect your SiapKerja account to load Monev attendance.
+            </p>
+            <Link
+              to="/profile"
+              className="inline-block text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4"
+            >
+              Connect SiapKerja in Account Settings
+            </Link>
+          </div>
+        );
+      }
       return (
         <p className="text-sm text-muted">
-          {status.reason === 'siapkerja_not_connected'
-            ? 'Connect your SiapKerja account to load attendance.'
-            : 'Your SiapKerja profile is missing its participant ID.'}
+          Your SiapKerja profile is missing its participant ID.
         </p>
       );
     case 'error':

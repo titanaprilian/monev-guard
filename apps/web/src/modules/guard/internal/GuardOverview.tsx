@@ -79,6 +79,16 @@ export function GuardOverview() {
             <p className="text-sm font-medium text-fg">
               {guardStatus(state.config)}
             </p>
+            {!state.config.siapkerjaConnected && (
+              <p className="mt-1.5">
+                <Link
+                  to="/profile"
+                  className="text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4"
+                >
+                  Connect SiapKerja in Account Settings
+                </Link>
+              </p>
+            )}
             <dl className="mt-3 grid gap-2 sm:grid-cols-3">
               <div>
                 <dt className="text-xs text-muted">Schedule</dt>

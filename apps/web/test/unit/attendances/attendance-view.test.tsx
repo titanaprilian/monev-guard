@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { act, renderWithProviders, screen, waitFor, within } from '../../utils';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +20,22 @@ vi.mock('@/lib/api', () => ({
       get: mocks.rangeGet,
     },
   },
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({
+    to,
+    children,
+    className,
+  }: {
+    to: string;
+    children: ReactNode;
+    className?: string;
+  }) => (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  ),
 }));
 
 const ATTENDANCE: MagangHubAttendance = {
@@ -129,12 +146,40 @@ describe('today attendance', () => {
       },
       /Connect your SiapKerja account/,
     ],
+    [
+      'missing participant ID',
+      {
+        status: 'unconfigured',
+        date: '2026-12-11',
+        reason: 'missing_participant_id',
+      },
+      'Your SiapKerja profile is missing its participant ID.',
+    ],
+    [
+      'upstream error',
+      {
+        status: 'error',
+        date: '2026-12-11',
+        message: 'Monev returned an error.',
+      },
+      'Monev returned an error.',
+    ],
   ] as const)('shows the %s result', async (_name, status, expected) => {
     mocks.todayGet.mockResolvedValue(response(status));
 
     renderWithProviders(<TodayAttendanceCard />);
 
     expect(await screen.findByText(expected)).toBeVisible();
+    if (
+      status.status === 'unconfigured' &&
+      status.reason === 'siapkerja_not_connected'
+    ) {
+      expect(
+        screen.getByRole('link', {
+          name: /connect siapkerja in account settings/i,
+        })
+      ).toHaveAttribute('href', '/profile');
+    }
   });
 
   it('retries a failed attendance check', async () => {

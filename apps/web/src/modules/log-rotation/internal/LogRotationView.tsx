@@ -76,6 +76,14 @@ export function LogRotationView() {
         </div>
       </header>
 
+      <p
+        role="note"
+        className="bg-panel border border-c rounded px-4 py-2.5 text-xs text-muted"
+      >
+        Auto-Absen takes the #1 Next queued entry for each automatic clock-in
+        and moves it to Used afterward.
+      </p>
+
       {state.status === 'loading' && (
         <div
           role="status"

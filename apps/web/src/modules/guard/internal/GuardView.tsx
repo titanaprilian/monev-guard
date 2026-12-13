@@ -156,14 +156,14 @@ export function GuardView() {
               className="bg-panel border border-c rounded px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
             >
               <p className="text-xs text-muted">
-                Connect your SiapKerja account to enable auto-absen and sync
+                Connect your SiapKerja account to enable Auto-Absen and sync
                 your company address.
               </p>
               <Link
-                to="/"
-                className="text-xs font-medium text-[var(--primary)] hover:underline"
+                to="/profile"
+                className="text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4 shrink-0"
               >
-                Open Dashboard
+                Connect SiapKerja in Account Settings
               </Link>
             </div>
           )}
@@ -197,7 +197,7 @@ export function GuardView() {
                   disabled={!config.siapkerjaConnected || isSaving}
                 />
                 <div>
-                  <Label htmlFor="guard-auto-absen">Enable auto-absen</Label>
+                  <Label htmlFor="guard-auto-absen">Enable Auto-Absen</Label>
                   <p className="text-xs text-muted">
                     Clock in automatically between 17:00 and 23:00 WIB on
                     working days, after the normal manual clock-in window.
@@ -267,7 +267,7 @@ export function GuardView() {
                     Skip national holidays
                   </Label>
                   <p className="text-xs text-muted">
-                    Do not auto-absen on Indonesian national holidays.
+                    Skip Auto-Absen on Indonesian national holidays.
                   </p>
                 </div>
               </div>

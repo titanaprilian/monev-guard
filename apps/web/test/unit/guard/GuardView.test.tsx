@@ -107,8 +107,10 @@ describe('GuardView', () => {
       screen.getByText(/connect your siapkerja account/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: /open dashboard/i })
-    ).toHaveAttribute('href', '/');
+      screen.getByRole('link', {
+        name: /connect siapkerja in account settings/i,
+      })
+    ).toHaveAttribute('href', '/profile');
   });
 
   it('shows the SiapKerja company address fallback hint', async () => {

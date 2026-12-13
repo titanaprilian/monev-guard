@@ -90,6 +90,10 @@ describe('LogRotationView', () => {
   it('splits queued and used sections with queue ordering', async () => {
     renderWithProviders(<LogRotationView />);
 
+    expect(
+      screen.getByText(/auto-absen takes the #1 next queued entry/i)
+    ).toBeInTheDocument();
+
     const queued = await screen.findByRole('region', {
       name: 'Queued (Unused)',
     });

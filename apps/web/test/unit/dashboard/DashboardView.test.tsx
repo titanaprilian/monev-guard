@@ -162,6 +162,19 @@ describe('DashboardView (attendance guard overview)', () => {
 
     expect(await screen.findByText(status)).toBeVisible();
     expect(screen.getByText(schedule)).toBeVisible();
+    if (!config.siapkerjaConnected) {
+      expect(
+        screen.getByRole('link', {
+          name: /connect siapkerja in account settings/i,
+        })
+      ).toHaveAttribute('href', '/profile');
+    } else {
+      expect(
+        screen.queryByRole('link', {
+          name: /connect siapkerja in account settings/i,
+        })
+      ).not.toBeInTheDocument();
+    }
   });
 
   it('retries loading guard settings after an error', async () => {

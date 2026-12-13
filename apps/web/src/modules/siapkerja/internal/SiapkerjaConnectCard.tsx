@@ -190,35 +190,35 @@ export function SiapkerjaConnectCard({
 
         <dl className="divide-y divide-[var(--border)] text-sm">
           <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs mono text-muted">siapkerja.username</dt>
+            <dt className="text-xs text-muted">SiapKerja username</dt>
             <dd className="text-xs mono font-medium text-fg truncate">
               {connection.siapkerjaUsername}
             </dd>
           </div>
           <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs mono text-muted">last_verified_at</dt>
+            <dt className="text-xs text-muted">Last verified</dt>
             <dd
               data-testid="siapkerja-last-verified"
-              className="text-xs mono font-medium text-fg"
+              className="text-xs mono tabular-nums font-medium text-fg"
             >
               {formatVerifiedAt(connection.lastVerifiedAt)}
             </dd>
           </div>
           <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs mono text-muted">participant.fullname</dt>
-            <dd className="text-xs mono font-medium text-fg truncate">
+            <dt className="text-xs text-muted">Full name</dt>
+            <dd className="text-xs font-medium text-fg truncate">
               {profile.fullname}
             </dd>
           </div>
           <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs mono text-muted">participant.mitra</dt>
-            <dd className="text-xs mono font-medium text-fg truncate">
+            <dt className="text-xs text-muted">Host company (Mitra)</dt>
+            <dd className="text-xs font-medium text-fg truncate">
               {profile.mitra ?? 'N/A'}
             </dd>
           </div>
           <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs mono text-muted">participant.position</dt>
-            <dd className="text-xs mono font-medium text-fg truncate">
+            <dt className="text-xs text-muted">Position</dt>
+            <dd className="text-xs font-medium text-fg truncate">
               {profile.position ?? 'N/A'}
             </dd>
           </div>
