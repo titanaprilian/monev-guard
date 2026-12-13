@@ -23,7 +23,7 @@ test.describe('Authentication smoke flow', () => {
     await page.goto('/');
     await expect(page).toHaveURL('/login');
     await expect(
-      page.getByRole('heading', { name: 'Access your workspace' })
+      page.getByRole('heading', { name: 'Sign in to MonevGuard' })
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: /create account/i })
