@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useAuth, LogoutButton } from '@/modules/auth';
+import { SiapkerjaConnectCard } from '@/modules/siapkerja';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,7 +14,7 @@ import {
 } from '@/components/ui/dialog';
 
 export function ProfileView() {
-  const { user, logoutAll } = useAuth();
+  const { user, isAuthenticated, logoutAll } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
   const navigate = useNavigate();
@@ -45,6 +46,8 @@ export function ProfileView() {
           Review your account details and manage active device sessions.
         </p>
       </header>
+
+      <SiapkerjaConnectCard isAuthenticated={isAuthenticated} />
 
       <section className="bg-card border border-c rounded">
         <div className="px-4 py-3 border-b border-c flex items-center justify-between">

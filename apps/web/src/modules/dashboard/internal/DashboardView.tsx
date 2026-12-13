@@ -3,7 +3,7 @@ import { FileCheck2, RefreshCw } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/modules/auth';
-import { SiapkerjaConnectCard } from '@/modules/siapkerja';
+import { SiapkerjaConnectionSummary } from '@/modules/siapkerja';
 import { probeHealth, type HealthProbeState } from './healthProbe';
 import { ReadinessStrip } from './ReadinessStrip';
 import { SystemSettingsLedger } from './SystemSettingsLedger';
@@ -75,7 +75,7 @@ export function DashboardView() {
 
       <ReadinessStrip probe={probe} isAuthenticated={isAuthenticated} />
 
-      <SiapkerjaConnectCard isAuthenticated={isAuthenticated} />
+      <SiapkerjaConnectionSummary isAuthenticated={isAuthenticated} />
 
       {isAuthenticated && isRegularUser && <TodayAttendanceCard />}
 
