@@ -1,21 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { loginThroughUi, useE2eUser } from './helper';
 
-function normalizeText(value: string | null): string {
-  return (value ?? '').replace(/\s+/g, ' ').trim();
-}
-
-async function getSignInBrandText(page: Page): Promise<string> {
-  const brandCandidate = page
-    .locator('div:not(button) > span')
-    .filter({ hasNotText: /^(Light|Dark|System)$/i })
-    .first();
-
-  await expect(brandCandidate).toBeVisible();
-  return normalizeText(await brandCandidate.textContent());
-}
-
-async function openMobileNavigation(page: Page): Promise<Locator> {
+async function openMobileNavigation(page: Page): Promise<void> {
   const menuButton = page.getByRole('button', {
     name: /menu|navigation|sidebar|drawer/i,
   });
@@ -23,10 +9,9 @@ async function openMobileNavigation(page: Page): Promise<Locator> {
   await menuButton.click();
 
   const mobileNav = page.getByRole('navigation', {
-    name: 'Primary navigation',
+    name: 'Mobile navigation',
   });
   await expect(mobileNav).toBeVisible();
-  return mobileNav;
 }
 
 test.describe('App identity and SiapKerja account placement', () => {
@@ -38,43 +23,62 @@ test.describe('App identity and SiapKerja account placement', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/login');
 
-    const signInBrand = await getSignInBrandText(page);
-    expect(signInBrand.length).toBeGreaterThan(0);
-
-    // Pending follow-up: replace template "Monorepo Starter" / "monoRepo"
-    // with a single shared brand across all surfaces.
-    const isTemplatePlaceholder = /monorepo/i.test(signInBrand);
-    if (isTemplatePlaceholder) {
-      test.fail(
-        true,
-        'Pending UI follow-up: unify app identity across sign-in, desktop shell, mobile nav, and document title'
-      );
-    }
-
-    const brandPattern = new RegExp(
-      signInBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-      'i'
-    );
+    const signInBrand = page.getByRole('img', {
+      name: 'MonevGuard',
+      exact: true,
+    });
+    await expect(signInBrand).toBeVisible();
 
     // 1. Document title on sign-in
-    await expect(page).toHaveTitle(brandPattern);
+    await expect(page).toHaveTitle('MonevGuard');
 
     // 2. Desktop shell (sidebar + document title)
     await loginThroughUi(page, e2eUser);
-    await expect(page).toHaveTitle(brandPattern);
+    await expect(page).toHaveTitle('MonevGuard');
 
     const desktopShell = page.locator('aside').first();
     await expect(
-      desktopShell.getByText(signInBrand, { exact: true })
+      desktopShell.getByRole('img', { name: 'MonevGuard', exact: true })
     ).toBeVisible();
+
+    await desktopShell
+      .getByRole('button', { name: 'Collapse sidebar' })
+      .click();
+    await expect(desktopShell).toHaveCSS('width', '80px');
+    const sidebarBounds = await desktopShell.boundingBox();
+    const logoBounds = await desktopShell
+      .getByRole('img', { name: 'MonevGuard mark' })
+      .boundingBox();
+    const expandButtonBounds = await desktopShell
+      .getByRole('button', { name: 'Expand sidebar' })
+      .boundingBox();
+
+    if (!sidebarBounds || !logoBounds || !expandButtonBounds) {
+      throw new Error('Expected collapsed sidebar controls to have bounds');
+    }
+
+    expect(
+      Math.abs(
+        logoBounds.x +
+          logoBounds.width / 2 -
+          (sidebarBounds.x + sidebarBounds.width / 2)
+      )
+    ).toBeLessThanOrEqual(1);
+    expect(logoBounds.y + logoBounds.height).toBeLessThanOrEqual(
+      expandButtonBounds.y
+    );
+
+    await desktopShell.getByRole('button', { name: 'Expand sidebar' }).click();
+    await expect(desktopShell).toHaveCSS('width', '240px');
 
     // 3. Mobile navigation drawer (390px)
     await page.setViewportSize({ width: 390, height: 844 });
     await openMobileNavigation(page);
 
-    const mobileBrand = page.getByText(signInBrand, { exact: true }).first();
-    await expect(mobileBrand).toBeVisible();
-    await expect(page).toHaveTitle(brandPattern);
+    await expect(
+      page.getByRole('heading', { name: 'MonevGuard', exact: true })
+    ).toBeVisible();
+    await expect(page).toHaveTitle('MonevGuard');
   });
 
   test('lets users find and manage SiapKerja account details from /profile', async ({

@@ -1,6 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import { ChevronLeft, Layers } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import type { User } from '@repo/contracts';
+import { BrandLogo } from '@/modules/brand';
 import { cn } from '@/lib/utils';
 import { SidebarUserFooter } from './SidebarUserFooter';
 import {
@@ -30,25 +31,31 @@ export function SidebarNav({
     <aside
       className={cn(
         'hidden md:flex flex-col bg-sidebar border-r border-c shrink-0 transition-all duration-200 ease-in-out',
-        collapsed ? 'w-16' : 'w-60'
+        collapsed ? 'w-20' : 'w-60'
       )}
     >
-      <div className="h-14 flex items-center gap-2 px-4 border-b border-c">
-        <div className="w-6 h-6 rounded border border-c bg-primary flex items-center justify-center shrink-0">
-          <Layers size={12} strokeWidth={2} className="text-primary-fg" />
-        </div>
-        {!collapsed && (
-          <span className="font-semibold text-sm mono whitespace-nowrap text-fg">
-            monoRepo
-          </span>
+      <div
+        className={cn(
+          'flex border-b border-c',
+          collapsed
+            ? 'h-20 flex-col items-center justify-center gap-1 px-1'
+            : 'h-14 items-center gap-2 px-4'
         )}
+      >
+        <BrandLogo
+          variant={collapsed ? 'mark' : 'wordmark'}
+          className={collapsed ? 'h-9 w-9 shrink-0' : undefined}
+        />
         <button
           onClick={onToggleCollapse}
           type="button"
           aria-expanded={!collapsed}
           aria-label={toggleLabel}
           title={toggleLabel}
-          className="ml-auto flex h-8 w-8 items-center justify-center rounded text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted hover:text-fg hover-bg transition-colors cursor-pointer',
+            !collapsed && 'ml-auto'
+          )}
         >
           <ChevronLeft
             size={14}

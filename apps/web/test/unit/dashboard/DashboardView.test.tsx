@@ -132,6 +132,9 @@ describe('DashboardView (System Overview)', () => {
     renderWithProviders(<DashboardView />);
 
     expect(await screen.findByText('Operational')).toBeInTheDocument();
+    expect(screen.queryByText(/starter/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/system configuration/)).toBeInTheDocument();
+    expect(screen.getByText('runtime settings')).toBeInTheDocument();
     expect(screen.getByText('Connected')).toBeInTheDocument();
     expect(screen.getByText('JWT + httpOnly Cookie')).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();

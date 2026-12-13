@@ -1,22 +1,14 @@
 import type { ReactNode } from 'react';
-import { Layers, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
+import { BrandLogo } from '@/modules/brand';
 import { useUIStore } from '@/store/uiStore';
 
-function BrandMark() {
+function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="w-7 h-7 rounded border border-c bg-primary flex items-center justify-center shrink-0">
-        <Layers
-          size={14}
-          strokeWidth={2}
-          className="text-primary-fg"
-          aria-hidden="true"
-        />
-      </div>
-      <span className="font-semibold mono text-sm text-fg">
-        Monorepo Starter
-      </span>
-    </div>
+    <BrandLogo
+      variant={compact ? 'mark' : 'wordmark'}
+      className={compact ? undefined : 'w-52'}
+    />
   );
 }
 
@@ -51,24 +43,23 @@ export function AuthSplitLayout({ children }: { children: ReactNode }) {
 
           <div className="max-w-md space-y-3">
             <p className="text-xs mono uppercase tracking-wide text-muted">
-              Workspace access
+              Attendance & monitoring
             </p>
             <p className="text-2xl font-semibold leading-snug text-fg">
-              One workspace for shared contracts, UI primitives, and modular
-              services.
+              Monitor attendance and manage daily operations.
             </p>
           </div>
 
           <p className="text-xs text-muted">
-            Sign in or create an account to manage your workspace and active
-            sessions.
+            MonevGuard brings Attendance History, Auto-Absen & Guard, and Log
+            Rotation together.
           </p>
         </aside>
 
         <main className="flex-1 flex items-center justify-center p-6">
           <div className="w-full max-w-sm">
             <div className="mb-8 md:hidden">
-              <BrandMark />
+              <BrandMark compact />
             </div>
 
             {children}

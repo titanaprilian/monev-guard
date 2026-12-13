@@ -15,7 +15,7 @@ export function SystemSettingsLedger() {
     <section className="bg-card border border-c rounded">
       <div className="px-4 py-3 border-b border-c flex items-center justify-between">
         <h2 className="font-medium text-sm text-fg">System Settings</h2>
-        <span className="text-xs mono text-muted">starter policy</span>
+        <span className="text-xs mono text-muted">runtime settings</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse">
