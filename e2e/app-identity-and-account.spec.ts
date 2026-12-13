@@ -1,15 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { cleanupE2eUser, createE2eUser, getE2eDatabaseUrl } from './db';
 import { loginThroughUi, useE2eUser } from './helper';
-
-const userSuffix = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-const e2eUser = {
-  id: `e2e-identity-account-${userSuffix}`,
-  name: `E2E Identity Account ${userSuffix}`,
-  email: `e2e-identity-account-${userSuffix}@example.com`,
-  password: 'password123',
-  role: 'user' as const,
-};
 
 function normalizeText(value: string | null): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();

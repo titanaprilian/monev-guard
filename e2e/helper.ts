@@ -47,3 +47,24 @@ export async function loginThroughUi(
     page.getByRole('heading', { name: 'System Overview' })
   ).toBeVisible();
 }
+
+export async function mockJsonRoute(
+  page: Page,
+  matcher: (url: URL) => boolean,
+  method: 'GET' | 'POST',
+  data: unknown
+): Promise<void> {
+  await page.route(matcher, async (route) => {
+    if (
+      route.request().method() !== method ||
+      route.request().isNavigationRequest()
+    ) {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ data }),
+    });
+  });
+}
