@@ -1,9 +1,18 @@
-import { and, asc, eq, lte, notExists } from 'drizzle-orm';
-import type { AutoClockInRunner } from '@repo/contracts';
-import { clockInLogs, guardConfigs, type DbClient } from '@repo/db';
+import { randomUUID } from 'node:crypto';
+import { and, asc, eq, exists, lt, lte, notExists } from 'drizzle-orm';
+import type { AutoClockInResult, AutoClockInRunner } from '@repo/contracts';
+import {
+  autoAbsenRetryStates,
+  clockInLogs,
+  guardConfigs,
+  type DbClient,
+} from '@repo/db';
 
 const JAKARTA_TIME_ZONE = 'Asia/Jakarta';
+const JAKARTA_OFFSET_HOURS = 7;
 const TICK_INTERVAL_MS = 60_000;
+const RETRY_WINDOW_MS = 60 * 60_000;
+const MAX_ATTEMPTS = 3;
 const ADVISORY_LOCK_NAMESPACE = 73_001_060;
 const ADVISORY_LOCK_ID = 1;
 
@@ -42,6 +51,46 @@ export function getJakartaLocalDateTime(now: Date): JakartaLocalDateTime {
   };
 }
 
+function jakartaDateTimeToInstant(date: string, time: string): Date {
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  return new Date(
+    Date.UTC(year!, month! - 1, day!, hour! - JAKARTA_OFFSET_HOURS, minute!)
+  );
+}
+
+function nextJakartaDate(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day! + 1))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function retrySlots(scheduledAt: Date, date: string): Date[] {
+  const midnight = jakartaDateTimeToInstant(nextJakartaDate(date), '00:00');
+  const windowEnd = new Date(
+    Math.min(scheduledAt.getTime() + RETRY_WINDOW_MS, midnight.getTime())
+  );
+  const windowLength = windowEnd.getTime() - scheduledAt.getTime();
+
+  return [0, 1, 2].map(
+    (slot) => new Date(scheduledAt.getTime() + (windowLength * slot) / 3)
+  );
+}
+
+function nextRetryAt(
+  scheduledAt: Date,
+  date: string,
+  attemptsCompleted: number,
+  now: Date
+): Date | null {
+  return (
+    retrySlots(scheduledAt, date)
+      .slice(attemptsCompleted)
+      .find((slot) => slot.getTime() > now.getTime()) ?? null
+  );
+}
+
 export function createAutoAbsenScheduler(input: {
   db: DbClient;
   runner: Pick<AutoClockInRunner, 'run'>;
@@ -49,8 +98,103 @@ export function createAutoAbsenScheduler(input: {
   let interval: ReturnType<typeof setInterval> | undefined;
   let activeTick: Promise<void> | undefined;
 
+  async function finishWithFailure(
+    userId: string,
+    date: string,
+    reason: string,
+    now: Date
+  ): Promise<void> {
+    await input.db.transaction(async (tx) => {
+      await tx.insert(clockInLogs).values({
+        id: randomUUID(),
+        userId,
+        date,
+        mode: 'auto',
+        outcome: 'failed',
+        reason,
+        logRotationEntryId: null,
+        monevAttendanceId: null,
+        createdAt: now,
+      });
+      await tx
+        .delete(autoAbsenRetryStates)
+        .where(
+          and(
+            eq(autoAbsenRetryStates.userId, userId),
+            eq(autoAbsenRetryStates.date, date)
+          )
+        );
+    });
+  }
+
+  async function attemptUser(
+    userId: string,
+    date: string,
+    scheduledAt: Date,
+    attemptsCompleted: number,
+    now: Date
+  ): Promise<void> {
+    let result: AutoClockInResult;
+    try {
+      result = await input.runner.run(userId);
+    } catch (error) {
+      console.error('Auto-absen run failed for user', { userId, error });
+      result = { kind: 'retry', reason: 'submission_failed', date };
+    }
+
+    if (result.kind === 'logged') {
+      await input.db
+        .delete(autoAbsenRetryStates)
+        .where(
+          and(
+            eq(autoAbsenRetryStates.userId, userId),
+            eq(autoAbsenRetryStates.date, date)
+          )
+        );
+      return;
+    }
+
+    const completed = attemptsCompleted + 1;
+    const nextAttemptAt = nextRetryAt(scheduledAt, date, completed, now);
+    if (completed >= MAX_ATTEMPTS || nextAttemptAt === null) {
+      await finishWithFailure(userId, date, result.reason, now);
+      return;
+    }
+
+    await input.db
+      .insert(autoAbsenRetryStates)
+      .values({
+        userId,
+        date,
+        attemptsCompleted: completed,
+        scheduledAt,
+        nextAttemptAt,
+      })
+      .onConflictDoUpdate({
+        target: [autoAbsenRetryStates.userId, autoAbsenRetryStates.date],
+        set: {
+          attemptsCompleted: completed,
+          scheduledAt,
+          nextAttemptAt,
+        },
+      });
+  }
+
   async function runLockedTick(now: Date): Promise<void> {
     const localTime = getJakartaLocalDateTime(now);
+    const autoLogQuery = (
+      userId: typeof guardConfigs.userId | typeof autoAbsenRetryStates.userId
+    ) =>
+      input.db
+        .select({ userId: clockInLogs.userId })
+        .from(clockInLogs)
+        .where(
+          and(
+            eq(clockInLogs.userId, userId),
+            eq(clockInLogs.date, localTime.date),
+            eq(clockInLogs.mode, 'auto')
+          )
+        );
     const session = await input.db.$client.reserve();
     let lockAcquired = false;
 
@@ -61,22 +205,78 @@ export function createAutoAbsenScheduler(input: {
       lockAcquired = lockRows[0]?.acquired === true;
       if (!lockAcquired) return;
 
+      await input.db
+        .delete(autoAbsenRetryStates)
+        .where(lt(autoAbsenRetryStates.date, localTime.date));
+
+      await input.db
+        .delete(autoAbsenRetryStates)
+        .where(
+          and(
+            eq(autoAbsenRetryStates.date, localTime.date),
+            exists(autoLogQuery(autoAbsenRetryStates.userId))
+          )
+        );
+
+      const retryCandidates = await input.db
+        .select({
+          userId: autoAbsenRetryStates.userId,
+          date: autoAbsenRetryStates.date,
+          attemptsCompleted: autoAbsenRetryStates.attemptsCompleted,
+          scheduledAt: autoAbsenRetryStates.scheduledAt,
+        })
+        .from(autoAbsenRetryStates)
+        .innerJoin(
+          guardConfigs,
+          eq(guardConfigs.userId, autoAbsenRetryStates.userId)
+        )
+        .where(
+          and(
+            eq(autoAbsenRetryStates.date, localTime.date),
+            lte(autoAbsenRetryStates.nextAttemptAt, now),
+            eq(guardConfigs.autoAbsen, true),
+            notExists(autoLogQuery(autoAbsenRetryStates.userId))
+          )
+        )
+        .orderBy(asc(autoAbsenRetryStates.userId));
+
+      const retryUserIds = new Set(retryCandidates.map(({ userId }) => userId));
+      for (const retry of retryCandidates) {
+        try {
+          await attemptUser(
+            retry.userId,
+            retry.date,
+            retry.scheduledAt,
+            retry.attemptsCompleted,
+            now
+          );
+        } catch (error) {
+          console.error('Auto-absen run failed for user', {
+            userId: retry.userId,
+            error,
+          });
+        }
+      }
+
       const candidates = await input.db
-        .select({ userId: guardConfigs.userId })
+        .select({
+          userId: guardConfigs.userId,
+          clockInTime: guardConfigs.clockInTime,
+        })
         .from(guardConfigs)
         .where(
           and(
             eq(guardConfigs.autoAbsen, true),
             lte(guardConfigs.clockInTime, localTime.time),
+            notExists(autoLogQuery(guardConfigs.userId)),
             notExists(
               input.db
-                .select({ userId: clockInLogs.userId })
-                .from(clockInLogs)
+                .select({ userId: autoAbsenRetryStates.userId })
+                .from(autoAbsenRetryStates)
                 .where(
                   and(
-                    eq(clockInLogs.userId, guardConfigs.userId),
-                    eq(clockInLogs.date, localTime.date),
-                    eq(clockInLogs.mode, 'auto')
+                    eq(autoAbsenRetryStates.userId, guardConfigs.userId),
+                    eq(autoAbsenRetryStates.date, localTime.date)
                   )
                 )
             )
@@ -84,9 +284,16 @@ export function createAutoAbsenScheduler(input: {
         )
         .orderBy(asc(guardConfigs.userId));
 
-      for (const { userId } of candidates) {
+      for (const { userId, clockInTime } of candidates) {
+        if (retryUserIds.has(userId)) continue;
         try {
-          await input.runner.run(userId);
+          await attemptUser(
+            userId,
+            localTime.date,
+            jakartaDateTimeToInstant(localTime.date, clockInTime),
+            0,
+            now
+          );
         } catch (error) {
           console.error('Auto-absen run failed for user', { userId, error });
         }
