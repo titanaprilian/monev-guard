@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { GuardNextRunPreview } from './GuardNextRunPreview';
 import { GuardStatusBadge } from './GuardStatusBadge';
 import {
   computeNextScheduledRun,
@@ -563,7 +564,7 @@ export function GuardView() {
   const meta = config && draft ? deriveGuardMeta(draft, config) : null;
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-5 max-w-6xl mx-auto">
       <header className="pb-3 border-b-2 border-c">
         <h1 className="text-lg font-semibold text-fg">Auto-Absen & Guard</h1>
         <p className="text-xs text-muted">
@@ -581,22 +582,37 @@ export function GuardView() {
       )}
 
       {config && draft && meta && (
-        <>
-          {!config.siapkerjaConnected && <SiapkerjaLinkBanner />}
-          <GuardSettingsCard
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 items-start">
+          <div className="space-y-5 min-w-0">
+            {!config.siapkerjaConnected && <SiapkerjaLinkBanner />}
+            <GuardSettingsCard
+              config={config}
+              draft={draft}
+              meta={meta}
+              isSaving={isSaving}
+              formError={formError}
+              saveError={saveError}
+              notice={notice}
+              onUpdateDraft={updateDraft}
+              onToggleOffDay={toggleOffDay}
+              onReset={handleReset}
+              onSubmit={(event) => void handleSubmit(event)}
+            />
+          </div>
+
+          <GuardNextRunPreview
             config={config}
-            draft={draft}
-            meta={meta}
-            isSaving={isSaving}
-            formError={formError}
-            saveError={saveError}
-            notice={notice}
-            onUpdateDraft={updateDraft}
-            onToggleOffDay={toggleOffDay}
-            onReset={handleReset}
-            onSubmit={(event) => void handleSubmit(event)}
+            autoAbsen={draft.autoAbsen}
+            clockInTime={draft.clockInTime}
+            offDays={draft.offDays}
+            skipNationalHolidays={draft.skipNationalHolidays}
+            location={draft.location}
+            latitude={draft.latitude}
+            longitude={draft.longitude}
+            guardStatus={meta.guardStatus}
+            nextRun={meta.nextRun}
           />
-        </>
+        </div>
       )}
     </div>
   );

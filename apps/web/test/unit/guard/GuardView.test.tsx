@@ -332,4 +332,29 @@ describe('GuardView', () => {
     ).toBeInTheDocument();
     expect(mockGet).toHaveBeenCalledTimes(2);
   });
+
+  it('renders the sticky Next Run Preview rail with live state and coordinates', async () => {
+    const { user } = renderWithProviders(<GuardView />);
+
+    const preview = await screen.findByRole('complementary', {
+      name: /next run preview/i,
+    });
+    expect(preview).toHaveTextContent(/paused — manual clock-in/i);
+    expect(preview).toHaveTextContent(/not set/i);
+
+    await user.click(screen.getByLabelText(/enable auto-absen/i));
+    fireEvent.change(screen.getByLabelText(/check-in location/i), {
+      target: { value: 'Menara BCA' },
+    });
+    fireEvent.change(screen.getByLabelText(/^latitude$/i), {
+      target: { value: '-6.2000' },
+    });
+    fireEvent.change(screen.getByLabelText(/^longitude$/i), {
+      target: { value: '106.8167' },
+    });
+
+    expect(preview).toHaveTextContent(/armed — auto-absen active/i);
+    expect(preview).toHaveTextContent('-6.2000, 106.8167');
+    expect(preview).toHaveTextContent('Menara BCA');
+  });
 });

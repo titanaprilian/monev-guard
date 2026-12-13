@@ -39,7 +39,7 @@ export function ProfileView() {
     : 'N/A';
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 max-w-6xl mx-auto">
       <header className="pb-3 border-b-2 border-c">
         <h1 className="text-lg font-semibold text-fg">Account & Sessions</h1>
         <p className="text-xs text-muted">
@@ -47,9 +47,8 @@ export function ProfileView() {
         </p>
       </header>
 
-      <SiapkerjaConnectCard isAuthenticated={isAuthenticated} />
-
-      <section className="bg-card border border-c rounded">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <section className="bg-card border border-c rounded">
         <div className="px-4 py-3 border-b border-c flex items-center justify-between">
           <h2 className="font-medium text-sm text-fg">Account Details</h2>
           <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium mono bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
@@ -130,6 +129,9 @@ export function ProfileView() {
           </div>
         </div>
       </section>
+
+      <SiapkerjaConnectCard isAuthenticated={isAuthenticated} />
+      </div>
     </div>
   );
 }

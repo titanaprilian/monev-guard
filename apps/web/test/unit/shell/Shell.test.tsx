@@ -7,6 +7,8 @@ import { useAuth } from '@/modules/auth';
 
 let mockPathname = '/';
 
+const mockNavigate = vi.fn();
+
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
     children,
@@ -25,7 +27,7 @@ vi.mock('@tanstack/react-router', () => ({
       {children}
     </a>
   ),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => mockNavigate,
   useRouterState: ({
     select,
   }: {
@@ -193,10 +195,11 @@ describe('Shell layout component', () => {
       expect(link).toHaveAttribute('title', label);
     }
 
-    const footerLink = screen.getByRole('link', {
-      name: /ada lovelace — account & sessions/i,
+    const footerTrigger = screen.getByRole('button', {
+      name: /ada lovelace — account menu/i,
     });
-    expect(footerLink).toHaveAttribute('title', 'Account & Sessions');
+    expect(footerTrigger).toHaveAttribute('title', 'Ada Lovelace');
+    expect(footerTrigger).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(expandBtn);
     expect(useUIStore.getState().sidebarCollapsed).toBe(false);
@@ -448,5 +451,64 @@ describe('Shell layout component', () => {
     expect(
       screen.queryByRole('link', { name: 'Auto-Absen & Guard' })
     ).not.toBeInTheDocument();
+  });
+
+  it('opens an accessible sidebar user footer popover with name, email, and sign out action', async () => {
+    const logoutMock = vi.fn().mockResolvedValue(undefined);
+    mockNavigate.mockClear();
+    mockedUseAuth.mockReturnValue({
+      user: {
+        id: '10',
+        email: 'ada@example.com',
+        name: 'Ada Lovelace',
+        role: 'user',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      },
+      isAuthenticated: true,
+      isLoading: false,
+      error: null,
+      isAdmin: false,
+      isRegularUser: true,
+      hasRole: (role) => role === 'user',
+      checkAuth: vi.fn(),
+      login: vi.fn(),
+      logout: logoutMock,
+      logoutAll: vi.fn(),
+    });
+
+    const { user } = renderWithProviders(
+      <Shell>
+        <div>Content</div>
+      </Shell>
+    );
+
+    const footerBtn = screen.getByRole('button', {
+      name: /ada lovelace/i,
+    });
+    expect(footerBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(footerBtn).toHaveAttribute('aria-haspopup', 'dialog');
+
+    await user.click(footerBtn);
+
+    expect(footerBtn).toHaveAttribute('aria-expanded', 'true');
+    const popover = screen.getByRole('dialog', { name: /account menu/i });
+    expect(within(popover).getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(within(popover).getByText('ada@example.com')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('dialog', { name: /account menu/i })
+    ).not.toBeInTheDocument();
+    expect(footerBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(footerBtn).toHaveFocus();
+
+    await user.click(footerBtn);
+    const signOutBtn = within(
+      screen.getByRole('dialog', { name: /account menu/i })
+    ).getByRole('button', { name: /sign out/i });
+    await user.click(signOutBtn);
+
+    expect(logoutMock).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' });
   });
 });

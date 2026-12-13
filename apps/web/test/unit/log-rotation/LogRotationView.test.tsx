@@ -920,4 +920,15 @@ describe('LogRotationView', () => {
     expect(mockGet).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalled();
   });
+
+  it('renders the Queue Runway summary card alongside queued and used sections', async () => {
+    renderWithProviders(<LogRotationView />);
+
+    const runway = await screen.findByRole('region', {
+      name: /queue runway/i,
+    });
+    expect(runway).toHaveTextContent('2 entries');
+    expect(runway).toHaveTextContent('1 entry');
+    expect(runway).toHaveTextContent('First queued');
+  });
 });

@@ -7,7 +7,7 @@ export function DashboardView() {
   const showUserOverview = isAuthenticated && isRegularUser;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-6xl mx-auto">
       <header className="pb-3 border-b-2 border-c">
         <h1 className="text-lg font-semibold text-fg">Overview</h1>
         <p className="text-xs text-muted">
