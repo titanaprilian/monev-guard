@@ -54,28 +54,46 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
   };
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const {
     register,
     handleSubmit,
     reset,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<EntryFormValues>({
     resolver: zodResolver(entrySchema),
     defaultValues: defaults,
   });
   const values = watch();
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (isSubmitting && !nextOpen) {
-      return;
-    }
-    setOpen(nextOpen);
+  const closeDialog = () => {
+    setConfirmDiscard(false);
+    setOpen(false);
     setServerError(null);
     reset(defaults);
   };
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) {
+      setConfirmDiscard(false);
+      setServerError(null);
+      reset(defaults);
+      setOpen(true);
+      return;
+    }
+    if (isSubmitting) {
+      return;
+    }
+    if (isDirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    closeDialog();
+  };
+
   const onSubmit = async (values: EntryFormValues) => {
+    setConfirmDiscard(false);
     setServerError(null);
     const fallback = isEdit
       ? 'Failed to update entry.'
@@ -139,6 +157,36 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
       onSubmit={handleSubmit(onSubmit)}
     >
       {fields}
+      {confirmDiscard && (
+        <div
+          role="alert"
+          className="rounded border border-[var(--warning)] bg-panel px-3 py-2.5 space-y-2 text-xs"
+        >
+          <p className="font-medium text-fg">Discard unsaved changes?</p>
+          <p className="text-muted">
+            You have unsaved edits in this entry. Closing now will lose your
+            text.
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmDiscard(false)}
+            >
+              Keep Editing
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={closeDialog}
+            >
+              Discard Changes
+            </Button>
+          </div>
+        </div>
+      )}
     </LogbookDialog>
   );
 }

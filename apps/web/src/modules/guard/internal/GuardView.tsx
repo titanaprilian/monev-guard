@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ShieldCheck } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   AUTO_CLOCK_IN_WINDOW,
   WEEKDAYS,
@@ -12,6 +13,12 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { GuardStatusBadge } from './GuardStatusBadge';
+import {
+  computeNextScheduledRun,
+  getGuardStatus,
+  type GuardStatusKind,
+} from './guardStatus';
 import { useGuardConfig } from './useGuardConfig';
 
 type Draft = {
@@ -45,6 +52,454 @@ function parseCoordinateValue(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
+function normalizeOffDays(offDays: readonly Weekday[]): string {
+  return WEEKDAYS.filter((day) => offDays.includes(day)).join(',');
+}
+
+function isDraftDirty(draft: Draft, config: GuardConfig): boolean {
+  const initial = toDraft(config);
+  return (
+    draft.autoAbsen !== initial.autoAbsen ||
+    draft.clockInTime !== initial.clockInTime ||
+    normalizeOffDays(draft.offDays) !== normalizeOffDays(initial.offDays) ||
+    draft.skipNationalHolidays !== initial.skipNationalHolidays ||
+    draft.location.trim() !== initial.location.trim() ||
+    draft.latitude.trim() !== initial.latitude.trim() ||
+    draft.longitude.trim() !== initial.longitude.trim()
+  );
+}
+
+function parseValidatedCoordinates(
+  rawLatitude: string,
+  rawLongitude: string
+):
+  | { error: string }
+  | { latitude: number | null; longitude: number | null } {
+  const latitude = parseCoordinateValue(rawLatitude);
+  const longitude = parseCoordinateValue(rawLongitude);
+  if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
+    return { error: 'Latitude and longitude must be valid numbers.' };
+  }
+  if ((latitude === null) !== (longitude === null)) {
+    return {
+      error: 'Enter both latitude and longitude, or leave both empty.',
+    };
+  }
+  if (latitude === null || longitude === null) {
+    return { latitude: null, longitude: null };
+  }
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    return {
+      error:
+        'Latitude must be between -90 and 90, and longitude between -180 and 180.',
+    };
+  }
+  return { latitude, longitude };
+}
+
+function validateGuardDraft(
+  draft: Draft,
+  config: GuardConfig
+): { error: string } | { input: UpdateGuardConfigInput } {
+  const coords = parseValidatedCoordinates(draft.latitude, draft.longitude);
+  if ('error' in coords) {
+    return coords;
+  }
+
+  const effectiveLocation =
+    draft.location.trim() ||
+    (config.locationFromProfile ? config.location : null);
+  if (draft.autoAbsen && !effectiveLocation) {
+    return {
+      error: 'Enter a check-in location before arming Auto-Absen.',
+    };
+  }
+  if (
+    draft.autoAbsen &&
+    (coords.latitude === null || coords.longitude === null)
+  ) {
+    return {
+      error:
+        'Enter latitude and longitude coordinates before arming Auto-Absen.',
+    };
+  }
+
+  return {
+    input: {
+      autoAbsen: draft.autoAbsen,
+      clockInTime: draft.clockInTime,
+      offDays: WEEKDAYS.filter((day) => draft.offDays.includes(day)),
+      skipNationalHolidays: draft.skipNationalHolidays,
+      location: draft.location.trim() || null,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+    },
+  };
+}
+
+function deriveGuardMeta(draft: Draft, config: GuardConfig): {
+  isDirty: boolean;
+  guardStatus: GuardStatusKind;
+  nextRun: string | null;
+} {
+  const coords = parseValidatedCoordinates(draft.latitude, draft.longitude);
+  const hasCoordinates =
+    !('error' in coords) &&
+    coords.latitude !== null &&
+    coords.longitude !== null;
+  const hasLocation = Boolean(
+    draft.location.trim() ||
+      (config.locationFromProfile ? config.location : null)
+  );
+  const guardStatus = getGuardStatus({
+    autoAbsen: draft.autoAbsen,
+    siapkerjaConnected: config.siapkerjaConnected,
+    hasLocation,
+    hasCoordinates,
+  });
+  return {
+    isDirty: isDraftDirty(draft, config),
+    guardStatus,
+    nextRun:
+      guardStatus === 'armed'
+        ? computeNextScheduledRun(draft.clockInTime, draft.offDays)
+        : null,
+  };
+}
+
+function GuardStatusHeader({
+  autoAbsen,
+  siapkerjaConnected,
+  isSaving,
+  guardStatus,
+  nextRun,
+  onToggle,
+}: {
+  autoAbsen: boolean;
+  siapkerjaConnected: boolean;
+  isSaving: boolean;
+  guardStatus: GuardStatusKind;
+  nextRun: string | null;
+  onToggle: (checked: boolean) => void;
+}) {
+  return (
+    <div className="rounded border border-c bg-panel p-3.5 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <Checkbox
+            id="guard-auto-absen"
+            checked={autoAbsen}
+            onCheckedChange={onToggle}
+            disabled={!siapkerjaConnected || isSaving}
+          />
+          <Label
+            htmlFor="guard-auto-absen"
+            className="text-sm font-semibold text-fg"
+          >
+            Enable Auto-Absen
+          </Label>
+        </div>
+        <GuardStatusBadge status={guardStatus} />
+      </div>
+      <p className="text-xs text-muted">
+        Clock in automatically between 17:00 and 23:00 WIB on working days,
+        after the normal manual clock-in window.
+      </p>
+      {guardStatus === 'armed' && nextRun && (
+        <p className="text-xs mono tabular-nums text-fg pt-2 border-t border-c">
+          Next scheduled run: {nextRun}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function GuardLoadFallback({
+  status,
+  message,
+  onRetry,
+}: {
+  status: 'loading' | 'error';
+  message?: string;
+  onRetry: () => void;
+}) {
+  return (
+    <section className="bg-card border border-c rounded px-4 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {status === 'loading' ? (
+        <p role="status" aria-busy="true" className="text-xs mono text-muted">
+          Loading guard settings...
+        </p>
+      ) : (
+        <>
+          <p role="alert" className="text-sm text-[var(--error)]">
+            {message}
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            Retry
+          </Button>
+        </>
+      )}
+    </section>
+  );
+}
+
+function GuardFormMessages({
+  formError,
+  saveError,
+  notice,
+}: {
+  formError: string | null;
+  saveError: string | null;
+  notice: string | null;
+}) {
+  return (
+    <>
+      {formError && (
+        <p role="alert" className="text-xs text-[var(--error)]">
+          {formError}
+        </p>
+      )}
+      {saveError && (
+        <p role="alert" className="text-xs text-[var(--error)]">
+          {saveError}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-xs text-[var(--success)]">
+          {notice}
+        </p>
+      )}
+    </>
+  );
+}
+
+function SiapkerjaLinkBanner() {
+  return (
+    <div
+      role="status"
+      className="bg-panel border border-c rounded px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+    >
+      <p className="text-xs text-muted">
+        Connect your SiapKerja account to enable Auto-Absen and sync your
+        company address.
+      </p>
+      <Link
+        to="/profile"
+        className="text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4 shrink-0"
+      >
+        Connect SiapKerja in Account Settings
+      </Link>
+    </div>
+  );
+}
+
+function GuardSettingsCard({
+  config,
+  draft,
+  meta,
+  isSaving,
+  formError,
+  saveError,
+  notice,
+  onUpdateDraft,
+  onToggleOffDay,
+  onReset,
+  onSubmit,
+}: {
+  config: GuardConfig;
+  draft: Draft;
+  meta: {
+    isDirty: boolean;
+    guardStatus: GuardStatusKind;
+    nextRun: string | null;
+  };
+  isSaving: boolean;
+  formError: string | null;
+  saveError: string | null;
+  notice: string | null;
+  onUpdateDraft: (updater: (current: Draft) => Draft) => void;
+  onToggleOffDay: (day: Weekday, checked: boolean) => void;
+  onReset: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <section className="bg-card border border-c rounded">
+      <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
+        <h2 className="font-medium text-sm text-fg flex items-center gap-2">
+          <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
+          Guard settings
+        </h2>
+        <span className="text-xs mono text-muted">
+          {config.siapkerjaConnected
+            ? 'SiapKerja linked'
+            : 'SiapKerja not linked'}
+        </span>
+      </div>
+
+      <form onSubmit={onSubmit} className="p-4 space-y-5">
+        <GuardStatusHeader
+          autoAbsen={draft.autoAbsen}
+          siapkerjaConnected={config.siapkerjaConnected}
+          isSaving={isSaving}
+          guardStatus={meta.guardStatus}
+          nextRun={meta.nextRun}
+          onToggle={(checked) =>
+            onUpdateDraft((current) => ({ ...current, autoAbsen: checked }))
+          }
+        />
+
+        <div className="space-y-1.5">
+          <Label htmlFor="guard-clock-in">Clock-in time (WIB)</Label>
+          <Input
+            id="guard-clock-in"
+            type="time"
+            min={AUTO_CLOCK_IN_WINDOW.from}
+            max={AUTO_CLOCK_IN_WINDOW.to}
+            value={draft.clockInTime}
+            onChange={(event) =>
+              onUpdateDraft((current) => ({
+                ...current,
+                clockInTime: event.target.value,
+              }))
+            }
+            disabled={isSaving}
+            required
+            className="w-40"
+          />
+        </div>
+
+        <fieldset className="space-y-2">
+          <legend className="text-xs mono text-muted uppercase tracking-wide">
+            Weekly off-days
+          </legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {WEEKDAYS.map((day) => (
+              <label
+                key={day}
+                className="flex items-center gap-2 text-sm text-fg"
+              >
+                <Checkbox
+                  checked={draft.offDays.includes(day)}
+                  onCheckedChange={(checked) => onToggleOffDay(day, checked)}
+                  disabled={isSaving}
+                />
+                <span>{day.charAt(0).toUpperCase() + day.slice(1)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id="guard-skip-holidays"
+            checked={draft.skipNationalHolidays}
+            onCheckedChange={(checked) =>
+              onUpdateDraft((current) => ({
+                ...current,
+                skipNationalHolidays: checked,
+              }))
+            }
+            disabled={isSaving}
+          />
+          <div>
+            <Label htmlFor="guard-skip-holidays">Skip national holidays</Label>
+            <p className="text-xs text-muted">
+              Skip Auto-Absen on Indonesian national holidays.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="guard-location">Check-in location</Label>
+          <Input
+            id="guard-location"
+            value={draft.location}
+            onChange={(event) =>
+              onUpdateDraft((current) => ({
+                ...current,
+                location: event.target.value,
+              }))
+            }
+            disabled={isSaving}
+            placeholder="e.g. Jl. Jenderal Sudirman 1, Jakarta"
+          />
+          {config.locationFromProfile && config.location && (
+            <p className="text-xs text-muted">
+              Using your SiapKerja company address: {config.location}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="guard-latitude">Latitude</Label>
+            <Input
+              id="guard-latitude"
+              type="number"
+              step="any"
+              min="-90"
+              max="90"
+              value={draft.latitude}
+              onChange={(event) =>
+                onUpdateDraft((current) => ({
+                  ...current,
+                  latitude: event.target.value,
+                }))
+              }
+              disabled={isSaving}
+              placeholder="-6.2000"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="guard-longitude">Longitude</Label>
+            <Input
+              id="guard-longitude"
+              type="number"
+              step="any"
+              min="-180"
+              max="180"
+              value={draft.longitude}
+              onChange={(event) =>
+                onUpdateDraft((current) => ({
+                  ...current,
+                  longitude: event.target.value,
+                }))
+              }
+              disabled={isSaving}
+              placeholder="106.8167"
+            />
+          </div>
+        </div>
+
+        <GuardFormMessages
+          formError={formError}
+          saveError={saveError}
+          notice={notice}
+        />
+
+        <div className="pt-1 flex flex-wrap items-center gap-2">
+          <Button type="submit" disabled={isSaving} aria-busy={isSaving}>
+            {isSaving ? 'Saving...' : 'Save guard settings'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!meta.isDirty || isSaving}
+            onClick={onReset}
+          >
+            Reset
+          </Button>
+          {meta.isDirty && (
+            <span className="text-xs mono text-[var(--warning)]">
+              Unsaved changes
+            </span>
+          )}
+        </div>
+      </form>
+    </section>
+  );
+}
+
 export function GuardView() {
   const { state, reload, save, isSaving, saveError } = useGuardConfig();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -59,17 +514,27 @@ export function GuardView() {
     }
   }, [config]);
 
+  const updateDraft = (updater: (current: Draft) => Draft) => {
+    setNotice(null);
+    setDraft((current) => (current ? updater(current) : current));
+  };
+
   const toggleOffDay = (day: Weekday, checked: boolean) => {
-    setDraft((current) =>
-      current
-        ? {
-            ...current,
-            offDays: checked
-              ? [...current.offDays, day]
-              : current.offDays.filter((value) => value !== day),
-          }
-        : current
-    );
+    updateDraft((current) => ({
+      ...current,
+      offDays: checked
+        ? [...current.offDays, day]
+        : current.offDays.filter((value) => value !== day),
+    }));
+  };
+
+  const handleReset = () => {
+    if (!config) {
+      return;
+    }
+    setDraft(toDraft(config));
+    setFormError(null);
+    setNotice(null);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -78,15 +543,9 @@ export function GuardView() {
       return;
     }
 
-    const latitude = parseCoordinateValue(draft.latitude);
-    const longitude = parseCoordinateValue(draft.longitude);
-    if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
-      setFormError('Latitude and longitude must be valid numbers.');
-      setNotice(null);
-      return;
-    }
-    if ((latitude === null) !== (longitude === null)) {
-      setFormError('Enter both latitude and longitude, or leave both empty.');
+    const result = validateGuardDraft(draft, config);
+    if ('error' in result) {
+      setFormError(result.error);
       setNotice(null);
       return;
     }
@@ -94,21 +553,14 @@ export function GuardView() {
     setFormError(null);
     setNotice(null);
 
-    const input: UpdateGuardConfigInput = {
-      autoAbsen: draft.autoAbsen,
-      clockInTime: draft.clockInTime,
-      offDays: WEEKDAYS.filter((day) => draft.offDays.includes(day)),
-      skipNationalHolidays: draft.skipNationalHolidays,
-      location: draft.location.trim() || null,
-      latitude,
-      longitude,
-    };
-
-    const saved = await save(input);
+    const saved = await save(result.input);
     if (saved) {
       setNotice('Guard settings saved.');
+      toast.success('Guard settings saved.');
     }
   };
+
+  const meta = config && draft ? deriveGuardMeta(draft, config) : null;
 
   return (
     <div className="space-y-5 max-w-3xl">
@@ -121,245 +573,29 @@ export function GuardView() {
       </header>
 
       {state.status !== 'ready' && (
-        <section className="bg-card border border-c rounded px-4 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {state.status === 'loading' ? (
-            <p
-              role="status"
-              aria-busy="true"
-              className="text-xs mono text-muted"
-            >
-              Loading guard settings...
-            </p>
-          ) : (
-            <>
-              <p role="alert" className="text-sm text-[var(--error)]">
-                {state.message}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void reload()}
-              >
-                Retry
-              </Button>
-            </>
-          )}
-        </section>
+        <GuardLoadFallback
+          status={state.status}
+          message={state.status === 'error' ? state.message : undefined}
+          onRetry={() => void reload()}
+        />
       )}
 
-      {config && draft && (
+      {config && draft && meta && (
         <>
-          {!config.siapkerjaConnected && (
-            <div
-              role="status"
-              className="bg-panel border border-c rounded px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-            >
-              <p className="text-xs text-muted">
-                Connect your SiapKerja account to enable Auto-Absen and sync
-                your company address.
-              </p>
-              <Link
-                to="/profile"
-                className="text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4 shrink-0"
-              >
-                Connect SiapKerja in Account Settings
-              </Link>
-            </div>
-          )}
-
-          <section className="bg-card border border-c rounded">
-            <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
-              <h2 className="font-medium text-sm text-fg flex items-center gap-2">
-                <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
-                Guard settings
-              </h2>
-              <span className="text-xs mono text-muted">
-                {config.siapkerjaConnected
-                  ? 'SiapKerja linked'
-                  : 'SiapKerja not linked'}
-              </span>
-            </div>
-
-            <form
-              onSubmit={(event) => void handleSubmit(event)}
-              className="p-4 space-y-5"
-            >
-              <div className="flex items-start gap-2">
-                <Checkbox
-                  id="guard-auto-absen"
-                  checked={draft.autoAbsen}
-                  onCheckedChange={(checked) =>
-                    setDraft((current) =>
-                      current ? { ...current, autoAbsen: checked } : current
-                    )
-                  }
-                  disabled={!config.siapkerjaConnected || isSaving}
-                />
-                <div>
-                  <Label htmlFor="guard-auto-absen">Enable Auto-Absen</Label>
-                  <p className="text-xs text-muted">
-                    Clock in automatically between 17:00 and 23:00 WIB on
-                    working days, after the normal manual clock-in window.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="guard-clock-in">Clock-in time (WIB)</Label>
-                <Input
-                  id="guard-clock-in"
-                  type="time"
-                  min={AUTO_CLOCK_IN_WINDOW.from}
-                  max={AUTO_CLOCK_IN_WINDOW.to}
-                  value={draft.clockInTime}
-                  onChange={(event) =>
-                    setDraft((current) =>
-                      current
-                        ? { ...current, clockInTime: event.target.value }
-                        : current
-                    )
-                  }
-                  disabled={isSaving}
-                  required
-                  className="w-40"
-                />
-              </div>
-
-              <fieldset className="space-y-2">
-                <legend className="text-xs mono text-muted uppercase tracking-wide">
-                  Weekly off-days
-                </legend>
-                <div className="flex flex-wrap gap-x-4 gap-y-2">
-                  {WEEKDAYS.map((day) => (
-                    <label
-                      key={day}
-                      className="flex items-center gap-2 text-sm text-fg"
-                    >
-                      <Checkbox
-                        checked={draft.offDays.includes(day)}
-                        onCheckedChange={(checked) =>
-                          toggleOffDay(day, checked)
-                        }
-                        disabled={isSaving}
-                      />
-                      <span>{day.charAt(0).toUpperCase() + day.slice(1)}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-
-              <div className="flex items-start gap-2">
-                <Checkbox
-                  id="guard-skip-holidays"
-                  checked={draft.skipNationalHolidays}
-                  onCheckedChange={(checked) =>
-                    setDraft((current) =>
-                      current
-                        ? { ...current, skipNationalHolidays: checked }
-                        : current
-                    )
-                  }
-                  disabled={isSaving}
-                />
-                <div>
-                  <Label htmlFor="guard-skip-holidays">
-                    Skip national holidays
-                  </Label>
-                  <p className="text-xs text-muted">
-                    Skip Auto-Absen on Indonesian national holidays.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="guard-location">Check-in location</Label>
-                <Input
-                  id="guard-location"
-                  value={draft.location}
-                  onChange={(event) =>
-                    setDraft((current) =>
-                      current
-                        ? { ...current, location: event.target.value }
-                        : current
-                    )
-                  }
-                  disabled={isSaving}
-                  placeholder="e.g. Jl. Jenderal Sudirman 1, Jakarta"
-                />
-                {config.locationFromProfile && config.location && (
-                  <p className="text-xs text-muted">
-                    Using your SiapKerja company address: {config.location}
-                  </p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="guard-latitude">Latitude</Label>
-                  <Input
-                    id="guard-latitude"
-                    type="number"
-                    step="any"
-                    min="-90"
-                    max="90"
-                    value={draft.latitude}
-                    onChange={(event) =>
-                      setDraft((current) =>
-                        current
-                          ? { ...current, latitude: event.target.value }
-                          : current
-                      )
-                    }
-                    disabled={isSaving}
-                    placeholder="-6.2000"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="guard-longitude">Longitude</Label>
-                  <Input
-                    id="guard-longitude"
-                    type="number"
-                    step="any"
-                    min="-180"
-                    max="180"
-                    value={draft.longitude}
-                    onChange={(event) =>
-                      setDraft((current) =>
-                        current
-                          ? { ...current, longitude: event.target.value }
-                          : current
-                      )
-                    }
-                    disabled={isSaving}
-                    placeholder="106.8167"
-                  />
-                </div>
-              </div>
-
-              {formError && (
-                <p role="alert" className="text-xs text-[var(--error)]">
-                  {formError}
-                </p>
-              )}
-              {saveError && (
-                <p role="alert" className="text-xs text-[var(--error)]">
-                  {saveError}
-                </p>
-              )}
-              {notice && (
-                <p role="status" className="text-xs text-[var(--success)]">
-                  {notice}
-                </p>
-              )}
-
-              <div className="pt-1">
-                <Button type="submit" disabled={isSaving} aria-busy={isSaving}>
-                  {isSaving ? 'Saving...' : 'Save guard settings'}
-                </Button>
-              </div>
-            </form>
-          </section>
+          {!config.siapkerjaConnected && <SiapkerjaLinkBanner />}
+          <GuardSettingsCard
+            config={config}
+            draft={draft}
+            meta={meta}
+            isSaving={isSaving}
+            formError={formError}
+            saveError={saveError}
+            notice={notice}
+            onUpdateDraft={updateDraft}
+            onToggleOffDay={toggleOffDay}
+            onReset={handleReset}
+            onSubmit={(event) => void handleSubmit(event)}
+          />
         </>
       )}
     </div>

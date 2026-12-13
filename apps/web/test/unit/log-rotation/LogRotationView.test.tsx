@@ -258,13 +258,52 @@ describe('LogRotationView', () => {
     );
   });
 
-  it('shows empty states when there are no queued or used entries', async () => {
+  it('shows empty states and runway warning when there are no queued or used entries', async () => {
     mockGet.mockResolvedValueOnce({ data: { data: [] }, error: null });
     renderWithProviders(<LogRotationView />);
     expect(
-      await screen.findByText('No queued entries. Add one to get started.')
+      await screen.findByText('Queue runway is empty')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('No queued entries. Add one to get started.')
     ).toBeInTheDocument();
     expect(screen.getByText('No used entries yet.')).toBeInTheDocument();
+  });
+
+  it('guards dirty form dismissal in EntryFormDialog', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    await screen.findByRole('region', { name: 'Queued (Unused)' });
+
+    await user.click(screen.getByRole('button', { name: 'Add Entry' }));
+    const activityField = screen.getByLabelText('Activity log');
+    await user.type(activityField, 'Draft text in progress');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(
+      await screen.findByText('Discard unsaved changes?')
+    ).toBeInTheDocument();
+    expect(activityField).toHaveValue('Draft text in progress');
+
+    await user.click(screen.getByRole('button', { name: 'Keep Editing' }));
+    expect(
+      screen.queryByText('Discard unsaved changes?')
+    ).not.toBeInTheDocument();
+    expect(activityField).toHaveValue('Draft text in progress');
+
+    await user.keyboard('{Escape}');
+    expect(
+      await screen.findByText('Discard unsaved changes?')
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Discard Changes' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Add Entry' })
+      ).not.toBeInTheDocument()
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add Entry' }));
+    expect(screen.getByLabelText('Activity log')).toHaveValue('');
   });
 
   it('retries loading when Retry is clicked after an error', async () => {
@@ -304,6 +343,7 @@ describe('LogRotationView', () => {
       'Server rejected entry'
     );
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Discard Changes' }));
 
     await user.click(
       within(queued).getAllByRole('button', { name: 'Delete' })[0]!
@@ -365,10 +405,10 @@ describe('LogRotationView', () => {
     const used = screen.getByRole('region', { name: 'Used' });
 
     expect(
-      within(queued).getByRole('button', { name: 'Reorder First queued' })
+      within(queued).getByRole('button', { name: 'Reorder #1 Next entry' })
     ).toBeInTheDocument();
     expect(
-      within(queued).getByRole('button', { name: 'Reorder Second queued' })
+      within(queued).getByRole('button', { name: 'Reorder #2 entry' })
     ).toBeInTheDocument();
     expect(
       within(used).queryByRole('button', { name: /^Reorder / })
@@ -404,7 +444,7 @@ describe('LogRotationView', () => {
         });
       });
     const handle = within(queued).getByRole('button', {
-      name: 'Reorder First queued',
+      name: 'Reorder #1 Next entry',
     });
 
     handle.focus();
@@ -459,7 +499,7 @@ describe('LogRotationView', () => {
         });
       });
     const handle = within(queued).getByRole('button', {
-      name: 'Reorder First queued',
+      name: 'Reorder #1 Next entry',
     });
 
     handle.focus();
@@ -512,7 +552,7 @@ describe('LogRotationView', () => {
       });
 
     const handle1 = within(queued).getByRole('button', {
-      name: 'Reorder First queued',
+      name: 'Reorder #1 Next entry',
     });
     handle1.focus();
     await user.keyboard(' ');
@@ -542,7 +582,7 @@ describe('LogRotationView', () => {
       });
 
     const handle2 = within(queued).getByRole('button', {
-      name: 'Reorder Second queued',
+      name: 'Reorder #1 Next entry',
     });
     handle2.focus();
     await user.keyboard(' ');

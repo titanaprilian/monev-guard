@@ -13,6 +13,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
+import { AlertTriangle } from 'lucide-react';
 import type { LogRotationEntry } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import { EntryFormDialog } from './EntryFormDialog';
@@ -32,7 +33,9 @@ function usedTime(entry: LogRotationEntry): number {
 export function LogRotationView() {
   const { state, reload, reorderQueued } = useLogRotationEntries();
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     })
@@ -126,9 +129,32 @@ export function LogRotationView() {
               </span>
             </div>
             {queued.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-muted">
-                No queued entries. Add one to get started.
-              </p>
+              <div className="p-4 space-y-3">
+                <div
+                  role="status"
+                  className="rounded border border-[var(--warning)] bg-panel px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-fg"
+                >
+                  <AlertTriangle
+                    size={15}
+                    strokeWidth={2}
+                    className="text-[var(--warning)] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-medium text-fg">
+                      Queue runway is empty
+                    </p>
+                    <p className="text-muted">
+                      Auto-Absen needs at least one queued entry to submit your
+                      daily log. Add an entry or reset a used one to keep
+                      automatic clock-in running.
+                    </p>
+                  </div>
+                </div>
+                <p className="py-2 text-sm text-muted">
+                  No queued entries. Add one to get started.
+                </p>
+              </div>
             ) : (
               <DndContext
                 sensors={sensors}
