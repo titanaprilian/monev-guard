@@ -45,6 +45,7 @@ test.describe('App identity and SiapKerja account placement', () => {
     await desktopShell
       .getByRole('button', { name: 'Collapse sidebar' })
       .click();
+    await expect(desktopShell).toHaveCSS('width', '80px');
     const sidebarBounds = await desktopShell.boundingBox();
     const logoBounds = await desktopShell
       .getByRole('img', { name: 'MonevGuard mark' })
