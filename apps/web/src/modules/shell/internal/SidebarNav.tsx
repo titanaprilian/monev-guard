@@ -68,12 +68,6 @@ export function SidebarNav({
         </button>
       </div>
 
-      {!collapsed && (
-        <div className="px-4 py-2 text-xs mono text-muted border-b border-c">
-          workspace / <span className="text-fg">default</span>
-        </div>
-      )}
-
       <nav
         aria-label="Primary navigation"
         className="flex-1 px-2 py-3 space-y-1"

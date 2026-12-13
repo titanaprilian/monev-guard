@@ -1,6 +1,7 @@
 import { useRouterState } from '@tanstack/react-router';
 import { Menu, Moon, Sun } from 'lucide-react';
 import type { Theme } from '@/store/uiStore';
+import { APP_NAME } from '@/modules/brand';
 import { getBreadcrumbLabel } from './navItems';
 
 export interface TopBarProps {
@@ -31,7 +32,7 @@ export function TopBar({ onOpenMobile, theme, onToggleTheme }: TopBarProps) {
       </button>
 
       <nav aria-label="Breadcrumb" className="text-xs mono text-muted truncate">
-        workspace / <span className="text-fg font-medium">{breadcrumb}</span>
+        {APP_NAME} / <span className="text-fg font-medium">{breadcrumb}</span>
       </nav>
 
       <div className="ml-auto flex items-center gap-2">

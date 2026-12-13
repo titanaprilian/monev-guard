@@ -25,6 +25,8 @@ describe('Router boundary state components', () => {
     const status = screen.getByRole('status');
     expect(status).toBeInTheDocument();
     expect(status).toHaveTextContent(/checking session/i);
+    expect(status).toHaveTextContent('Verifying your session');
+    expect(status).not.toHaveTextContent(/workspace access/i);
   });
 
   it('renders RouterError with message, retry action, and Overview link', async () => {
@@ -50,6 +52,9 @@ describe('Router boundary state components', () => {
     expect(screen.getByText('404')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /page not found/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('The requested page does not exist.')
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /back to overview/i })
