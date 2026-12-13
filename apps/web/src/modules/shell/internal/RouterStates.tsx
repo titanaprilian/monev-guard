@@ -67,7 +67,7 @@ export function RouterPending() {
         />
         <div>
           <p className="text-sm font-medium text-fg">Checking session…</p>
-          <p className="text-xs mono text-muted">Verifying workspace access</p>
+          <p className="text-xs mono text-muted">Verifying your session</p>
         </div>
       </div>
     </div>
@@ -130,7 +130,7 @@ export function RouterNotFound() {
       badgeIcon={<FileQuestion size={15} strokeWidth={2} aria-hidden="true" />}
       badgeText="404"
       title="Page not found"
-      description="The requested route does not exist in this workspace."
+      description="The requested page does not exist."
       actions={
         <Link
           to="/"

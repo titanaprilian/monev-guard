@@ -86,6 +86,13 @@ describe('Shell layout component', () => {
 
     expect(screen.getByTestId('test-child')).toBeInTheDocument();
 
+    expect(
+      screen.getByRole('navigation', { name: /breadcrumb/i })
+    ).toHaveTextContent('MonevGuard / Overview');
+    expect(screen.getByRole('complementary')).not.toHaveTextContent(
+      /workspace|default/i
+    );
+
     expect(screen.getByRole('img', { name: 'MonevGuard' })).toHaveAttribute(
       'src',
       '/monev-guard-logo-light.png'
@@ -131,7 +138,7 @@ describe('Shell layout component', () => {
       </Shell>
     );
 
-    expect(breadcrumb).toHaveTextContent('workspace / Account & Sessions');
+    expect(breadcrumb).toHaveTextContent('MonevGuard / Account & Sessions');
     expect(
       screen.getByRole('link', { name: 'Account & Sessions' })
     ).toHaveAttribute('aria-current', 'page');
