@@ -9,7 +9,7 @@ async function openMobileNavigation(page: Page): Promise<Locator> {
   await menuButton.click();
 
   const mobileNav = page.getByRole('navigation', {
-    name: 'Primary navigation',
+    name: 'Mobile navigation',
   });
   await expect(mobileNav).toBeVisible();
   return mobileNav;
@@ -70,6 +70,7 @@ test.describe('App identity and SiapKerja account placement', () => {
     );
 
     await desktopShell.getByRole('button', { name: 'Expand sidebar' }).click();
+    await expect(desktopShell).toHaveCSS('width', '240px');
 
     // 3. Mobile navigation drawer (390px)
     await page.setViewportSize({ width: 390, height: 844 });
