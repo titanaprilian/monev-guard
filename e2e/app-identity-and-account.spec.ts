@@ -1,7 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { loginThroughUi, useE2eUser } from './helper';
 
-async function openMobileNavigation(page: Page): Promise<Locator> {
+async function openMobileNavigation(page: Page): Promise<void> {
   const menuButton = page.getByRole('button', {
     name: /menu|navigation|sidebar|drawer/i,
   });
@@ -12,7 +12,6 @@ async function openMobileNavigation(page: Page): Promise<Locator> {
     name: 'Mobile navigation',
   });
   await expect(mobileNav).toBeVisible();
-  return mobileNav;
 }
 
 test.describe('App identity and SiapKerja account placement', () => {
@@ -74,10 +73,10 @@ test.describe('App identity and SiapKerja account placement', () => {
 
     // 3. Mobile navigation drawer (390px)
     await page.setViewportSize({ width: 390, height: 844 });
-    const mobileNav = await openMobileNavigation(page);
+    await openMobileNavigation(page);
 
     await expect(
-      mobileNav.getByText('MonevGuard', { exact: true })
+      page.getByRole('heading', { name: 'MonevGuard', exact: true })
     ).toBeVisible();
     await expect(page).toHaveTitle('MonevGuard');
   });
