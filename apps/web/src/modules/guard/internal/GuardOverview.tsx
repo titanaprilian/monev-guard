@@ -45,7 +45,10 @@ export function GuardOverview() {
     >
       <div className="px-4 py-3 border-b border-c flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h2 id="guard-overview-heading" className="text-sm font-medium text-fg">
+          <h2
+            id="guard-overview-heading"
+            className="text-sm font-medium text-fg"
+          >
             Attendance guard
           </h2>
           {state.status === 'ready' && (

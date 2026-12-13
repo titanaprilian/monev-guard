@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { ChevronsUpDown, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -106,7 +100,9 @@ function UserFooterPopover({
       )}
     >
       <div className="px-3 py-2.5 border-b border-c leading-tight">
-        <div className="text-sm font-medium text-fg truncate">{displayName}</div>
+        <div className="text-sm font-medium text-fg truncate">
+          {displayName}
+        </div>
         {displayEmail && (
           <div className="text-xs text-muted truncate mt-0.5">
             {displayEmail}

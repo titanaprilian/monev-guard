@@ -73,9 +73,7 @@ function isDraftDirty(draft: Draft, config: GuardConfig): boolean {
 function parseValidatedCoordinates(
   rawLatitude: string,
   rawLongitude: string
-):
-  | { error: string }
-  | { latitude: number | null; longitude: number | null } {
+): { error: string } | { latitude: number | null; longitude: number | null } {
   const latitude = parseCoordinateValue(rawLatitude);
   const longitude = parseCoordinateValue(rawLongitude);
   if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
@@ -138,7 +136,10 @@ function validateGuardDraft(
   };
 }
 
-function deriveGuardMeta(draft: Draft, config: GuardConfig): {
+function deriveGuardMeta(
+  draft: Draft,
+  config: GuardConfig
+): {
   isDirty: boolean;
   guardStatus: GuardStatusKind;
   nextRun: string | null;
@@ -150,7 +151,7 @@ function deriveGuardMeta(draft: Draft, config: GuardConfig): {
     coords.longitude !== null;
   const hasLocation = Boolean(
     draft.location.trim() ||
-      (config.locationFromProfile ? config.location : null)
+    (config.locationFromProfile ? config.location : null)
   );
   const guardStatus = getGuardStatus({
     autoAbsen: draft.autoAbsen,

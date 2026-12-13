@@ -222,9 +222,7 @@ export function LogRotationView() {
                     aria-hidden="true"
                   />
                   <div>
-                    <p className="font-medium text-fg">
-                      Queue runway is empty
-                    </p>
+                    <p className="font-medium text-fg">Queue runway is empty</p>
                     <p className="text-muted">
                       Auto-Absen needs at least one queued entry to submit your
                       daily log. Add an entry or reset a used one to keep
