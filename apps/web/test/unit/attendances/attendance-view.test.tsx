@@ -155,6 +155,24 @@ describe('today attendance', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText(/No attendance recorded yet/)).toBeVisible();
   });
+
+  it('refreshes today’s attendance from the Refresh button', async () => {
+    mocks.todayGet.mockResolvedValueOnce(
+      response({
+        status: 'not_yet_absent',
+        date: jakartaToday(),
+        clockInTime: '17:00',
+      } satisfies TodayAttendanceStatus)
+    );
+    const { user } = renderWithProviders(<TodayAttendanceCard />);
+
+    expect(await screen.findByText(/No attendance recorded yet/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(
+      await screen.findByText(/Attendance recorded · PRESENT/)
+    ).toBeVisible();
+    expect(mocks.todayGet).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('attendance history', () => {

@@ -116,6 +116,69 @@ describe('DashboardView (attendance guard overview)', () => {
     ).toHaveAttribute('href', '/guard');
   });
 
+  it.each([
+    {
+      label: 'a paused guard with no scheduled workdays',
+      config: {
+        ...GUARD_CONFIG,
+        autoAbsen: false,
+        offDays: [
+          'monday',
+          'tuesday',
+          'wednesday',
+          'thursday',
+          'friday',
+          'saturday',
+          'sunday',
+        ],
+      },
+      status: 'Automatic attendance is paused.',
+      schedule: 'No scheduled workdays',
+    },
+    {
+      label: 'a disconnected account with custom working days',
+      config: {
+        ...GUARD_CONFIG,
+        siapkerjaConnected: false,
+        offDays: ['wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+      },
+      status: 'Connect your SiapKerja account to enable automatic attendance.',
+      schedule: 'Monday, Tuesday',
+    },
+    {
+      label: 'a guard that needs location settings',
+      config: {
+        ...GUARD_CONFIG,
+        location: null,
+        latitude: null,
+        longitude: null,
+      },
+      status: 'Add a check-in location and coordinates to finish guard setup.',
+      schedule: 'Monday through Friday',
+    },
+  ])('explains $label', async ({ config, status, schedule }) => {
+    mocks.guardGet.mockResolvedValue(response(config));
+    renderWithProviders(<DashboardView />);
+
+    expect(await screen.findByText(status)).toBeVisible();
+    expect(screen.getByText(schedule)).toBeVisible();
+  });
+
+  it('retries loading guard settings after an error', async () => {
+    mocks.guardGet
+      .mockRejectedValueOnce(new Error('Guard settings are unavailable.'))
+      .mockResolvedValueOnce(response(GUARD_CONFIG));
+    const { user } = renderWithProviders(<DashboardView />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Guard settings are unavailable.'
+    );
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(
+      await screen.findByText(/Automatic attendance is enabled/i)
+    ).toBeVisible();
+  });
+
   it('shows read-only attendance history and can page to older records', async () => {
     mocks.attendanceGet
       .mockResolvedValueOnce(
