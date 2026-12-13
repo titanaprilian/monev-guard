@@ -3,32 +3,38 @@ import { renderWithProviders, screen, waitFor, within } from '../../utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardView } from '@/modules/dashboard';
 
-const mockHealthGet = vi.fn();
-const mockSiapkerjaGet = vi.fn();
-const mockSiapkerjaPost = vi.fn();
-const mockUseAuth = vi.fn();
-const mockNavigate = vi.fn();
+const mocks = vi.hoisted(() => ({
+  guardGet: vi.fn(),
+  todayGet: vi.fn(),
+  attendanceGet: vi.fn(),
+
+  auth: {
+    user: {
+      id: 'user-1',
+      email: 'user@example.com',
+      name: 'Regular User',
+      role: 'user',
+    },
+    isAuthenticated: true,
+    isRegularUser: true,
+  },
+}));
 
 vi.mock('@/lib/api', () => ({
   api: {
-    health: {
-      get: (...args: unknown[]) => mockHealthGet(...args),
-    },
-    siapkerja: {
-      connection: {
-        get: (...args: unknown[]) => mockSiapkerjaGet(...args),
-        post: (...args: unknown[]) => mockSiapkerjaPost(...args),
-      },
+    guard: { get: mocks.guardGet },
+    attendances: {
+      today: { get: mocks.todayGet },
+      get: mocks.attendanceGet,
     },
   },
 }));
 
 vi.mock('@/modules/auth', () => ({
-  useAuth: () => mockUseAuth(),
+  useAuth: () => mocks.auth,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-  useNavigate: () => mockNavigate,
   Link: ({
     to,
     children,
@@ -44,324 +50,224 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
-function createAuthMock(overrides: Record<string, unknown> = {}) {
-  return {
-    user: {
-      id: 'user-1',
-      email: 'admin@example.com',
-      name: 'Admin User',
-      createdAt: new Date('2025-01-01T00:00:00.000Z'),
-    },
-    isAuthenticated: true,
-    isRegularUser: false,
-    isLoading: false,
-    error: null,
-    checkAuth: vi.fn(),
-    login: vi.fn(),
-    register: vi.fn(),
-    logout: vi.fn(),
-    logoutAll: vi.fn().mockResolvedValue(undefined),
-    ...overrides,
-  };
+const GUARD_CONFIG = {
+  autoAbsen: true,
+  clockInTime: '17:00',
+  offDays: ['saturday', 'sunday'],
+  skipNationalHolidays: true,
+  location: 'Office Jakarta',
+  latitude: -6.2,
+  longitude: 106.8,
+  siapkerjaConnected: true,
+  locationFromProfile: false,
+};
+
+function response<T>(data: T) {
+  return { data: { data }, error: null };
 }
 
-describe('DashboardView (System Overview)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockUseAuth.mockReturnValue(createAuthMock());
-    mockHealthGet.mockResolvedValue({
-      data: { status: 'ok', db: true },
-      error: null,
-    });
-    mockSiapkerjaGet.mockReturnValue(new Promise(() => {}));
-  });
+beforeEach(() => {
+  vi.clearAllMocks();
 
-  it('links regular users to the clock-in page', async () => {
-    mockUseAuth.mockReturnValue(createAuthMock({ isRegularUser: true }));
-    renderWithProviders(<DashboardView />);
+  mocks.guardGet.mockResolvedValue(response(GUARD_CONFIG));
+  mocks.todayGet.mockResolvedValue(
+    response({
+      status: 'already_absent',
+      date: '2026-12-13',
+      attendance: {
+        id: 'attendance-1',
+        date: '2026-12-13',
+        status: 'PRESENT',
+        createdAt: '2026-12-13T01:00:00.000Z',
+        approvalStatus: 'SUBMITTED',
+        reviewedAt: null,
+        leaveReason: null,
+        latitude: -6.2,
+        longitude: 106.8,
+        checkInTime: '08:02:15',
+        checkOutTime: null,
+        notes: null,
+        dailyLog: null,
+      },
+      dailyLog: null,
+    })
+  );
+  mocks.attendanceGet.mockResolvedValue(response([]));
+});
 
-    const action = await screen.findByRole('link', {
-      name: /fill the report today/i,
-    });
-    expect(action).toHaveAttribute('href', '/clock-in');
-  });
-
-  it('does not show the clock-in action to admins', async () => {
-    renderWithProviders(<DashboardView />);
-    await screen.findByText('Operational');
-
-    expect(
-      screen.queryByRole('link', { name: /fill the report today/i })
-    ).not.toBeInTheDocument();
-  });
-
-  it('renders loading skeleton state while initial health probe is in flight', () => {
-    mockHealthGet.mockReturnValue(new Promise(() => {}));
-
+describe('DashboardView (attendance guard overview)', () => {
+  it('shows guard status, schedule, today’s attendance, and a route to settings', async () => {
     renderWithProviders(<DashboardView />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'System Overview' })
+      await screen.findByRole('heading', { level: 1, name: /overview/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /refresh health/i })
-    ).toBeDisabled();
-    expect(screen.getAllByTestId('readiness-skeleton').length).toBeGreaterThan(
-      0
-    );
+      await screen.findByText(/automatic attendance is enabled/i)
+    ).toBeVisible();
+    expect(screen.getByText(/17:00 WIB/)).toBeVisible();
+    expect(screen.getByText(/Monday through Friday/i)).toBeVisible();
+    expect(screen.getByText(/national holidays/i)).toBeVisible();
+    expect(
+      await screen.findByText(/Attendance recorded · PRESENT/)
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /guard settings/i })
+    ).toHaveAttribute('href', '/guard');
   });
 
-  it('uses understandable labels for failed technical health checks', async () => {
-    mockHealthGet.mockRejectedValueOnce(new Error('Network timeout'));
+  it.each([
+    {
+      label: 'a paused guard with no scheduled workdays',
+      config: {
+        ...GUARD_CONFIG,
+        autoAbsen: false,
+        offDays: [
+          'monday',
+          'tuesday',
+          'wednesday',
+          'thursday',
+          'friday',
+          'saturday',
+          'sunday',
+        ],
+      },
+      status: 'Automatic attendance is paused.',
+      schedule: 'No scheduled workdays',
+    },
+    {
+      label: 'a disconnected account with custom working days',
+      config: {
+        ...GUARD_CONFIG,
+        siapkerjaConnected: false,
+        offDays: ['wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+      },
+      status: 'Connect your SiapKerja account to enable automatic attendance.',
+      schedule: 'Monday, Tuesday',
+    },
+    {
+      label: 'a guard that needs location settings',
+      config: {
+        ...GUARD_CONFIG,
+        location: null,
+        latitude: null,
+        longitude: null,
+      },
+      status: 'Add a check-in location and coordinates to finish guard setup.',
+      schedule: 'Monday through Friday',
+    },
+  ])('explains $label', async ({ config, status, schedule }) => {
+    mocks.guardGet.mockResolvedValue(response(config));
     renderWithProviders(<DashboardView />);
 
-    const readiness = await screen.findByRole('region', {
-      name: /live readiness/i,
-    });
-    expect(within(readiness).getByText('Unreachable')).toBeVisible();
-    expect(within(readiness).getByText('Unavailable')).toBeVisible();
+    expect(await screen.findByText(status)).toBeVisible();
+    expect(screen.getByText(schedule)).toBeVisible();
+  });
+
+  it('retries loading guard settings after an error', async () => {
+    mocks.guardGet
+      .mockRejectedValueOnce(new Error('Guard settings are unavailable.'))
+      .mockResolvedValueOnce(response(GUARD_CONFIG));
+    const { user } = renderWithProviders(<DashboardView />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Guard settings are unavailable.'
+    );
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(
-      within(readiness).getByText(/health probe failed: network timeout/i)
+      await screen.findByText(/Automatic attendance is enabled/i)
     ).toBeVisible();
   });
 
-  it('renders healthy readiness strip, system settings ledger, and current session without fake chrome', async () => {
-    renderWithProviders(<DashboardView />);
-
-    expect(await screen.findByText('Operational')).toBeInTheDocument();
-    expect(screen.queryByText(/starter/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/system configuration/)).toBeInTheDocument();
-    expect(screen.getByText('runtime settings')).toBeInTheDocument();
-    expect(screen.getByText('Connected')).toBeInTheDocument();
-    expect(screen.getByText('JWT + httpOnly Cookie')).toBeInTheDocument();
-    expect(screen.getByText('Active')).toBeInTheDocument();
-    expect(screen.getByText(/\d+\s*ms/)).toBeInTheDocument();
-
-    // System Settings Ledger
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'System Settings' })
-    ).toBeInTheDocument();
-    expect(screen.getByText('environment')).toBeInTheDocument();
-    expect(screen.getByText('version')).toBeInTheDocument();
-    expect(screen.getByText('auth.access_ttl')).toBeInTheDocument();
-    expect(screen.getByText('auth.refresh_mode')).toBeInTheDocument();
-
-    expect(screen.getByText('admin@example.com')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /revoke all sessions/i })
-    ).toBeInTheDocument();
-
-    // Zero fake chrome
-    expect(screen.queryByText('Metric one')).not.toBeInTheDocument();
-    expect(screen.queryByText('Jane Cooper')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: '+ Add new' })
-    ).not.toBeInTheDocument();
-  });
-
-  it('invokes GET /health on Refresh Health click and updates live status', async () => {
-    const { user } = renderWithProviders(<DashboardView />);
-
-    expect(await screen.findByText('Operational')).toBeInTheDocument();
-    expect(mockHealthGet).toHaveBeenCalledTimes(1);
-
-    mockHealthGet.mockResolvedValueOnce({
-      data: { status: 'ok', db: false },
-      error: null,
-    });
-
-    await user.click(screen.getByRole('button', { name: /refresh health/i }));
-
-    await waitFor(() => {
-      expect(mockHealthGet).toHaveBeenCalledTimes(2);
-    });
-    expect(await screen.findByText('Disconnected')).toBeInTheDocument();
-  });
-
-  it('displays recoverable error state when health probe fails and recovers on retry', async () => {
-    mockHealthGet.mockRejectedValueOnce(new Error('Network timeout'));
-
-    const { user } = renderWithProviders(<DashboardView />);
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Network timeout'
-    );
-    expect(screen.getByText('Unreachable')).toBeInTheDocument();
-    expect(screen.getByText('Unavailable')).toBeInTheDocument();
-
-    mockHealthGet.mockResolvedValueOnce({
-      data: { status: 'ok', db: true },
-      error: null,
-    });
-
-    await user.click(screen.getByRole('button', { name: /refresh health/i }));
-
-    expect(await screen.findByText('Operational')).toBeInTheDocument();
-    expect(screen.getByText('Connected')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('opens confirmation dialog for Revoke all sessions and calls logoutAll on confirm', async () => {
-    const logoutAllSpy = vi.fn().mockResolvedValue(undefined);
-    mockUseAuth.mockReturnValue(createAuthMock({ logoutAll: logoutAllSpy }));
-
-    const { user } = renderWithProviders(<DashboardView />);
-    await screen.findByText('Operational');
-
-    await user.click(
-      screen.getByRole('button', { name: /revoke all sessions/i })
-    );
-
-    expect(
-      screen.getByRole('heading', { name: /revoke all sessions/i })
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /confirm revoke/i }));
-
-    await waitFor(() => {
-      expect(logoutAllSpy).toHaveBeenCalledTimes(1);
-    });
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' });
-  });
-
-  it('closes Revoke all sessions dialog on Cancel without calling logoutAll', async () => {
-    const logoutAllSpy = vi.fn().mockResolvedValue(undefined);
-    mockUseAuth.mockReturnValue(createAuthMock({ logoutAll: logoutAllSpy }));
-
-    const { user } = renderWithProviders(<DashboardView />);
-    await screen.findByText('Operational');
-
-    await user.click(
-      screen.getByRole('button', { name: /revoke all sessions/i })
-    );
-    expect(
-      screen.getByRole('heading', { name: /revoke all sessions/i })
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /cancel/i }));
-
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('heading', { name: /revoke all sessions/i })
-      ).not.toBeInTheDocument();
-    });
-    expect(logoutAllSpy).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-
-  it('renders Degraded, Inactive, and error states for non-ok health responses and unauthenticated session', async () => {
-    mockUseAuth.mockReturnValue(
-      createAuthMock({ user: null, isAuthenticated: false })
-    );
-    mockHealthGet.mockResolvedValueOnce({
-      data: { status: 'degraded', db: false },
-      error: null,
-    });
-
-    const { user } = renderWithProviders(<DashboardView />);
-
-    expect(await screen.findByText('Degraded')).toBeInTheDocument();
-    expect(screen.getByText('Disconnected')).toBeInTheDocument();
-    expect(screen.getByText('Inactive')).toBeInTheDocument();
-    expect(screen.getByText('N/A')).toBeInTheDocument();
-    expect(screen.getByText('Disabled')).toBeInTheDocument();
-
-    mockHealthGet.mockResolvedValueOnce({
-      data: null,
-      error: { status: 503, value: 'Service Unavailable' },
-    });
-
-    await user.click(screen.getByRole('button', { name: /refresh health/i }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'API health check failed'
-    );
-
-    mockHealthGet.mockRejectedValueOnce('non-error rejection');
-    await user.click(screen.getByRole('button', { name: /refresh health/i }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Unable to reach API'
-    );
-  });
-
-  it('links disconnected users from the Overview status to account management', async () => {
-    mockSiapkerjaGet.mockResolvedValue({
-      data: { data: { connected: false } },
-      error: null,
-    });
-    renderWithProviders(<DashboardView />);
-
-    const status = await screen.findByRole('region', {
-      name: /siapkerja account status/i,
-    });
-    expect(within(status).getByText('Not connected')).toBeInTheDocument();
-    expect(
-      within(status).getByRole('link', { name: /connect account/i })
-    ).toHaveAttribute('href', '/profile');
-    expect(
-      within(status).queryByLabelText(/siapkerja username or email/i)
-    ).not.toBeInTheDocument();
-    expect(
-      within(status).queryByLabelText(/siapkerja password/i)
-    ).not.toBeInTheDocument();
-    expect(
-      within(status).queryByRole('button', { name: /re-verify|disconnect/i })
-    ).not.toBeInTheDocument();
-  });
-
-  it('shows connected status and links to account management without duplicating controls', async () => {
-    mockSiapkerjaGet.mockResolvedValue({
-      data: {
-        data: {
-          connected: true,
-          siapkerjaUsername: 'ani@example.com',
-          lastVerifiedAt: '2026-12-11T02:00:00.000Z',
-          profile: {
-            fullname: 'Ani Lestari',
-            mitra: 'PT Maju',
-            position: 'Frontend Developer',
-            participantId: 'participant-42',
-            startDate: '2026-01-05',
-            endDate: '2026-06-05',
-            companyAddress: 'Jl. Sudirman 1',
+  it('shows read-only attendance history and can page to older records', async () => {
+    mocks.attendanceGet
+      .mockResolvedValueOnce(
+        response([
+          {
+            id: 'attendance-current',
+            date: '2026-12-12',
+            status: 'PRESENT',
+            createdAt: '2026-12-12T01:00:00.000Z',
+            approvalStatus: 'SUBMITTED',
+            reviewedAt: null,
+            leaveReason: null,
+            latitude: -6.2,
+            longitude: 106.8,
+            checkInTime: '08:00:00',
+            checkOutTime: null,
+            notes: null,
+            dailyLog: null,
           },
-        },
-      },
-      error: null,
-    });
+        ])
+      )
+      .mockResolvedValueOnce(
+        response([
+          {
+            id: 'attendance-older',
+            date: '2026-11-30',
+            status: 'PRESENT',
+            createdAt: '2026-11-30T01:00:00.000Z',
+            approvalStatus: 'APPROVED',
+            reviewedAt: null,
+            leaveReason: null,
+            latitude: -6.2,
+            longitude: 106.8,
+            checkInTime: '08:04:00',
+            checkOutTime: null,
+            notes: null,
+            dailyLog: null,
+          },
+        ])
+      );
+    const { user } = renderWithProviders(<DashboardView />);
 
-    renderWithProviders(<DashboardView />);
-
-    const status = await screen.findByRole('region', {
-      name: /siapkerja account status/i,
-    });
-    expect(within(status).getByText('Connected')).toBeInTheDocument();
+    await user.click(
+      await screen.findByRole('button', {
+        name: /December 12, 2026, PRESENT/i,
+      })
+    );
+    const dialog = screen.getByRole('dialog');
     expect(
-      within(status).getByRole('link', { name: /manage account/i })
-    ).toHaveAttribute('href', '/profile');
+      within(dialog).getByRole('heading', { name: /attendance for/i })
+    ).toBeVisible();
+    expect(within(dialog).getByText('PRESENT')).toBeVisible();
     expect(
-      within(status).queryByText('ani@example.com')
-    ).not.toBeInTheDocument();
-    expect(within(status).queryByText('Ani Lestari')).not.toBeInTheDocument();
-    expect(
-      within(status).queryByRole('button', {
-        name: /re-verify|update credentials|disconnect/i,
+      within(dialog).queryByRole('button', {
+        name: /submit clock-in|edit|delete/i,
       })
     ).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: /previous month/i }));
+
+    expect(
+      await screen.findByRole('button', {
+        name: /November 30, 2026, PRESENT/i,
+      })
+    ).toBeVisible();
+    await waitFor(() => expect(mocks.attendanceGet).toHaveBeenCalledTimes(2));
+    expect(mocks.attendanceGet).toHaveBeenLastCalledWith({
+      $query: { startDate: '2026-11-01', endDate: '2026-11-30' },
+    });
   });
 
-  it('hides the SiapKerja card and skips its request when unauthenticated', async () => {
-    mockUseAuth.mockReturnValue(
-      createAuthMock({ user: null, isAuthenticated: false })
-    );
-
+  it('does not expose diagnostics, system settings, or manual report actions', async () => {
     renderWithProviders(<DashboardView />);
 
-    await screen.findByText('Operational');
+    await screen.findByText(/Attendance recorded · PRESENT/);
+
+    expect(screen.queryByText(/live readiness/i)).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { name: /siapkerja account/i })
+      screen.queryByRole('heading', { name: /system settings/i })
     ).not.toBeInTheDocument();
-    expect(mockSiapkerjaGet).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(/JWT \+ httpOnly Cookie/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /fill the report today/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /calendar & history/i })
+    ).not.toBeInTheDocument();
   });
 });

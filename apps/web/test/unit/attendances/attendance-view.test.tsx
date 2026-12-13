@@ -1,46 +1,15 @@
-import { createElement, type ReactNode } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, renderWithProviders, screen, waitFor, within } from '../../utils';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   MagangHubAttendance,
-  MagangHubDailyLog,
   TodayAttendanceStatus,
 } from '@repo/contracts';
-import { AttendanceView, TodayAttendanceCard } from '@/modules/attendances';
-import { DashboardView } from '@/modules/dashboard';
+import { AttendanceHistory, TodayAttendanceCard } from '@/modules/attendances';
 
 const mocks = vi.hoisted(() => ({
   todayGet: vi.fn(),
   rangeGet: vi.fn(),
-  probeHealth: vi.fn(),
-  authState: {
-    user: { email: 'user@example.com' },
-    isAuthenticated: true,
-    isRegularUser: true,
-    logoutAll: vi.fn(),
-  },
-}));
-
-vi.mock('@/modules/auth', () => ({
-  useAuth: () => mocks.authState,
-}));
-
-vi.mock('@/modules/siapkerja', () => ({
-  SiapkerjaConnectCard: () => null,
-  SiapkerjaConnectionSummary: () => null,
-}));
-vi.mock('@/modules/dashboard/internal/healthProbe', () => ({
-  probeHealth: mocks.probeHealth,
-}));
-vi.mock('@/modules/dashboard/internal/ReadinessStrip', () => ({
-  ReadinessStrip: () => null,
-}));
-vi.mock('@/modules/dashboard/internal/SystemSettingsLedger', () => ({
-  SystemSettingsLedger: () => null,
-}));
-vi.mock('@/modules/dashboard/internal/CurrentSessionPanel', () => ({
-  CurrentSessionPanel: () => null,
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -52,47 +21,28 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
-vi.mock('@tanstack/react-router', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@tanstack/react-router')>();
-  return {
-    ...actual,
-    Link: ({
-      to,
-      children,
-      className,
-    }: {
-      to: string;
-      children: ReactNode;
-      className?: string;
-    }) => createElement('a', { href: to, className }, children),
-  };
-});
-
-const DAILY_LOG: MagangHubDailyLog = {
-  id: 'log-1',
-  date: '2026-12-11',
-  activity: 'Reviewed the project plan',
-  status: 'submitted',
-  attendanceId: 'attendance-1',
-  createdAt: '2026-12-11T02:00:00.000Z',
-  updatedAt: null,
-};
-
 const ATTENDANCE: MagangHubAttendance = {
   id: 'attendance-1',
-  date: '2026-12-11',
-  status: 'ON_LEAVE',
-  createdAt: '2026-12-11T01:00:00.000Z',
+  date: '2026-12-13',
+  status: 'PRESENT',
+  createdAt: '2026-12-13T01:00:00.000Z',
   approvalStatus: 'SUBMITTED',
   reviewedAt: null,
-  leaveReason: 'Medical appointment',
+  leaveReason: null,
   latitude: -6.2,
   longitude: 106.8,
   checkInTime: '08:02:15',
   checkOutTime: '17:10:00',
-  notes: 'Appointment details reviewed',
-  dailyLog: DAILY_LOG,
+  notes: 'Reviewed by the supervisor',
+  dailyLog: {
+    id: 'log-1',
+    date: '2026-12-13',
+    activity: 'Daily report content stays on Monev.',
+    status: 'submitted',
+    attendanceId: 'attendance-1',
+    createdAt: '2026-12-13T02:00:00.000Z',
+    updatedAt: null,
+  },
 };
 
 function jakartaToday(): string {
@@ -108,298 +58,316 @@ function jakartaToday(): string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-function toEnvelope<T>(data: T) {
+function response<T>(data: T) {
   return { data: { data }, error: null };
 }
 
-const OTHER_TODAY_STATUSES: Array<{
-  name: string;
-  status: TodayAttendanceStatus;
-  expected: string;
-}> = [
-  {
-    name: 'scheduled off-day',
-    status: { status: 'off_day', date: '2026-12-11', weekday: 'friday' },
-    expected: 'Today is your scheduled off-day (friday).',
-  },
-  {
-    name: 'national holiday',
-    status: {
-      status: 'holiday',
-      date: '2026-12-11',
-      holiday: {
-        id: 'holiday-1',
-        date: '2026-12-11',
-        name: 'Founders Day',
-        type: 'NATIONAL',
-        isNational: true,
-      },
-    },
-    expected: 'National holiday: Founders Day',
-  },
-  {
-    name: 'disconnected account',
-    status: {
-      status: 'unconfigured',
-      date: '2026-12-11',
-      reason: 'siapkerja_not_connected',
-    },
-    expected: 'Connect your SiapKerja account to load attendance.',
-  },
-  {
-    name: 'missing participant ID',
-    status: {
-      status: 'unconfigured',
-      date: '2026-12-11',
-      reason: 'participant_id_missing',
-    },
-    expected: 'Your SiapKerja profile is missing its participant ID.',
-  },
-  {
-    name: 'service error',
-    status: {
-      status: 'error',
-      date: '2026-12-11',
-      message: 'Monev is unavailable.',
-    },
-    expected: 'Monev is unavailable.',
-  },
-];
-
 beforeEach(() => {
-  mocks.todayGet.mockReset();
-  mocks.rangeGet.mockReset();
-  mocks.probeHealth.mockReset();
-  mocks.probeHealth.mockResolvedValue({ status: 'healthy' });
-  mocks.authState.isAuthenticated = true;
-  mocks.authState.isRegularUser = true;
-});
-
-afterEach(() => {
-  cleanup();
-});
-
-describe('today attendance card', () => {
-  it.each(OTHER_TODAY_STATUSES)(
-    'renders the $name status',
-    async ({ status, expected }) => {
-      mocks.todayGet.mockResolvedValue(toEnvelope(status));
-
-      render(<TodayAttendanceCard />);
-
-      expect(await screen.findByText(expected)).toBeTruthy();
-    }
+  vi.clearAllMocks();
+  mocks.todayGet.mockResolvedValue(
+    response({
+      status: 'already_absent',
+      date: jakartaToday(),
+      attendance: { ...ATTENDANCE, date: jakartaToday() },
+      dailyLog: ATTENDANCE.dailyLog ?? null,
+    } satisfies TodayAttendanceStatus)
   );
+  mocks.rangeGet.mockResolvedValue(response([]));
+});
 
-  it('shows recoverable API and network errors and retries', async () => {
+describe('today attendance', () => {
+  it('shows attendance outcome without showing or submitting a daily log', async () => {
+    renderWithProviders(<TodayAttendanceCard />);
+
+    expect(
+      await screen.findByText(/Attendance recorded · PRESENT/)
+    ).toBeVisible();
+    expect(screen.getByText(/Check-in 08:02:15/)).toBeVisible();
+    expect(
+      screen.queryByText('Daily report content stays on Monev.')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /submit clock-in|submit report/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /calendar & history/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'off-day',
+      { status: 'off_day', date: '2026-12-11', weekday: 'friday' },
+      'Today is your scheduled off-day (friday).',
+    ],
+    [
+      'holiday',
+      {
+        status: 'holiday',
+        date: '2026-12-11',
+        holiday: {
+          id: 'holiday-1',
+          date: '2026-12-11',
+          name: 'Founders Day',
+          type: 'NATIONAL',
+          isNational: true,
+        },
+      },
+      'National holiday: Founders Day',
+    ],
+    [
+      'not-yet-recorded',
+      { status: 'not_yet_absent', date: '2026-12-11', clockInTime: '17:00' },
+      /No attendance recorded yet/,
+    ],
+    [
+      'unconfigured',
+      {
+        status: 'unconfigured',
+        date: '2026-12-11',
+        reason: 'siapkerja_not_connected',
+      },
+      /Connect your SiapKerja account/,
+    ],
+  ] as const)('shows the %s result', async (_name, status, expected) => {
+    mocks.todayGet.mockResolvedValue(response(status));
+
+    renderWithProviders(<TodayAttendanceCard />);
+
+    expect(await screen.findByText(expected)).toBeVisible();
+  });
+
+  it('retries a failed attendance check', async () => {
     mocks.todayGet
-      .mockResolvedValueOnce({
-        data: null,
-        error: { value: { error: { message: 'Monev says try again.' } } },
-      })
-      .mockRejectedValueOnce(new Error('Network is offline.'))
+      .mockRejectedValueOnce(new Error('Monev is offline.'))
       .mockResolvedValueOnce(
-        toEnvelope({
+        response({
           status: 'not_yet_absent',
           date: jakartaToday(),
           clockInTime: '17:00',
         } satisfies TodayAttendanceStatus)
       );
-    const user = userEvent.setup();
+    const { user } = renderWithProviders(<TodayAttendanceCard />);
 
-    render(<TodayAttendanceCard />);
-
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'Monev says try again.'
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Monev is offline.'
     );
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'Network is offline.'
-    );
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText(/No attendance recorded yet/)).toBeTruthy();
+    expect(await screen.findByText(/No attendance recorded yet/)).toBeVisible();
   });
 
-  it('shows the live status, refreshes manually, and links to the calendar', async () => {
-    const today = jakartaToday();
-    const status: TodayAttendanceStatus = {
-      status: 'already_absent',
-      date: today,
-      attendance: { ...ATTENDANCE, date: today },
-      dailyLog: { ...DAILY_LOG, date: today },
-    };
-    mocks.todayGet.mockResolvedValue(toEnvelope(status));
-    const user = userEvent.setup();
-
-    render(<TodayAttendanceCard />);
-
-    expect(
-      await screen.findByText(/Attendance recorded · ON_LEAVE/)
-    ).toBeTruthy();
-    expect(screen.getByText('Reviewed the project plan')).toBeTruthy();
-    expect(screen.getByText('Check-in 08:02:15')).toBeTruthy();
-    expect(
-      screen
-        .getByRole('link', { name: 'Calendar & history' })
-        .getAttribute('href')
-    ).toBe('/attendances');
-
-    await user.click(screen.getByRole('button', { name: 'Refresh' }));
-    await waitFor(() => expect(mocks.todayGet).toHaveBeenCalledTimes(2));
-  });
-});
-
-describe('dashboard attendance status', () => {
-  it('shows the card only to an authenticated user account', async () => {
-    const today = jakartaToday();
-    mocks.todayGet.mockResolvedValue(
-      toEnvelope({
+  it('refreshes today’s attendance from the Refresh button', async () => {
+    mocks.todayGet.mockResolvedValueOnce(
+      response({
         status: 'not_yet_absent',
-        date: today,
+        date: jakartaToday(),
         clockInTime: '17:00',
       } satisfies TodayAttendanceStatus)
     );
+    const { user } = renderWithProviders(<TodayAttendanceCard />);
 
-    render(<DashboardView />);
+    expect(await screen.findByText(/No attendance recorded yet/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(
-      await screen.findByRole('heading', { name: 'Today’s attendance' })
-    ).toBeTruthy();
-    expect(await screen.findByText(/No attendance recorded yet/)).toBeTruthy();
-    await waitFor(() => {
-      expect(
-        screen
-          .getByRole('button', { name: /Refresh Health/ })
-          .hasAttribute('disabled')
-      ).toBe(false);
-    });
-
-    cleanup();
-    mocks.authState.isRegularUser = false;
-    render(<DashboardView />);
-    expect(
-      screen.queryByRole('heading', { name: 'Today’s attendance' })
-    ).toBeNull();
-    await waitFor(() => {
-      expect(
-        screen
-          .getByRole('button', { name: /Refresh Health/ })
-          .hasAttribute('disabled')
-      ).toBe(false);
-    });
+      await screen.findByText(/Attendance recorded · PRESENT/)
+    ).toBeVisible();
+    expect(mocks.todayGet).toHaveBeenCalledTimes(2);
   });
 });
 
-describe('monthly attendance calendar', () => {
-  it('loads the selected month and shows the complete record after selecting a day', async () => {
-    const date = jakartaToday();
-    const daysInMonth = new Date(
-      Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)
-    ).getUTCDate();
-    const otherDates = Array.from(
-      { length: daysInMonth },
-      (_, index) => `${date.slice(0, 8)}${String(index + 1).padStart(2, '0')}`
-    )
-      .filter((candidate) => candidate !== date)
-      .slice(0, 3);
-    const [presentDate, absentDate, unknownDate] = otherDates;
-    mocks.rangeGet.mockResolvedValue(
-      toEnvelope([
-        { ...ATTENDANCE, date },
-        {
-          ...ATTENDANCE,
-          id: 'attendance-present',
-          date: presentDate ?? date,
-          status: 'PRESENT',
-          approvalStatus: 'APPROVED',
-        },
-        {
-          ...ATTENDANCE,
-          id: 'attendance-absent',
-          date: absentDate ?? date,
-          status: 'ABSENT',
-          approvalStatus: null,
-        },
-        {
-          ...ATTENDANCE,
-          id: 'attendance-unknown',
-          date: unknownDate ?? date,
-          status: 'OK',
-          approvalStatus: 'NEEDS_REVIEW',
-        },
-      ])
+describe('attendance history', () => {
+  it('renders the calendar and opens a day while attendance is loading', async () => {
+    let resolveRange!: (value: {
+      data: { data: MagangHubAttendance[] };
+      error: null;
+    }) => void;
+    mocks.rangeGet.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRange = resolve;
+      })
     );
-    const user = userEvent.setup();
+    const { user } = renderWithProviders(<AttendanceHistory />);
+    const today = jakartaToday();
+    const todayNumber = Number(today.slice(-2));
 
-    render(<AttendanceView />);
-
-    const day = await screen.findByRole('button', {
-      name: `${date}, ON_LEAVE, SUBMITTED`,
+    expect(
+      screen.getByRole('table', { name: /attendance calendar/i })
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: /attendance history/i })
+    ).toBeVisible();
+    const day = screen.getByRole('button', {
+      name: new RegExp(`${todayNumber}.*attendance loading`, 'i'),
     });
     await user.click(day);
 
-    expect(screen.getByText('Attendance details')).toBeTruthy();
-    expect(screen.getByText('ON_LEAVE')).toBeTruthy();
-    expect(screen.getByText('SUBMITTED')).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: `${presentDate}, PRESENT, APPROVED` })
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', {
-        name: `${absentDate}, ABSENT, not reviewed`,
-      })
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: `${unknownDate}, OK, NEEDS_REVIEW` })
-    ).toBeTruthy();
-    expect(screen.getByText('Medical appointment')).toBeTruthy();
-    expect(screen.getByText('08:02:15')).toBeTruthy();
-    expect(screen.getByText('17:10:00')).toBeTruthy();
-    expect(screen.getByText('Appointment details reviewed')).toBeTruthy();
-    expect(screen.getByText('-6.2, 106.8')).toBeTruthy();
-    expect(
-      document.querySelector('time[datetime="2026-12-11T01:00:00.000Z"]')
-    ).not.toBeNull();
-
-    expect(mocks.rangeGet).toHaveBeenCalledWith({
-      $query: {
-        startDate: expect.stringMatching(/^\d{4}-\d{2}-01$/),
-        endDate: expect.any(String),
-      },
-    });
-  });
-
-  it('shows a recoverable range error and retries', async () => {
-    mocks.rangeGet
-      .mockResolvedValueOnce({
-        data: null,
-        error: { value: { error: { message: 'History is unavailable.' } } },
-      })
-      .mockResolvedValueOnce(toEnvelope([]));
-    const user = userEvent.setup();
-
-    render(<AttendanceView />);
-
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'History is unavailable.'
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      /loading attendance details/i
     );
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+    await act(async () => {
+      resolveRange(response([{ ...ATTENDANCE, date: today }]));
+    });
+
+    expect(await within(dialog).findByText('PRESENT')).toBeVisible();
     expect(
-      await screen.findByText('No attendance records for this month.')
-    ).toBeTruthy();
+      within(dialog).getByText('Reviewed by the supervisor')
+    ).toBeVisible();
   });
 
-  it('reloads a different month when navigating', async () => {
-    mocks.rangeGet.mockResolvedValue(toEnvelope([]));
-    const user = userEvent.setup();
+  it('explains the attendance markers used in the calendar', async () => {
+    renderWithProviders(<AttendanceHistory />);
 
-    render(<AttendanceView />);
+    const legend = await screen.findByRole('group', {
+      name: /attendance status legend/i,
+    });
+    expect(within(legend).getByText('Present')).toBeVisible();
+    expect(within(legend).getByText('Absent')).toBeVisible();
+    expect(within(legend).getByText('Leave, permit, or sick')).toBeVisible();
+    expect(within(legend).getByText('Other')).toBeVisible();
+  });
+
+  it('shows read-only attendance details in a dialog', async () => {
+    const today = jakartaToday();
+    mocks.rangeGet.mockResolvedValue(
+      response([{ ...ATTENDANCE, date: today }])
+    );
+    const { user } = renderWithProviders(<AttendanceHistory />);
+    const todayNumber = Number(today.slice(-2));
+    await user.click(
+      await screen.findByRole('button', {
+        name: new RegExp(`${todayNumber}.*PRESENT`, 'i'),
+      })
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByRole('heading', { name: /attendance for/i })
+    ).toBeVisible();
+    expect(within(dialog).getByText('PRESENT')).toBeVisible();
+    expect(within(dialog).getByText('SUBMITTED')).toBeVisible();
+    expect(
+      within(dialog).getByText('Reviewed by the supervisor')
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByText('Daily report content stays on Monev.')
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', {
+        name: /submit clock-in|edit|delete/i,
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('distinguishes a day without a record from recorded absence', async () => {
+    const today = jakartaToday();
+    const todayNumber = Number(today.slice(-2));
+    const emptyDay = todayNumber === 1 ? 2 : 1;
+    mocks.rangeGet.mockResolvedValue(
+      response([{ ...ATTENDANCE, date: today, status: 'ABSENT' }])
+    );
+    const { user } = renderWithProviders(<AttendanceHistory />);
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: new RegExp(`${todayNumber}.*ABSENT`, 'i'),
+      })
+    );
+    expect(
+      within(screen.getByRole('dialog')).getByText('ABSENT')
+    ).toBeVisible();
+
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(
+          `\\b${emptyDay},\\s*\\d{4}, no attendance record`,
+          'i'
+        ),
+      })
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText('No attendance record for this date.')
+    ).toBeVisible();
+    expect(within(dialog).queryByText('ABSENT')).not.toBeInTheDocument();
+  });
+
+  it('keeps the calendar visible while a new month loads', async () => {
+    const today = jakartaToday();
+    const todayNumber = Number(today.slice(-2));
+    mocks.rangeGet
+      .mockResolvedValueOnce(
+        response([{ ...ATTENDANCE, date: today, status: 'PRESENT' }])
+      )
+      .mockReturnValueOnce(new Promise(() => {}));
+    const { user } = renderWithProviders(<AttendanceHistory />);
+
+    expect(
+      await screen.findByRole('button', {
+        name: new RegExp(`${todayNumber}.*PRESENT`, 'i'),
+      })
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /previous month/i }));
+
+    expect(
+      screen.getByRole('table', { name: /attendance calendar/i })
+    ).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /loading attendance history/i
+    );
+    expect(
+      screen.queryByRole('button', { name: /PRESENT/i })
+    ).not.toBeInTheDocument();
+    expect(mocks.rangeGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads an older month in place', async () => {
+    mocks.rangeGet.mockResolvedValue(response([]));
+    const { user } = renderWithProviders(<AttendanceHistory />);
     await screen.findByText('No attendance records for this month.');
 
-    await user.click(screen.getByRole('button', { name: 'Next month' }));
+    const currentRequest = mocks.rangeGet.mock.calls[0]?.[0];
+    await user.click(screen.getByRole('button', { name: /previous month/i }));
     await waitFor(() => expect(mocks.rangeGet).toHaveBeenCalledTimes(2));
 
-    const firstRequest = mocks.rangeGet.mock.calls[0]?.[0];
-    const secondRequest = mocks.rangeGet.mock.calls[1]?.[0];
-    expect(secondRequest).not.toEqual(firstRequest);
+    const olderRequest = mocks.rangeGet.mock.calls[1]?.[0];
+    expect(olderRequest).not.toEqual(currentRequest);
+    expect(olderRequest.$query.startDate).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(olderRequest.$query.endDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('keeps the calendar available and retries from a date dialog after an error', async () => {
+    mocks.rangeGet
+      .mockRejectedValueOnce(new Error('History is unavailable.'))
+      .mockResolvedValueOnce(response([]));
+    const { user } = renderWithProviders(<AttendanceHistory />);
+    const todayNumber = Number(jakartaToday().slice(-2));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'History is unavailable.'
+    );
+    expect(
+      screen.getByRole('table', { name: /attendance calendar/i })
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(`${todayNumber}.*attendance unavailable`, 'i'),
+      })
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'History is unavailable.'
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    expect(
+      await within(dialog).findByText('No attendance record for this date.')
+    ).toBeVisible();
+    expect(mocks.rangeGet).toHaveBeenCalledTimes(2);
   });
 });

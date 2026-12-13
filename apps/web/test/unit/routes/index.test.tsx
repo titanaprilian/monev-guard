@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route } from '@/routes/index';
 
 const mockHealthGet = vi.fn();
+const mockGuardGet = vi.fn();
+const mockTodayGet = vi.fn();
+const mockAttendanceGet = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (config: unknown) => config,
@@ -28,6 +31,11 @@ vi.mock('@/lib/api', () => ({
     health: {
       get: (...args: unknown[]) => mockHealthGet(...args),
     },
+    guard: { get: (...args: unknown[]) => mockGuardGet(...args) },
+    attendances: {
+      today: { get: (...args: unknown[]) => mockTodayGet(...args) },
+      get: (...args: unknown[]) => mockAttendanceGet(...args),
+    },
   },
 }));
 
@@ -40,6 +48,7 @@ vi.mock('@/modules/auth', () => ({
       createdAt: new Date('2025-01-01T12:00:00.000Z'),
     },
     isAuthenticated: true,
+    isRegularUser: true,
     isLoading: false,
     error: null,
     checkAuth: vi.fn(),
@@ -57,6 +66,33 @@ describe('Index route component', () => {
       data: { status: 'ok', db: true },
       error: null,
     });
+    mockGuardGet.mockResolvedValue({
+      data: {
+        data: {
+          autoAbsen: true,
+          clockInTime: '17:00',
+          offDays: ['saturday', 'sunday'],
+          skipNationalHolidays: true,
+          location: 'Office Jakarta',
+          latitude: -6.2,
+          longitude: 106.8,
+          siapkerjaConnected: true,
+          locationFromProfile: false,
+        },
+      },
+      error: null,
+    });
+    mockTodayGet.mockResolvedValue({
+      data: {
+        data: {
+          status: 'not_yet_absent',
+          date: '2026-12-13',
+          clockInTime: '17:00',
+        },
+      },
+      error: null,
+    });
+    mockAttendanceGet.mockResolvedValue({ data: { data: [] }, error: null });
   });
 
   it('renders DashboardView inside the index route', async () => {
@@ -65,8 +101,10 @@ describe('Index route component', () => {
     renderWithProviders(<IndexComponent />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'System Overview' })
+      screen.getByRole('heading', { level: 1, name: 'Overview' })
     ).toBeInTheDocument();
-    expect(await screen.findByText('Operational')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Attendance guard' })
+    ).toBeInTheDocument();
   });
 });

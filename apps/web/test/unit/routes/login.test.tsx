@@ -51,7 +51,7 @@ describe('LoginPage route component', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'MonevGuard brings Attendance History, Auto-Absen & Guard, and Log Rotation together.',
+        'MonevGuard monitors automatic attendance and keeps your Monev history in one place.',
         { exact: true }
       )
     ).toBeInTheDocument();

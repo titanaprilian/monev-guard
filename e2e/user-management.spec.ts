@@ -38,9 +38,7 @@ async function loginThroughUi(page: Page, email: string, password: string) {
 
 async function expectDashboard(page: Page) {
   await expect(page).toHaveURL('/');
-  await expect(
-    page.getByRole('heading', { name: 'System Overview' })
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 }
 
 async function loginAsAdminToUsers(page: Page, account: SeededAccount) {
