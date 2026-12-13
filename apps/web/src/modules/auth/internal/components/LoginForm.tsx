@@ -33,9 +33,9 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   return (
     <div className="w-full max-w-sm">
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-fg">Access your workspace</h1>
+        <h1 className="text-xl font-semibold text-fg">Sign in to MonevGuard</h1>
         <p className="text-sm text-muted mt-1">
-          Sign in with your account credentials.
+          Enter your email and password to continue.
         </p>
       </div>
 

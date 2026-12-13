@@ -28,10 +28,11 @@ describe('LoginPage route component', () => {
     useUIStore.setState({ theme: 'light' });
   });
 
-  it('renders Archival Ledger split layout with Monorepo Starter brand and no dead links', () => {
+  it('renders Archival Ledger split layout with MonevGuard branding and no dead links', () => {
     renderWithProviders(<LoginPage />);
 
-    expect(screen.getAllByText('Monorepo Starter').length).toBeGreaterThan(0);
+    const logo = screen.getByRole('img', { name: 'MonevGuard' });
+    expect(logo).toHaveAttribute('src', '/monev-guard-logo-light.png');
     expect(
       screen.queryByText('// monorepo starter, deep modules pattern')
     ).not.toBeInTheDocument();
@@ -40,6 +41,33 @@ describe('LoginPage route component', () => {
     expect(screen.queryByLabelText('Instagram')).not.toBeInTheDocument();
     expect(document.querySelectorAll('a[href="#"]').length).toBe(0);
 
+    expect(
+      screen.getByText('Attendance & monitoring', { exact: true })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Monitor attendance and manage daily operations.', {
+        exact: true,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'MonevGuard brings Attendance History, Auto-Absen & Guard, and Log Rotation together.',
+        { exact: true }
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Sign in to MonevGuard' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Enter your email and password to continue.', {
+        exact: true,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        /workspace|shared contracts|ui primitives|modular services|account credentials/i
+      )
+    ).not.toBeInTheDocument();
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument();
     expect(
@@ -58,5 +86,9 @@ describe('LoginPage route component', () => {
     expect(useUIStore.getState().theme).toBe('light');
     await user.click(themeButton);
     expect(useUIStore.getState().theme).toBe('dark');
+    expect(screen.getByRole('img', { name: 'MonevGuard' })).toHaveAttribute(
+      'src',
+      '/monev-guard-logo-dark.png'
+    );
   });
 });

@@ -39,7 +39,7 @@ export function DashboardView() {
         <div>
           <h1 className="text-lg font-semibold text-fg">System Overview</h1>
           <p className="text-xs text-muted">
-            Live service readiness, starter configuration, and active session
+            Live service readiness, system configuration, and active session
             controls.
           </p>
         </div>

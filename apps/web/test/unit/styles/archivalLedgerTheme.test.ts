@@ -80,8 +80,9 @@ describe('Archival Ledger theme foundation', () => {
 
   it('updates index.html title and loads Public Sans and JetBrains Mono', () => {
     const html = fs.readFileSync(path.join(webRoot, 'index.html'), 'utf8');
-    expect(html).toContain('<title>Monorepo Starter</title>');
+    expect(html).toContain('<title>MonevGuard</title>');
     expect(html).toContain('Public+Sans');
     expect(html).toContain('JetBrains+Mono');
+    expect(html).not.toContain('Monorepo Starter');
   });
 });

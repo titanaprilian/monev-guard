@@ -1,6 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { X } from 'lucide-react';
+import { APP_NAME, BrandLogo } from '@/modules/brand';
 import type { User } from '@repo/contracts';
 import { SidebarUserFooter } from './SidebarUserFooter';
 import {
@@ -40,8 +41,9 @@ export function MobileDrawer({ isOpen, onClose, user }: MobileDrawerProps) {
           className="fixed inset-y-0 left-0 z-40 w-64 bg-sidebar border-r border-c flex flex-col md:hidden focus:outline-none"
         >
           <div className="h-14 flex items-center gap-2 px-4 border-b border-c">
+            <BrandLogo variant="mark" decorative />
             <DialogPrimitive.Title className="font-semibold text-sm mono text-fg">
-              monoRepo
+              {APP_NAME}
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="sr-only">
               Primary navigation

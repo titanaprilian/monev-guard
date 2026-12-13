@@ -77,7 +77,7 @@ describe('Shell layout component', () => {
     setAuthUser({ id: '1', email: 'ada@example.com', name: 'Ada Lovelace' });
   });
 
-  it('renders only real routes and omits dead Potemkin controls', () => {
+  it('renders MonevGuard desktop wordmark and only real routes', () => {
     renderWithProviders(
       <Shell>
         <div data-testid="test-child">Hello Overview</div>
@@ -85,6 +85,11 @@ describe('Shell layout component', () => {
     );
 
     expect(screen.getByTestId('test-child')).toBeInTheDocument();
+
+    expect(screen.getByRole('img', { name: 'MonevGuard' })).toHaveAttribute(
+      'src',
+      '/monev-guard-logo-light.png'
+    );
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute(
       'href',
       '/'
@@ -147,8 +152,22 @@ describe('Shell layout component', () => {
 
     await user.click(toggleBtn);
     expect(useUIStore.getState().sidebarCollapsed).toBe(true);
+    const collapsedLogo = screen.getByRole('img', { name: 'MonevGuard mark' });
+    expect(collapsedLogo).toHaveAttribute('src', '/monev-guard-mobile.png');
+    expect(collapsedLogo.parentElement).toHaveClass('h-9', 'w-9', 'shrink-0');
+    expect(collapsedLogo.closest('aside')).toHaveClass('w-20');
+    const collapsedHeader = collapsedLogo.closest('aside')?.firstElementChild;
+    expect(collapsedHeader).toHaveClass(
+      'h-20',
+      'flex-col',
+      'items-center',
+      'justify-center',
+      'gap-1'
+    );
 
     const expandBtn = screen.getByRole('button', { name: /expand sidebar/i });
+    expect(expandBtn).toHaveClass('shrink-0');
+    expect(expandBtn).not.toHaveClass('ml-auto');
     expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
     expect(expandBtn).toHaveAttribute('title', 'Expand sidebar');
 
@@ -177,7 +196,11 @@ describe('Shell layout component', () => {
       </Shell>
     );
 
-    expect(document.querySelectorAll('img')).toHaveLength(0);
+    expect(document.querySelectorAll('img')).toHaveLength(1);
+    expect(document.querySelector('img')).toHaveAttribute(
+      'src',
+      '/monev-guard-logo-light.png'
+    );
     expect(screen.getByText('AL')).toBeInTheDocument();
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
     expect(screen.getByText('ada@example.com')).toBeInTheDocument();
@@ -215,6 +238,10 @@ describe('Shell layout component', () => {
         name: /theme: dark\. switch to light mode/i,
       })
     ).toHaveTextContent('Dark');
+    expect(screen.getByRole('img', { name: 'MonevGuard' })).toHaveAttribute(
+      'src',
+      '/monev-guard-logo-dark.png'
+    );
   });
 
   it('keeps mobile drawer unmounted when closed, uses >= 44px touch targets, and closes on Escape and overlay click', async () => {
@@ -233,6 +260,13 @@ describe('Shell layout component', () => {
 
     const mobileSidebar = screen.getByTestId('mobile-sidebar');
     expect(mobileSidebar).toBeInTheDocument();
+    expect(
+      within(mobileSidebar).getByRole('heading', { name: 'MonevGuard' })
+    ).toBeInTheDocument();
+    expect(mobileSidebar.querySelector('img')).toHaveAttribute(
+      'src',
+      '/monev-guard-mobile.png'
+    );
     expect(mobileSidebar).toHaveAttribute('role', 'dialog');
     expect(mobileSidebar).toHaveClass('bg-sidebar');
 
