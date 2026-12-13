@@ -3,7 +3,7 @@ import type {
   ClockInDryRunResult,
   MagangHubAttendance,
 } from '../packages/contracts/src/index';
-import { loginThroughUi, useE2eUser } from './helper';
+import { loginThroughUi, mockJsonRoute, useE2eUser } from './helper';
 
 function getJakartaDate(): string {
   const parts = Object.fromEntries(
@@ -64,34 +64,20 @@ const clockInDryRunFixture: ClockInDryRunResult = {
 };
 
 async function mockAttendanceRange(page: Page): Promise<void> {
-  await page.route(
+  await mockJsonRoute(
+    page,
     (url) => url.pathname === '/attendances' && url.search.length > 0,
-    async (route) => {
-      if (route.request().method() !== 'GET') {
-        await route.continue();
-        return;
-      }
-      await route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ data: attendanceRangeFixture }),
-      });
-    }
+    'GET',
+    attendanceRangeFixture
   );
 }
 
 async function mockClockInDryRun(page: Page): Promise<void> {
-  await page.route(
+  await mockJsonRoute(
+    page,
     (url) => url.pathname === '/clock-in/dry-run' && url.search.length === 0,
-    async (route) => {
-      if (route.request().method() !== 'POST') {
-        await route.continue();
-        return;
-      }
-      await route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ data: clockInDryRunFixture }),
-      });
-    }
+    'POST',
+    clockInDryRunFixture
   );
 }
 
