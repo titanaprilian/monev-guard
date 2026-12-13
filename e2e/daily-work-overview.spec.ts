@@ -4,25 +4,25 @@ import { loginThroughUi, useE2eUser } from './helper';
 test.describe('Daily-work Overview and navigation hygiene', () => {
   const e2eUser = useE2eUser('daily-work-overview');
 
-  test('makes attendance and the report action easy to find on Overview', async ({
+  test('shows the guard and attendance calendar on Overview', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await loginThroughUi(page, e2eUser);
 
     const main = page.getByRole('main');
-
-    const reportAction = main.getByRole('link', {
-      name: /fill the report today/i,
-    });
-    await expect(reportAction).toBeVisible();
-    await expect(reportAction).toHaveAttribute('href', '/clock-in');
-
-    const attendanceSection = main
-      .getByRole('heading', { name: /attendance/i })
-      .or(main.getByRole('link', { name: /attendance/i }))
-      .first();
-    await expect(attendanceSection).toBeVisible();
+    await expect(
+      main.getByRole('heading', { name: /attendance guard/i })
+    ).toBeVisible();
+    await expect(
+      main.getByRole('heading', { name: /attendance history/i })
+    ).toBeVisible();
+    await expect(
+      main.getByRole('table', { name: /attendance calendar/i })
+    ).toBeVisible();
+    await expect(
+      main.getByRole('link', { name: /fill the report today|clock.?in/i })
+    ).toHaveCount(0);
   });
 
   test('does not let starter-policy or technical diagnostics displace daily work on Overview', async ({

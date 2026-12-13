@@ -51,8 +51,8 @@ export function AuthSplitLayout({ children }: { children: ReactNode }) {
           </div>
 
           <p className="text-xs text-muted">
-            MonevGuard brings Attendance History, Auto-Absen & Guard, and Log
-            Rotation together.
+            MonevGuard monitors automatic attendance and keeps your Monev
+            history in one place.
           </p>
         </aside>
 

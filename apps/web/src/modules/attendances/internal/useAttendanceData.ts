@@ -18,6 +18,16 @@ type RequestCounter = { current: number };
 type RemoteStateSetter<T> = (state: RemoteState<T>) => void;
 type ApiResponse = { data: unknown; error: unknown };
 
+interface AttendanceRange {
+  startDate: string;
+  endDate: string;
+}
+
+interface AttendanceRangeSnapshot {
+  range: AttendanceRange;
+  state: RemoteState<MagangHubAttendance[]>;
+}
+
 async function loadRemoteData<T>(input: {
   request: number;
   requestId: RequestCounter;
@@ -73,18 +83,28 @@ export function useTodayAttendance() {
 }
 
 export function useAttendanceRange(startDate: string, endDate: string) {
-  const [state, setState] = useState<RemoteState<MagangHubAttendance[]>>({
-    status: 'loading',
-  });
+  const range = { startDate, endDate };
+  const [result, setResult] = useState<AttendanceRangeSnapshot>(() => ({
+    range,
+    state: { status: 'loading' },
+  }));
   const requestId = useRef(0);
+  const state: RemoteState<MagangHubAttendance[]> =
+    result.range.startDate === startDate && result.range.endDate === endDate
+      ? result.state
+      : { status: 'loading' };
 
   const refresh = useCallback(async () => {
     const request = ++requestId.current;
-    setState({ status: 'loading' });
+    setResult({
+      range: { startDate, endDate },
+      state: { status: 'loading' },
+    });
     await loadRemoteData<MagangHubAttendance[]>({
       request,
       requestId,
-      setState,
+      setState: (nextState) =>
+        setResult({ range: { startDate, endDate }, state: nextState }),
       errorMessage: RANGE_ERROR,
       load: () => api.attendances.get({ $query: { startDate, endDate } }),
     });

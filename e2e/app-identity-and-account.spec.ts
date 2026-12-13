@@ -103,27 +103,18 @@ test.describe('App identity and SiapKerja account placement', () => {
     await expect(managementControl).toBeVisible();
   });
 
-  test('Overview account summary links to /profile instead of duplicating SiapKerja form controls', async ({
-    page,
-  }) => {
+  test('keeps account controls off Overview', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await loginThroughUi(page, e2eUser);
 
-    const status = page.getByRole('region', {
-      name: /siapkerja account status/i,
-    });
-    await expect(status).toBeVisible();
-
-    const duplicatedControls = status.getByRole('button', {
-      name: /verify|connect siapkerja|save credentials/i,
-    });
-    await expect(duplicatedControls).toHaveCount(0);
-
-    const profileLink = status.getByRole('link', {
-      name: /connect account|manage account/i,
-    });
-    await expect(profileLink).toHaveAttribute('href', '/profile');
-    await profileLink.click();
-    await expect(page).toHaveURL('/profile');
+    const main = page.getByRole('main');
+    await expect(
+      main.getByRole('region', { name: /siapkerja account status/i })
+    ).toHaveCount(0);
+    await expect(
+      main.getByRole('button', {
+        name: /verify|connect siapkerja|save credentials/i,
+      })
+    ).toHaveCount(0);
   });
 });

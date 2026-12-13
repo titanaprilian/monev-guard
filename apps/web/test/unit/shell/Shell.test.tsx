@@ -104,6 +104,12 @@ describe('Shell layout component', () => {
     expect(
       screen.getByRole('link', { name: 'Account & Sessions' })
     ).toHaveAttribute('href', '/profile');
+    expect(
+      screen.queryByRole('link', { name: 'Attendance History' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /form pattern/i })
+    ).not.toBeInTheDocument();
 
     expect(screen.queryByText('Analytics')).not.toBeInTheDocument();
     expect(screen.queryByText('Customers')).not.toBeInTheDocument();

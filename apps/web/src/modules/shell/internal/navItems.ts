@@ -1,6 +1,5 @@
 import {
   BookMarked,
-  CalendarDays,
   LayoutGrid,
   ShieldCheck,
   UserCog,
@@ -11,7 +10,7 @@ import { hasRole, type User, type UserRole } from '@repo/contracts';
 import { cn } from '@/lib/utils';
 
 export type NavRoute =
-  '/' | '/profile' | '/users' | '/log-rotations' | '/guard' | '/attendances';
+  '/' | '/profile' | '/users' | '/log-rotations' | '/guard';
 
 export interface NavItem {
   label: string;
@@ -38,12 +37,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Auto-Absen & Guard',
     to: '/guard',
     icon: ShieldCheck,
-    requiredRole: 'user',
-  },
-  {
-    label: 'Attendance History',
-    to: '/attendances',
-    icon: CalendarDays,
     requiredRole: 'user',
   },
   { label: 'Account & Sessions', to: '/profile', icon: UserCog },
