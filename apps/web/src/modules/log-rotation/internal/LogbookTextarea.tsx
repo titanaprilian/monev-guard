@@ -7,6 +7,7 @@ type LogbookTextareaProps = Omit<ComponentProps<'textarea'>, 'id'> & {
   label: string;
   error?: string;
   counter?: { current: number; minimum: number };
+  showCounterError?: boolean;
 };
 
 export function LogbookTextarea({
@@ -14,6 +15,7 @@ export function LogbookTextarea({
   label,
   error,
   counter,
+  showCounterError = false,
   className,
   rows = 3,
   ...props
@@ -23,6 +25,10 @@ export function LogbookTextarea({
     : counter
       ? `${id}-counter`
       : undefined;
+  const isCounterError =
+    Boolean(counter) &&
+    counter!.current < counter!.minimum &&
+    (Boolean(error) || showCounterError);
 
   return (
     <div className="space-y-1.5">
@@ -31,12 +37,9 @@ export function LogbookTextarea({
         {counter && (
           <span
             id={`${id}-counter`}
-            aria-live="polite"
             className={cn(
               'text-xs mono tabular-nums',
-              counter.current < counter.minimum
-                ? 'text-[var(--error)]'
-                : 'text-muted'
+              isCounterError ? 'text-[var(--error)]' : 'text-muted'
             )}
           >
             {counter.current} / {counter.minimum} min

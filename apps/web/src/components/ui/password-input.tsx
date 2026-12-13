@@ -15,7 +15,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
           ref={ref}
           type={visible ? 'text' : 'password'}
           disabled={disabled}
-          className={cn('pr-10', className)}
+          className={cn('pr-12 sm:pr-10', className)}
           {...props}
         />
         <button
@@ -24,7 +24,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
           disabled={disabled}
           aria-label={visible ? 'Hide password' : 'Show password'}
           aria-pressed={visible}
-          className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-muted transition-colors hover:bg-[var(--hover)] hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-50"
+          className="absolute right-0 top-1/2 inline-flex h-11 w-11 sm:h-9 sm:w-9 -translate-y-1/2 items-center justify-center rounded text-muted transition-colors hover:bg-[var(--hover)] hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-50"
         >
           {visible ? (
             <EyeOff className="h-4 w-4" aria-hidden="true" />

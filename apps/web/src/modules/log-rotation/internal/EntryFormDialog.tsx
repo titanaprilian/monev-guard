@@ -60,7 +60,7 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
     handleSubmit,
     reset,
     watch,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting, isDirty, touchedFields, isSubmitted },
   } = useForm<EntryFormValues>({
     resolver: zodResolver(entrySchema),
     defaultValues: defaults,
@@ -127,6 +127,9 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
         current: (values[name] ?? '').length,
         minimum: MIN_LOG_ROTATION_FIELD_LENGTH,
       }}
+      showCounterError={Boolean(
+        touchedFields[name] || isSubmitted || errors[name]
+      )}
       {...register(name)}
     />
   ));

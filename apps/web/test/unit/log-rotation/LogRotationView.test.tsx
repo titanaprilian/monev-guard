@@ -161,7 +161,10 @@ describe('LogRotationView', () => {
 
     const activity = screen.getByLabelText('Activity log');
     await user.type(activity, `${'a'.repeat(40)}   `);
-    expect(screen.getByText(`43 / ${MIN} min`)).toBeInTheDocument();
+    const activityCounter = screen.getByText(`43 / ${MIN} min`);
+    expect(activityCounter).toBeInTheDocument();
+    expect(activityCounter).not.toHaveAttribute('aria-live');
+    expect(activityCounter).toHaveClass('text-muted');
 
     await user.type(screen.getByLabelText('Lesson learned'), 'short');
     await user.type(screen.getByLabelText('Obstacles'), 'short');
@@ -172,6 +175,7 @@ describe('LogRotationView', () => {
         `Activity log must be at least ${MIN} characters.`
       )
     ).toBeInTheDocument();
+    expect(activityCounter).toHaveClass('text-[var(--error)]');
     expect(
       screen.getByText(`Lesson learned must be at least ${MIN} characters.`)
     ).toBeInTheDocument();

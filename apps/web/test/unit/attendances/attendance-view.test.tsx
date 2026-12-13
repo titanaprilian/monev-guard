@@ -96,9 +96,8 @@ describe('today attendance', () => {
   it('shows attendance outcome without showing or submitting a daily log', async () => {
     renderWithProviders(<TodayAttendanceCard />);
 
-    expect(
-      await screen.findByText(/Attendance recorded · PRESENT/)
-    ).toBeVisible();
+    expect(await screen.findByText('Attendance recorded')).toBeVisible();
+    expect(screen.getByText('Present')).toBeVisible();
     expect(screen.getByText(/Check-in 08:02:15/)).toBeVisible();
     expect(
       screen.queryByText('Daily report content stays on Monev.')
@@ -213,9 +212,8 @@ describe('today attendance', () => {
 
     expect(await screen.findByText(/No attendance recorded yet/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(
-      await screen.findByText(/Attendance recorded · PRESENT/)
-    ).toBeVisible();
+    expect(await screen.findByText('Attendance recorded')).toBeVisible();
+    expect(screen.getByText('Present')).toBeVisible();
     expect(mocks.todayGet).toHaveBeenCalledTimes(2);
   });
 });
@@ -255,7 +253,7 @@ describe('attendance history', () => {
       resolveRange(response([{ ...ATTENDANCE, date: today }]));
     });
 
-    expect(await within(dialog).findByText('PRESENT')).toBeVisible();
+    expect(await within(dialog).findByText('Present')).toBeVisible();
     expect(
       within(dialog).getByText('Reviewed by the supervisor')
     ).toBeVisible();
@@ -290,8 +288,8 @@ describe('attendance history', () => {
     expect(
       within(dialog).getByRole('heading', { name: /attendance for/i })
     ).toBeVisible();
-    expect(within(dialog).getByText('PRESENT')).toBeVisible();
-    expect(within(dialog).getByText('SUBMITTED')).toBeVisible();
+    expect(within(dialog).getByText('Present')).toBeVisible();
+    expect(within(dialog).getByText('Submitted')).toBeVisible();
     expect(
       within(dialog).getByText('Reviewed by the supervisor')
     ).toBeVisible();
@@ -320,7 +318,7 @@ describe('attendance history', () => {
       })
     );
     expect(
-      within(screen.getByRole('dialog')).getByText('ABSENT')
+      within(screen.getByRole('dialog')).getByText('Absent')
     ).toBeVisible();
 
     await user.click(
@@ -339,7 +337,7 @@ describe('attendance history', () => {
     expect(
       within(dialog).getByText('No attendance record for this date.')
     ).toBeVisible();
-    expect(within(dialog).queryByText('ABSENT')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Absent')).not.toBeInTheDocument();
   });
 
   it('keeps the calendar visible while a new month loads', async () => {
@@ -414,5 +412,72 @@ describe('attendance history', () => {
       await within(dialog).findByText('No attendance record for this date.')
     ).toBeVisible();
     expect(mocks.rangeGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('highlights today, aligns pagination labels, jumps back with Today, and maps ON_LEAVE', async () => {
+    const today = jakartaToday();
+    const todayNumber = Number(today.slice(-2));
+    const otherDayNumber = todayNumber === 1 ? 2 : 1;
+    const otherDate = `${today.slice(0, 8)}${String(otherDayNumber).padStart(2, '0')}`;
+    mocks.rangeGet.mockResolvedValue(
+      response([
+        { ...ATTENDANCE, date: today, status: 'ON_LEAVE' },
+        {
+          ...ATTENDANCE,
+          id: 'attendance-2',
+          date: otherDate,
+          status: 'HALF_DAY' as MagangHubAttendance['status'],
+        },
+      ])
+    );
+    const { user } = renderWithProviders(<AttendanceHistory />);
+
+    const todayButton = await screen.findByRole('button', {
+      name: new RegExp(`${todayNumber}.*On leave`, 'i'),
+    });
+    expect(todayButton).toHaveAttribute('aria-current', 'date');
+    expect(todayButton).toHaveClass('ring-2', 'ring-[var(--primary)]');
+
+    const prevButton = screen.getByRole('button', { name: 'Previous month' });
+    const nextButton = screen.getByRole('button', { name: 'Next month' });
+    expect(prevButton).toHaveTextContent('Previous');
+    expect(nextButton).toHaveTextContent('Next');
+    expect(nextButton).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Today' })
+    ).not.toBeInTheDocument();
+
+    await user.click(todayButton);
+    expect(todayButton).toHaveClass('ring-[var(--primary-fg)]');
+    const marker = todayButton.querySelector('[aria-hidden="true"]');
+    expect(marker).toHaveClass('ring-2', 'ring-[var(--primary-fg)]');
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('On leave')).toBeVisible();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    const otherButton = screen.getByRole('button', {
+      name: new RegExp(`${otherDayNumber}.*Half day`, 'i'),
+    });
+    await user.click(otherButton);
+    const otherMarker = otherButton.querySelector('[aria-hidden="true"]');
+    expect(otherMarker).toHaveClass('bg-[var(--primary-fg)]');
+    expect(
+      within(screen.getByRole('dialog')).getByText('Half Day')
+    ).toBeVisible();
+
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })
+    );
+    await user.click(prevButton);
+
+    const jumpTodayButton = await screen.findByRole('button', {
+      name: 'Today',
+    });
+    expect(nextButton).toBeEnabled();
+    await user.click(jumpTodayButton);
+    expect(
+      screen.queryByRole('button', { name: 'Today' })
+    ).not.toBeInTheDocument();
   });
 });
