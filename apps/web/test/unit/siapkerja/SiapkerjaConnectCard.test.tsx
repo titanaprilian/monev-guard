@@ -83,6 +83,16 @@ describe('SiapkerjaConnectCard', () => {
     renderWithProviders(<SiapkerjaConnectCard isAuthenticated />);
 
     expect(await screen.findByText('Connected')).toBeInTheDocument();
+    expect(screen.getByText('SiapKerja username')).toBeInTheDocument();
+    expect(screen.getByText('Last verified')).toBeInTheDocument();
+    expect(screen.getByText('Full name')).toBeInTheDocument();
+    expect(screen.getByText('Host company (Mitra)')).toBeInTheDocument();
+    expect(screen.getByText('Position')).toBeInTheDocument();
+    expect(screen.queryByText('siapkerja.username')).not.toBeInTheDocument();
+    expect(screen.queryByText('last_verified_at')).not.toBeInTheDocument();
+    expect(screen.queryByText('participant.fullname')).not.toBeInTheDocument();
+    expect(screen.queryByText('participant.mitra')).not.toBeInTheDocument();
+    expect(screen.queryByText('participant.position')).not.toBeInTheDocument();
     expect(screen.getByText('ani@example.com')).toBeInTheDocument();
     expect(screen.getByText('Ani Lestari')).toBeInTheDocument();
     expect(screen.getByText('PT Maju')).toBeInTheDocument();

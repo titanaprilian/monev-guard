@@ -29,7 +29,7 @@ export function UsersView() {
   const { user: currentUser, checkAuth } = useAuth();
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="space-y-5 max-w-6xl mx-auto">
       <header className="pb-3 border-b-2 border-c flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold text-fg">User Management</h1>

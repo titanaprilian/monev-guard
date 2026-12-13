@@ -12,6 +12,7 @@ describe('PasswordInput component', () => {
     expect(input).toHaveAttribute('type', 'password');
     expect(toggle).toHaveAttribute('type', 'button');
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle).toHaveClass('h-11', 'w-11', 'sm:h-9', 'sm:w-9');
   });
 
   it('toggles input visibility and accessibility attributes on click', async () => {

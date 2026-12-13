@@ -105,12 +105,15 @@ describe('DashboardView (attendance guard overview)', () => {
     expect(
       await screen.findByText(/automatic attendance is enabled/i)
     ).toBeVisible();
+    expect(screen.getByText('Armed')).toBeVisible();
     expect(screen.getByText(/17:00 WIB/)).toBeVisible();
     expect(screen.getByText(/Monday through Friday/i)).toBeVisible();
     expect(screen.getByText(/national holidays/i)).toBeVisible();
-    expect(
-      await screen.findByText(/Attendance recorded · PRESENT/)
-    ).toBeVisible();
+    expect(await screen.findByText('Attendance recorded')).toBeVisible();
+    const todaySection = screen.getByRole('region', {
+      name: /today’s attendance/i,
+    });
+    expect(within(todaySection).getByText('Present')).toBeVisible();
     expect(
       screen.getByRole('link', { name: /guard settings/i })
     ).toHaveAttribute('href', '/guard');
@@ -133,6 +136,7 @@ describe('DashboardView (attendance guard overview)', () => {
         ],
       },
       status: 'Automatic attendance is paused.',
+      badge: 'Paused',
       schedule: 'No scheduled workdays',
     },
     {
@@ -143,6 +147,7 @@ describe('DashboardView (attendance guard overview)', () => {
         offDays: ['wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
       },
       status: 'Connect your SiapKerja account to enable automatic attendance.',
+      badge: 'Setup incomplete',
       schedule: 'Monday, Tuesday',
     },
     {
@@ -154,14 +159,29 @@ describe('DashboardView (attendance guard overview)', () => {
         longitude: null,
       },
       status: 'Add a check-in location and coordinates to finish guard setup.',
+      badge: 'Setup incomplete',
       schedule: 'Monday through Friday',
     },
-  ])('explains $label', async ({ config, status, schedule }) => {
+  ])('explains $label', async ({ config, status, badge, schedule }) => {
     mocks.guardGet.mockResolvedValue(response(config));
     renderWithProviders(<DashboardView />);
 
     expect(await screen.findByText(status)).toBeVisible();
+    expect(screen.getByText(badge)).toBeVisible();
     expect(screen.getByText(schedule)).toBeVisible();
+    if (!config.siapkerjaConnected) {
+      expect(
+        screen.getByRole('link', {
+          name: /connect siapkerja in account settings/i,
+        })
+      ).toHaveAttribute('href', '/profile');
+    } else {
+      expect(
+        screen.queryByRole('link', {
+          name: /connect siapkerja in account settings/i,
+        })
+      ).not.toBeInTheDocument();
+    }
   });
 
   it('retries loading guard settings after an error', async () => {
@@ -230,7 +250,7 @@ describe('DashboardView (attendance guard overview)', () => {
     expect(
       within(dialog).getByRole('heading', { name: /attendance for/i })
     ).toBeVisible();
-    expect(within(dialog).getByText('PRESENT')).toBeVisible();
+    expect(within(dialog).getByText('Present')).toBeVisible();
     expect(
       within(dialog).queryByRole('button', {
         name: /submit clock-in|edit|delete/i,
@@ -254,7 +274,11 @@ describe('DashboardView (attendance guard overview)', () => {
   it('does not expose diagnostics, system settings, or manual report actions', async () => {
     renderWithProviders(<DashboardView />);
 
-    await screen.findByText(/Attendance recorded · PRESENT/);
+    await screen.findByText('Attendance recorded');
+    const todaySection = screen.getByRole('region', {
+      name: /today’s attendance/i,
+    });
+    expect(within(todaySection).getByText('Present')).toBeVisible();
 
     expect(screen.queryByText(/live readiness/i)).not.toBeInTheDocument();
     expect(

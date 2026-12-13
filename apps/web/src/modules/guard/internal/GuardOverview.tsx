@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import { WEEKDAYS, type GuardConfig } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
+import { GuardStatusBadge } from './GuardStatusBadge';
+import { getGuardStatus } from './guardStatus';
 import { useGuardConfig } from './useGuardConfig';
 
 function scheduledDays(config: GuardConfig): string {
@@ -42,9 +44,26 @@ export function GuardOverview() {
       className="bg-card border border-c rounded"
     >
       <div className="px-4 py-3 border-b border-c flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h2 id="guard-overview-heading" className="text-sm font-medium text-fg">
-          Attendance guard
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2
+            id="guard-overview-heading"
+            className="text-sm font-medium text-fg"
+          >
+            Attendance guard
+          </h2>
+          {state.status === 'ready' && (
+            <GuardStatusBadge
+              status={getGuardStatus({
+                autoAbsen: state.config.autoAbsen,
+                siapkerjaConnected: state.config.siapkerjaConnected,
+                hasLocation: Boolean(state.config.location),
+                hasCoordinates:
+                  state.config.latitude !== null &&
+                  state.config.longitude !== null,
+              })}
+            />
+          )}
+        </div>
         <Link
           to="/guard"
           className="text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4"
@@ -79,6 +98,16 @@ export function GuardOverview() {
             <p className="text-sm font-medium text-fg">
               {guardStatus(state.config)}
             </p>
+            {!state.config.siapkerjaConnected && (
+              <p className="mt-1.5">
+                <Link
+                  to="/profile"
+                  className="text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4"
+                >
+                  Connect SiapKerja in Account Settings
+                </Link>
+              </p>
+            )}
             <dl className="mt-3 grid gap-2 sm:grid-cols-3">
               <div>
                 <dt className="text-xs text-muted">Schedule</dt>

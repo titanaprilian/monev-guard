@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { GuardConfig } from '@repo/contracts';
 import { fireEvent, renderWithProviders, screen, waitFor } from '../../utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import { GuardView } from '@/modules/guard';
 
 const mockGet = vi.fn();
@@ -31,6 +32,14 @@ vi.mock('@tanstack/react-router', () => ({
     </a>
   ),
 }));
+
+vi.mock('sonner', async () => {
+  const actual = await vi.importActual<typeof import('sonner')>('sonner');
+  return {
+    ...actual,
+    toast: { ...actual.toast, success: vi.fn(), error: vi.fn() },
+  };
+});
 
 const CONFIG: GuardConfig = {
   autoAbsen: false,
@@ -107,8 +116,10 @@ describe('GuardView', () => {
       screen.getByText(/connect your siapkerja account/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: /open dashboard/i })
-    ).toHaveAttribute('href', '/');
+      screen.getByRole('link', {
+        name: /connect siapkerja in account settings/i,
+      })
+    ).toHaveAttribute('href', '/profile');
   });
 
   it('shows the SiapKerja company address fallback hint', async () => {
@@ -180,6 +191,64 @@ describe('GuardView', () => {
     expect(
       await screen.findByText(/guard settings saved/i)
     ).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith('Guard settings saved.');
+  });
+
+  it('shows semantic status badges, next scheduled run when armed, and reset controls', async () => {
+    const { user } = renderWithProviders(<GuardView />);
+
+    expect(await screen.findByText('Paused')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+
+    await user.click(screen.getByLabelText(/enable auto-absen/i));
+    expect(screen.getByText('Setup incomplete')).toBeInTheDocument();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/check-in location/i), {
+      target: { value: 'Site A' },
+    });
+    fireEvent.change(screen.getByLabelText(/^latitude$/i), {
+      target: { value: '-6.2' },
+    });
+    fireEvent.change(screen.getByLabelText(/^longitude$/i), {
+      target: { value: '106.8' },
+    });
+
+    expect(screen.getByText('Armed')).toBeInTheDocument();
+    expect(screen.getByText(/next scheduled run:/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/check-in location/i)).toHaveValue('');
+  });
+
+  it('requires location and coordinates before arming auto-absen', async () => {
+    const { user } = renderWithProviders(<GuardView />);
+
+    await user.click(await screen.findByLabelText(/enable auto-absen/i));
+    await user.click(
+      screen.getByRole('button', { name: /save guard settings/i })
+    );
+
+    expect(
+      screen.getByText(/enter a check-in location before arming auto-absen/i)
+    ).toBeInTheDocument();
+    expect(mockPut).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/check-in location/i), {
+      target: { value: 'Site A' },
+    });
+    await user.click(
+      screen.getByRole('button', { name: /save guard settings/i })
+    );
+
+    expect(
+      screen.getByText(
+        /enter latitude and longitude coordinates before arming auto-absen/i
+      )
+    ).toBeInTheDocument();
+    expect(mockPut).not.toHaveBeenCalled();
   });
 
   it('rejects a lone coordinate locally without calling the API', async () => {
@@ -262,5 +331,30 @@ describe('GuardView', () => {
       await screen.findByLabelText(/enable auto-absen/i)
     ).toBeInTheDocument();
     expect(mockGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders the sticky Next Run Preview rail with live state and coordinates', async () => {
+    const { user } = renderWithProviders(<GuardView />);
+
+    const preview = await screen.findByRole('complementary', {
+      name: /next run preview/i,
+    });
+    expect(preview).toHaveTextContent(/paused — manual clock-in/i);
+    expect(preview).toHaveTextContent(/not set/i);
+
+    await user.click(screen.getByLabelText(/enable auto-absen/i));
+    fireEvent.change(screen.getByLabelText(/check-in location/i), {
+      target: { value: 'Menara BCA' },
+    });
+    fireEvent.change(screen.getByLabelText(/^latitude$/i), {
+      target: { value: '-6.2000' },
+    });
+    fireEvent.change(screen.getByLabelText(/^longitude$/i), {
+      target: { value: '106.8167' },
+    });
+
+    expect(preview).toHaveTextContent(/armed — auto-absen active/i);
+    expect(preview).toHaveTextContent('-6.2000, 106.8167');
+    expect(preview).toHaveTextContent('Menara BCA');
   });
 });

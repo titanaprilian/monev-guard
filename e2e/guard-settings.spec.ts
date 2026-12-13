@@ -84,7 +84,7 @@ test.describe('Guard settings behavior', () => {
   }) => {
     await openGuardSettings(page, e2eUser);
 
-    await expect(page.getByText(PROFILE_LOCATION)).toBeVisible();
+    await expect(page.getByText(PROFILE_LOCATION).first()).toBeVisible();
 
     const overrideInput = page.getByLabel(/override/i);
     if ((await overrideInput.count()) === 0) {

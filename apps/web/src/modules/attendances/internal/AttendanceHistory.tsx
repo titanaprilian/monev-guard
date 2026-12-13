@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import type {
   MagangHubAttendance,
@@ -102,17 +103,116 @@ function formatCalendarDate(date: string): string {
   }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
-const ATTENDANCE_STATUS_MARKERS: Record<string, string> = {
-  PRESENT: 'bg-[var(--success)]',
-  ABSENT: 'bg-[var(--error)]',
-  ON_LEAVE: 'bg-[var(--warning)]',
-  PERMIT: 'bg-[var(--warning)]',
-  SICK: 'bg-[var(--warning)]',
+const ATTENDANCE_STATUS_LABELS: Record<string, string> = {
+  PRESENT: 'Present',
+  ABSENT: 'Absent',
+  ON_LEAVE: 'On leave',
+  PERMIT: 'Permit',
+  SICK: 'Sick',
 };
 
-function attendanceStatusDotClass(status: string): string {
+const APPROVAL_STATUS_LABELS: Record<string, string> = {
+  SUBMITTED: 'Submitted',
+  PENDING: 'Pending',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+};
+
+function formatEnumLabel(
+  value: string,
+  overrides: Record<string, string>
+): string {
+  const normalized = value.trim().toUpperCase();
+  if (overrides[normalized]) return overrides[normalized];
+  return normalized
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+    .join(' ');
+}
+
+function formatAttendanceStatus(status: string): string {
+  return formatEnumLabel(status, ATTENDANCE_STATUS_LABELS);
+}
+
+function formatApprovalStatus(status: string | null | undefined): string {
+  if (!status) return 'Not reviewed';
+  return formatEnumLabel(status, APPROVAL_STATUS_LABELS);
+}
+
+const ATTENDANCE_STATUS_BADGE_CLASSES: Record<string, string> = {
+  PRESENT:
+    'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]',
+  ABSENT: 'border-[var(--error)]/30 bg-[var(--error)]/10 text-[var(--error)]',
+  ON_LEAVE:
+    'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning)]',
+  PERMIT:
+    'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning)]',
+  SICK: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning)]',
+};
+
+function AttendanceStatusBadge({ status }: { status: string }) {
+  const colorClass =
+    ATTENDANCE_STATUS_BADGE_CLASSES[status.toUpperCase()] ??
+    'border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--primary)]';
+
   return (
-    ATTENDANCE_STATUS_MARKERS[status.toUpperCase()] ?? 'bg-[var(--primary)]'
+    <span
+      className={`inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-xs font-medium ${colorClass}`}
+    >
+      <AttendanceStatusMarker status={status} />
+      <span>{formatAttendanceStatus(status)}</span>
+    </span>
+  );
+}
+
+function AttendanceStatusMarker({
+  status,
+  selected = false,
+}: {
+  status: string;
+  selected?: boolean;
+}) {
+  const normalized = status.toUpperCase();
+  const selectedRing = selected ? 'ring-2 ring-[var(--primary-fg)]' : '';
+
+  if (normalized === 'PRESENT') {
+    return (
+      <span
+        aria-hidden="true"
+        className={`size-1.5 rounded-full bg-[var(--success)] ${selectedRing}`}
+      />
+    );
+  }
+  if (normalized === 'ABSENT') {
+    return (
+      <span
+        aria-hidden="true"
+        className={`size-1.5 rotate-45 rounded-[1px] bg-[var(--error)] ${selectedRing}`}
+      />
+    );
+  }
+  if (
+    normalized === 'ON_LEAVE' ||
+    normalized === 'PERMIT' ||
+    normalized === 'SICK'
+  ) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`h-1 w-2.5 rounded-full bg-[var(--warning)] ${selectedRing}`}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`size-1.5 rounded-full border-[1.5px] ${
+        selected
+          ? 'border-[var(--primary-fg)] bg-[var(--primary-fg)]'
+          : 'border-[var(--primary)] bg-transparent'
+      }`}
+    />
   );
 }
 
@@ -142,10 +242,15 @@ function AttendanceDetails({
       aria-label="Attendance details"
     >
       <dl className="grid gap-2 sm:grid-cols-2">
-        <DetailRow label="Status" value={attendance.status} />
+        <div>
+          <dt className="text-xs text-muted">Status</dt>
+          <dd className="mt-0.5 text-sm text-fg">
+            <AttendanceStatusBadge status={attendance.status} />
+          </dd>
+        </div>
         <DetailRow
           label="Approval status"
-          value={attendance.approvalStatus ?? 'Not reviewed'}
+          value={formatApprovalStatus(attendance.approvalStatus)}
         />
         <DetailRow
           label="Check-in time"
@@ -270,7 +375,7 @@ export function AttendanceHistory() {
         />
       </div>
 
-      <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
+      <div className="px-4 py-3 border-b border-c flex flex-wrap items-center justify-between gap-2">
         <Button
           type="button"
           variant="outline"
@@ -279,11 +384,26 @@ export function AttendanceHistory() {
           onClick={() => selectMonth(-1)}
         >
           <ChevronLeft size={15} aria-hidden="true" />
-          Older
+          Previous
         </Button>
-        <h3 className="text-sm font-medium text-fg" aria-live="polite">
-          {formatMonth(month)}
-        </h3>
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-medium text-fg" aria-live="polite">
+            {formatMonth(month)}
+          </h3>
+          {!isCurrentMonth && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setMonth(currentMonth);
+                setSelectedDate(null);
+              }}
+            >
+              Today
+            </Button>
+          )}
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -292,7 +412,7 @@ export function AttendanceHistory() {
           onClick={() => selectMonth(1)}
           disabled={isCurrentMonth}
         >
-          Newer
+          Next
           <ChevronRight size={15} aria-hidden="true" />
         </Button>
       </div>
@@ -345,13 +465,22 @@ export function AttendanceHistory() {
 
                   const date = formatDate(month.year, month.month, day);
                   const attendance = recordsByDate.get(date);
+                  const isToday = date === today;
+                  const isSelected = selectedDate === date;
                   const statusLabel =
                     state.status === 'loading'
                       ? 'attendance loading'
                       : state.status === 'error'
                         ? 'attendance unavailable'
-                        : (attendance?.status ?? 'no attendance record');
+                        : attendance
+                          ? formatAttendanceStatus(attendance.status)
+                          : 'no attendance record';
                   const dateLabel = formatCalendarDate(date);
+                  const todayRingClass = isToday
+                    ? isSelected
+                      ? 'ring-2 ring-inset ring-[var(--primary-fg)] font-semibold'
+                      : 'ring-2 ring-inset ring-[var(--primary)] font-semibold'
+                    : '';
 
                   return (
                     <td key={date} className="border-b border-c p-0 align-top">
@@ -362,16 +491,16 @@ export function AttendanceHistory() {
                         }}
                         type="button"
                         aria-label={`${dateLabel}, ${statusLabel}`}
-                        aria-current={date === today ? 'date' : undefined}
-                        aria-pressed={selectedDate === date}
+                        aria-current={isToday ? 'date' : undefined}
+                        aria-pressed={isSelected}
                         onClick={() => openDay(date)}
-                        className={`flex h-12 w-full flex-col items-center justify-center gap-1 text-xs focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-14 ${selectedDate === date ? 'bg-[var(--primary)] text-[var(--primary-fg)]' : 'text-fg hover:bg-[var(--hover)]'}`}
+                        className={`flex h-12 w-full flex-col items-center justify-center gap-1 text-xs focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-14 ${isSelected ? 'bg-[var(--primary)] text-[var(--primary-fg)]' : 'text-fg hover:bg-[var(--hover)]'} ${todayRingClass}`}
                       >
                         <time dateTime={date}>{day}</time>
                         {attendance && (
-                          <span
-                            aria-hidden="true"
-                            className={`size-1.5 rounded-full ${attendanceStatusDotClass(attendance.status)}`}
+                          <AttendanceStatusMarker
+                            status={attendance.status}
+                            selected={isSelected}
                           />
                         )}
                       </button>
@@ -388,31 +517,19 @@ export function AttendanceHistory() {
           className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted"
         >
           <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-[var(--success)]"
-            />
+            <AttendanceStatusMarker status="PRESENT" />
             Present
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-[var(--error)]"
-            />
+            <AttendanceStatusMarker status="ABSENT" />
             Absent
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-[var(--warning)]"
-            />
+            <AttendanceStatusMarker status="ON_LEAVE" />
             Leave, permit, or sick
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-[var(--primary)]"
-            />
+            <AttendanceStatusMarker status="OTHER" />
             Other
           </span>
         </div>
@@ -430,7 +547,6 @@ export function AttendanceHistory() {
         }}
       >
         <DialogContent
-          className="w-[calc(100%-2rem)] max-h-[85vh] overflow-y-auto"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const date = lastSelectedDate.current;
@@ -521,9 +637,10 @@ function TodayStatusContent({ status }: { status: TodayAttendanceStatus }) {
     case 'already_absent':
       return (
         <div className="space-y-2">
-          <p className="text-sm font-medium text-fg">
-            Attendance recorded · {status.attendance.status}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-medium text-fg">Attendance recorded</p>
+            <AttendanceStatusBadge status={status.attendance.status} />
+          </div>
           <p className="text-xs text-muted">
             Check-in {formatTimestamp(attendanceCheckInTime(status.attendance))}
           </p>
@@ -549,11 +666,24 @@ function TodayStatusContent({ status }: { status: TodayAttendanceStatus }) {
         </p>
       );
     case 'unconfigured':
+      if (status.reason === 'siapkerja_not_connected') {
+        return (
+          <div className="space-y-1.5">
+            <p className="text-sm text-muted">
+              Connect your SiapKerja account to load Monev attendance.
+            </p>
+            <Link
+              to="/profile"
+              className="inline-block text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4"
+            >
+              Connect SiapKerja in Account Settings
+            </Link>
+          </div>
+        );
+      }
       return (
         <p className="text-sm text-muted">
-          {status.reason === 'siapkerja_not_connected'
-            ? 'Connect your SiapKerja account to load attendance.'
-            : 'Your SiapKerja profile is missing its participant ID.'}
+          Your SiapKerja profile is missing its participant ID.
         </p>
       );
     case 'error':

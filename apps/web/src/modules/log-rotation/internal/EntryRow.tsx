@@ -75,7 +75,9 @@ export function EntryRow({
         {dragHandleProps && (
           <button
             type="button"
-            aria-label={`Reorder ${entry.activityLog}`}
+            aria-label={
+              queueLabel ? `Reorder ${queueLabel} entry` : 'Reorder entry'
+            }
             className="mt-0.5 p-1 rounded text-muted hover:text-fg hover:bg-[var(--hover)] cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] shrink-0"
             {...dragHandleProps}
           >
