@@ -1,23 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cleanupE2eUsers, createE2eUser, getE2eDatabaseUrl } from './db';
-
-function createTestUser() {
-  const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  return {
-    id: `e2e-${uniqueSuffix}`,
-    name: `E2E User ${uniqueSuffix}`,
-    email: `e2e-${uniqueSuffix}@example.com`,
-    password: 'password123',
-    role: 'user' as const,
-  };
-}
-
-async function expectDashboardVisible(page: Page) {
-  await expect(page).toHaveURL('/');
-  await expect(
-    page.getByRole('heading', { name: 'System Overview' })
-  ).toBeVisible();
-}
+import { loginThroughUi, useE2eUser } from './helper';
 
 async function openProfile(page: Page) {
   await page.getByRole('link', { name: 'Account & Sessions' }).click();
@@ -33,15 +15,7 @@ async function logoutFromProfile(page: Page) {
 }
 
 test.describe('Authentication smoke flow', () => {
-  const user = createTestUser();
-
-  test.beforeAll(async () => {
-    await createE2eUser(getE2eDatabaseUrl(), user);
-  });
-
-  test.afterAll(async () => {
-    await cleanupE2eUsers(getE2eDatabaseUrl());
-  });
+  const user = useE2eUser('auth-smoke');
 
   test('verifies /register disabled and login → dashboard → profile → logout', async ({
     page,
@@ -58,11 +32,7 @@ test.describe('Authentication smoke flow', () => {
     await page.goto('/register');
     await expect(page).toHaveURL('/login');
 
-    await page.getByLabel('Email').fill(user.email);
-    await page.getByLabel('Password', { exact: true }).fill(user.password);
-    await page.getByRole('button', { name: 'Sign in' }).click();
-
-    await expectDashboardVisible(page);
+    await loginThroughUi(page, user);
 
     await openProfile(page);
     const main = page.getByRole('main');

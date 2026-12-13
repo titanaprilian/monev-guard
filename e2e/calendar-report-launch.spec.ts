@@ -3,7 +3,7 @@ import type {
   ClockInDryRunResult,
   MagangHubAttendance,
 } from '../packages/contracts/src/index';
-import { cleanupE2eUser, createE2eUser, getE2eDatabaseUrl } from './db';
+import { loginThroughUi, useE2eUser } from './helper';
 
 function getJakartaDate(): string {
   const parts = Object.fromEntries(
@@ -62,26 +62,6 @@ const clockInDryRunFixture: ClockInDryRunResult = {
   selectedEntryId: 'e2e-preview-log-entry',
   holidayWarning: null,
 };
-
-const userSuffix = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-const e2eUser = {
-  id: `e2e-calendar-report-${userSuffix}`,
-  name: `E2E Calendar Report ${userSuffix}`,
-  email: `e2e-calendar-report-${userSuffix}@example.com`,
-  password: 'password123',
-  role: 'user' as const,
-};
-
-async function loginThroughUi(page: Page): Promise<void> {
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(e2eUser.email);
-  await page.getByLabel('Password', { exact: true }).fill(e2eUser.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL('/');
-  await expect(
-    page.getByRole('heading', { name: 'System Overview' })
-  ).toBeVisible();
-}
 
 async function mockAttendanceRange(page: Page): Promise<void> {
   await page.route(
@@ -208,19 +188,13 @@ async function expectCalendarLabelsAtLeast12px(page: Page): Promise<void> {
 }
 
 test.describe('Calendar labels and report-preview launch', () => {
-  test.beforeAll(async () => {
-    await createE2eUser(getE2eDatabaseUrl(), e2eUser);
-  });
-
-  test.afterAll(async () => {
-    await cleanupE2eUser(getE2eDatabaseUrl(), e2eUser.id);
-  });
+  const e2eUser = useE2eUser('identity-account');
 
   test('uses at least 12px calendar labels at 390px phone width', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await loginThroughUi(page);
+    await loginThroughUi(page, e2eUser);
     await mockAttendanceRange(page);
     await page.goto('/attendances');
     await expectCalendarLabelsAtLeast12px(page);
@@ -230,7 +204,7 @@ test.describe('Calendar labels and report-preview launch', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await loginThroughUi(page);
+    await loginThroughUi(page, e2eUser);
     await mockAttendanceRange(page);
     await page.goto('/attendances');
     await expectCalendarLabelsAtLeast12px(page);
@@ -241,7 +215,7 @@ test.describe('Calendar labels and report-preview launch', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await mockClockInDryRun(page);
-    await loginThroughUi(page);
+    await loginThroughUi(page, e2eUser);
     await page.goto('/profile');
     await expect(page).toHaveURL('/profile');
 
@@ -272,7 +246,7 @@ test.describe('Calendar labels and report-preview launch', () => {
     page,
   }) => {
     await mockClockInDryRun(page);
-    await loginThroughUi(page);
+    await loginThroughUi(page, e2eUser);
 
     const submissions = trackClockInSubmissions(page);
     await page.goto('/clock-in');
