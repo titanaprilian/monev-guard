@@ -1,8 +1,8 @@
+import 'dotenv/config';
 import { defineConfig, devices } from '@playwright/test';
+import { getE2eDatabaseUrl } from './e2e/db';
 
-const databaseUrl =
-  process.env.DATABASE_URL ??
-  'postgres://postgres:root_password@localhost:5432/test_db';
+const databaseUrl = getE2eDatabaseUrl();
 const backendPort = process.env.E2E_BACKEND_PORT ?? '3000';
 const webPort = process.env.E2E_WEB_PORT ?? '5173';
 const backendUrl = `http://localhost:${backendPort}`;
@@ -32,6 +32,8 @@ export default defineConfig({
         'bun e2e/setup-db.ts && bun --no-env-file --conditions=development run --cwd apps/backend src/index.ts',
       url: `${backendUrl}/health`,
       reuseExistingServer: !process.env.CI,
+      stdout: 'pipe',
+      stderr: 'pipe',
       timeout: 30_000,
       env: {
         NODE_ENV: 'test',
