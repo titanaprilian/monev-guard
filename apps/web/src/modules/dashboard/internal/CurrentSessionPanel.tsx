@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -41,17 +40,6 @@ export function CurrentSessionPanel({
   return (
     <section className="bg-card border border-c rounded flex flex-col justify-between">
       <div>
-        <div className="px-4 py-3 border-b border-c flex items-center justify-between">
-          <h2 className="font-medium text-sm text-fg">Current Session</h2>
-          <Link
-            to="/form"
-            className="inline-flex items-center gap-1 text-xs mono text-primary hover:underline"
-          >
-            <span>Form Pattern</span>
-            <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
-          </Link>
-        </div>
-
         <dl className="divide-y divide-[var(--border)] text-sm">
           <div className="px-4 py-2.5 flex items-center justify-between gap-4">
             <dt className="text-xs mono text-muted">account.email</dt>
