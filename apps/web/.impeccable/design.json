@@ -97,16 +97,16 @@
       "ink-stamp": {
         "role": "primary",
         "displayName": "Ink Stamp",
-        "canonical": "#146148",
+        "canonical": "#0855e0",
         "tonalRamp": [
-          "#14211b",
-          "#143126",
-          "#144031",
-          "#14503c",
-          "#146148",
-          "#669888",
-          "#a6c3b9",
-          "#dce7e4"
+          "#0c1e3e",
+          "#0b2c67",
+          "#0a3a8f",
+          "#0947b8",
+          "#0855e0",
+          "#5e90ec",
+          "#9ebcf4",
+          "#dae6fb"
         ]
       },
       "ink-stamp-fg": {
@@ -232,16 +232,16 @@
       "signal-info": {
         "role": "semantic",
         "displayName": "Signal Info",
-        "canonical": "#146148",
+        "canonical": "#0855e0",
         "tonalRamp": [
-          "#14211b",
-          "#143126",
-          "#144031",
-          "#14503c",
-          "#146148",
-          "#669888",
-          "#a6c3b9",
-          "#dce7e4"
+          "#0c1e3e",
+          "#0b2c67",
+          "#0a3a8f",
+          "#0947b8",
+          "#0855e0",
+          "#5e90ec",
+          "#9ebcf4",
+          "#dae6fb"
         ]
       },
       "charcoal-vellum": {
@@ -367,16 +367,16 @@
       "sky-stamp": {
         "role": "primary",
         "displayName": "Sky Stamp",
-        "canonical": "#34d399",
+        "canonical": "#6ba6ff",
         "tonalRamp": [
-          "#1a3629",
-          "#205c45",
-          "#278260",
-          "#2da97b",
-          "#34d399",
-          "#7be2bd",
-          "#b2eed8",
-          "#e1f8f0"
+          "#243146",
+          "#364e74",
+          "#486ba2",
+          "#5989d1",
+          "#6ba6ff",
+          "#9ec4ff",
+          "#c7ddff",
+          "#eaf2ff"
         ]
       },
       "sky-stamp-fg": {
@@ -457,16 +457,16 @@
       "dark-info": {
         "role": "semantic",
         "displayName": "Dark Info",
-        "canonical": "#34d399",
+        "canonical": "#6ba6ff",
         "tonalRamp": [
-          "#1a3629",
-          "#205c45",
-          "#278260",
-          "#2da97b",
-          "#34d399",
-          "#7be2bd",
-          "#b2eed8",
-          "#e1f8f0"
+          "#243146",
+          "#364e74",
+          "#486ba2",
+          "#5989d1",
+          "#6ba6ff",
+          "#9ec4ff",
+          "#c7ddff",
+          "#eaf2ff"
         ]
       }
     },
@@ -500,12 +500,12 @@
       },
       {
         "name": "sheet-hover",
-        "value": "0 2px 4px rgb(27 30 27 / 0.08), 0 14px 28px -10px rgb(20 97 72 / 0.22)",
+        "value": "0 2px 4px rgb(27 30 27 / 0.08), 0 14px 28px -10px rgb(8 85 224 / 0.2)",
         "purpose": "Hover lift elevation for interactive sheets (--shadow-sheet-hover)."
       },
       {
         "name": "primary",
-        "value": "0 1px 2px rgb(20 97 72 / 0.3), 0 4px 12px -2px rgb(20 97 72 / 0.25)",
+        "value": "0 1px 2px rgb(8 85 224 / 0.28), 0 4px 12px -2px rgb(8 85 224 / 0.22)",
         "purpose": "Primary button grounding (--shadow-primary)."
       },
       {
@@ -556,9 +556,9 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Primary form submission and main action trigger in emerald Ink Stamp.",
+      "description": "Primary form submission and main action trigger in shield-blue Ink Stamp.",
       "html": "<button class=\"ds-btn-primary\">Save changes</button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 8px 16px; border-radius: 10px; border: none; background: var(--primary, #146148); color: var(--primary-fg, #ffffff); font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-primary, 0 1px 2px rgb(20 97 72 / 0.3)); transition: all 150ms ease; } .ds-btn-primary:hover { box-shadow: var(--shadow-sheet-hover); } .ds-btn-primary:focus-visible { outline: 2px solid var(--primary, #146148); outline-offset: 2px; }"
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 8px 16px; border-radius: 10px; border: none; background: var(--primary, #0855e0); color: var(--primary-fg, #ffffff); font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-primary, 0 1px 2px rgb(8 85 224 / 0.28)); transition: all 150ms ease; } .ds-btn-primary:hover { box-shadow: var(--shadow-sheet-hover); } .ds-btn-primary:focus-visible { outline: 2px solid var(--primary, #0855e0); outline-offset: 2px; }"
     },
     {
       "name": "Outline Button",
@@ -566,7 +566,7 @@
       "refersTo": "button-outline",
       "description": "Secondary action and header utility controls such as Refresh.",
       "html": "<button class=\"ds-btn-outline\">Refresh</button>",
-      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border, #dfd8ca); background: transparent; color: var(--fg, #1b1e1b); font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-outline:hover { background: var(--hover, #ebe4d4); } .ds-btn-outline:focus-visible { outline: 2px solid var(--primary, #146148); outline-offset: 2px; }"
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border, #dfd8ca); background: transparent; color: var(--fg, #1b1e1b); font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-outline:hover { background: var(--hover, #ebe4d4); } .ds-btn-outline:focus-visible { outline: 2px solid var(--primary, #0855e0); outline-offset: 2px; }"
     },
     {
       "name": "Destructive Button",
@@ -574,7 +574,7 @@
       "refersTo": "button-destructive",
       "description": "Irreversible actions such as deleting a logbook entry or user.",
       "html": "<button class=\"ds-btn-destructive\">Delete entry</button>",
-      "css": ".ds-btn-destructive { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 6px 12px; border-radius: 10px; border: none; background: var(--error, #b92f22); color: var(--primary-fg, #ffffff); font-family: 'Hanken Grotesk', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; transition: opacity 150ms ease; } .ds-btn-destructive:hover { opacity: 0.9; } .ds-btn-destructive:focus-visible { outline: 2px solid var(--primary, #146148); outline-offset: 2px; }"
+      "css": ".ds-btn-destructive { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 6px 12px; border-radius: 10px; border: none; background: var(--error, #b92f22); color: var(--primary-fg, #ffffff); font-family: 'Hanken Grotesk', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; transition: opacity 150ms ease; } .ds-btn-destructive:hover { opacity: 0.9; } .ds-btn-destructive:focus-visible { outline: 2px solid var(--primary, #0855e0); outline-offset: 2px; }"
     },
     {
       "name": "Text Input",
@@ -582,7 +582,7 @@
       "refersTo": "input-default",
       "description": "Stacked form field input with 1px Stone Rule border on Crisp Sheet.",
       "html": "<div class=\"ds-field\"><label class=\"ds-label\" for=\"ds-email\">Email</label><input id=\"ds-email\" class=\"ds-input\" type=\"email\" placeholder=\"name@example.com\" /></div>",
-      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; } .ds-label { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.025em; color: var(--muted, #675f52); } .ds-input { height: 36px; width: 100%; border-radius: 10px; border: 1px solid var(--border, #dfd8ca); background: var(--card, #ffffff); padding: 4px 12px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: var(--fg, #1b1e1b); } .ds-input::placeholder { color: var(--muted, #675f52); } .ds-input:focus-visible { outline: 2px solid var(--primary, #146148); outline-offset: 2px; }"
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; } .ds-label { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.025em; color: var(--muted, #675f52); } .ds-input { height: 36px; width: 100%; border-radius: 10px; border: 1px solid var(--border, #dfd8ca); background: var(--card, #ffffff); padding: 4px 12px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: var(--fg, #1b1e1b); } .ds-input::placeholder { color: var(--muted, #675f52); } .ds-input:focus-visible { outline: 2px solid var(--primary, #0855e0); outline-offset: 2px; }"
     },
     {
       "name": "Timecard Sheet Card",
@@ -596,9 +596,9 @@
       "name": "Calendar Day Tile",
       "kind": "button",
       "refersTo": "calendar-day-default",
-      "description": "Dashboard attendance calendar day: 56px Vellum Tint tile with semantic inset status ring; selected day fills emerald.",
+      "description": "Dashboard attendance calendar day: 56px Vellum Tint tile with semantic inset status ring; selected day fills shield blue.",
       "html": "<button class=\"ds-cal-day\" aria-label=\"Monday, December 14, 2026, Present\"><time datetime=\"2026-12-14\">14</time></button>",
-      "css": ".ds-cal-day { display: flex; height: 56px; width: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; border: 1px solid var(--border, #dfd8ca); background: var(--panel, #faf8f4); color: var(--fg, #1b1e1b); font-family: 'Hanken Grotesk', sans-serif; font-size: 12px; cursor: pointer; transition: all 150ms ease; } .ds-cal-day[aria-pressed='true'] { background: var(--primary, #146148); color: var(--primary-fg, #ffffff); border-color: var(--primary, #146148); box-shadow: inset 0 0 0 2px var(--primary, #146148); } .ds-cal-day:focus-visible { outline: 2px solid var(--primary, #146148); outline-offset: 2px; }"
+      "css": ".ds-cal-day { display: flex; height: 56px; width: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; border: 1px solid var(--border, #dfd8ca); background: var(--panel, #faf8f4); color: var(--fg, #1b1e1b); font-family: 'Hanken Grotesk', sans-serif; font-size: 12px; cursor: pointer; transition: all 150ms ease; } .ds-cal-day[aria-pressed='true'] { background: var(--primary, #0855e0); color: var(--primary-fg, #ffffff); border-color: var(--primary, #0855e0); box-shadow: inset 0 0 0 2px var(--primary, #0855e0); } .ds-cal-day:focus-visible { outline: 2px solid var(--primary, #0855e0); outline-offset: 2px; }"
     },
     {
       "name": "Attendance Status Badge",
@@ -614,23 +614,23 @@
       "refersTo": "nav-item-active",
       "description": "Active route pill inside the Sidebar Parchment sidebar.",
       "html": "<a class=\"ds-nav-active\" href=\"/\" aria-current=\"page\"><span>Overview</span></a>",
-      "css": ".ds-nav-active { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 9999px; background: var(--card, #ffffff); color: var(--primary, #146148); font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; font-weight: 600; text-decoration: none; border: 1px solid var(--border, #dfd8ca); box-shadow: var(--shadow-sheet); } .ds-nav-active:focus-visible { outline: 2px solid var(--primary, #146148); outline-offset: 2px; }"
+      "css": ".ds-nav-active { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 9999px; background: var(--card, #ffffff); color: var(--primary, #0855e0); font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; font-weight: 600; text-decoration: none; border: 1px solid var(--border, #dfd8ca); box-shadow: var(--shadow-sheet); } .ds-nav-active:focus-visible { outline: 2px solid var(--primary, #0855e0); outline-offset: 2px; }"
     }
   ],
   "narrative": {
     "northStar": "Timecard & Ink Stamp",
-    "overview": "The web application is a focused reliability guard for MagangHub Monev interns. Its visual system pairs warm timecard paper surfaces with dark ink typography and a single emerald ink-stamp accent. Soft offset shadows and a restrained hover lift give cards and controls physical presence without decorative gradients. Every visible element maps to real MonevGuard capabilities: daily attendance, the logbook rotation queue, Auto-Absen guard status, and account session management.",
+    "overview": "The web application is a focused reliability guard for MagangHub Monev interns. Its visual system pairs warm timecard paper surfaces with dark ink typography and a single shield-blue ink-stamp accent. Soft offset shadows and a restrained hover lift give cards and controls physical presence without decorative gradients. Every visible element maps to real MonevGuard capabilities: daily attendance, the logbook rotation queue, Auto-Absen guard status, and account session management.",
     "keyCharacteristics": [
       "Warm paper neutrals in light mode paired with charcoal vellum and warm ivory in dark mode.",
-      "Emerald ink-stamp reserved strictly for primary actions, active navigation text, links, focus rings, carets, text selection, and the circular MG brand stamp.",
+      "Shield-blue ink-stamp reserved strictly for primary actions, active navigation text, links, focus rings, carets, and text selection, anchored by the white-and-blue MonevGuard shield mark.",
       "1px hairline borders plus soft offset shadows (--shadow-sheet) instead of flat surfaces alone; interactive cards lift on hover when motion is allowed.",
       "Hanken Grotesk for prose and headings, paired with JetBrains Mono for keys, routes, timestamps, and tabular values.",
       "Truthful operational copy tied to working routes and endpoints, with zero dead controls."
     ],
     "rules": [
       {
-        "name": "The Single Emerald Accent Rule",
-        "body": "Emerald is the only chromatic accent in the workspace. Use semantic success, warning, and error tokens only for live status, validation errors, and destructive confirmations. Never use raw Tailwind palette classes.",
+        "name": "The Single Brand Accent Rule",
+        "body": "Shield blue (--primary) is the only interactive chromatic accent in the workspace. Reserve semantic success (emerald), warning, and error tokens strictly for live status, verified attendance stamps, validation errors, and destructive confirmations. Never use raw Tailwind palette classes.",
         "section": "colors"
       },
       {
@@ -662,7 +662,7 @@
       "Do check every new text/background pairing against WCAG AA contrast in both modes before shipping."
     ],
     "donts": [
-      "Don't reintroduce indigo-on-zinc or cobalt tokens, raw palette classes, gradient backgrounds, or per-file shadow utilities on cards.",
+      "Don't reintroduce legacy indigo-on-zinc starter tokens, raw palette classes, gradient backgrounds, or per-file shadow utilities on cards.",
       "Don't render fake KPI cards, fictional user counts, placeholder customer/order tables, or dead # navigation links.",
       "Don't rely on prefers-color-scheme alone; preserve the explicit .dark class toggle and color-scheme declarations.",
       "Don't lift sheets on touch devices or when the user prefers reduced motion; the lift is gated in one media query.",

@@ -113,12 +113,13 @@ describe('Timecard & Ink Stamp theme foundation', () => {
     expect(css).toContain('--border: #dfd8ca');
     expect(css).toContain('--fg: #1b1e1b');
     expect(css).toContain('--muted: #675f52');
-    expect(css).toContain('--primary: #146148');
+    expect(css).toContain('--primary: #0855e0');
     expect(css).toContain('--primary-fg: #ffffff');
+    expect(css).toContain('--brand-surface: #ffffff');
     expect(css).toContain('--success: #146148');
     expect(css).toContain('--warning: #9a4a08');
     expect(css).toContain('--error: #b92f22');
-    expect(css).toContain('--info: #146148');
+    expect(css).toContain('--info: #0855e0');
     expect(css).toContain('--hover: #ebe4d4');
     expect(css).toContain('--active: #e9e3d7');
     expect(css).toContain('--border-strong: #c6bba3');
@@ -137,12 +138,12 @@ describe('Timecard & Ink Stamp theme foundation', () => {
     expect(css).toContain('--border: #353028');
     expect(css).toContain('--fg: #f5f2ea');
     expect(css).toContain('--muted: #b3ab9c');
-    expect(css).toContain('--primary: #34d399');
+    expect(css).toContain('--primary: #6ba6ff');
     expect(css).toContain('--primary-fg: #141311');
     expect(css).toContain('--success: #34d399');
     expect(css).toContain('--warning: #fbbf24');
     expect(css).toContain('--error: #f87171');
-    expect(css).toContain('--info: #34d399');
+    expect(css).toContain('--info: #6ba6ff');
     expect(css).toContain('--hover: #2a2722');
     expect(css).toContain('--active: #2a2722');
     expect(css).toContain('--border-strong: #4a4436');
@@ -187,9 +188,10 @@ describe('Timecard & Ink Stamp theme foundation', () => {
     }
   });
 
-  it('loads Hanken Grotesk and JetBrains Mono in index.html with MonevGuard title', () => {
+  it('loads Hanken Grotesk and JetBrains Mono in index.html with MonevGuard title and shield favicon', () => {
     const html = fs.readFileSync(path.join(webRoot, 'index.html'), 'utf8');
     expect(html).toContain('<title>MonevGuard</title>');
+    expect(html).toContain('href="/monev-guard-mobile.png"');
     expect(html).toContain('Hanken+Grotesk');
     expect(html).toContain('wght@500;600;700;800');
     expect(html).toContain('JetBrains+Mono');

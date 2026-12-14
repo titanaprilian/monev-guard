@@ -21,7 +21,7 @@ export function BrandLogo({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-2',
+        'inline-flex items-center gap-2.5',
         !isWordmark && 'aspect-square w-7',
         className
       )}
@@ -31,15 +31,21 @@ export function BrandLogo({
     >
       <span
         className={cn(
-          'inline-flex items-center justify-center rounded-full bg-primary text-primary-fg shadow-primary mono font-bold',
-          isWordmark ? 'h-9 w-9 shrink-0 text-xs' : 'h-full w-full text-[10px]'
+          'inline-flex items-center justify-center rounded-control border border-c bg-[var(--brand-surface)] shadow-sheet',
+          isWordmark ? 'h-9 w-9 shrink-0 p-1' : 'h-full w-full p-0.5'
         )}
       >
-        MG
+        <img
+          src="/monev-guard-mobile.png"
+          alt=""
+          aria-hidden="true"
+          className="h-full w-full object-contain"
+        />
       </span>
       {isWordmark && (
-        <span className="text-base font-bold tracking-tight text-fg">
-          {APP_NAME}
+        <span className="text-base tracking-tight text-fg">
+          <span className="font-bold">Monev</span>
+          <span className="font-medium">Guard</span>
         </span>
       )}
     </span>
