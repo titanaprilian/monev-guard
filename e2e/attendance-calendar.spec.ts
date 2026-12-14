@@ -37,7 +37,7 @@ const attendance: MagangHubAttendance = {
 const user = useE2eUser('attendance-calendar');
 
 test.describe('Attendance calendar on Overview', () => {
-  test('renders before the range request completes and loads the selected date dialog', async ({
+  test('renders before the range request completes and loads the selected day panel', async ({
     page,
   }) => {
     let notifyRangeRequest!: () => void;
@@ -72,13 +72,15 @@ test.describe('Attendance calendar on Overview', () => {
     });
     await dateButton.click();
 
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('status')).toContainText(
+    const panel = page.getByRole('region', {
+      name: /selected day details/i,
+    });
+    await expect(panel.getByRole('status')).toContainText(
       'Loading attendance details...'
     );
     releaseRange();
     await expect(
-      dialog.getByText('No attendance record for this date.')
+      panel.getByText('No attendance record for this date.')
     ).toBeVisible();
   });
 
@@ -99,22 +101,21 @@ test.describe('Attendance calendar on Overview', () => {
         name: /attendance calendar/i,
       });
       await expect(calendar).toBeVisible();
-      await page
-        .getByRole('button', {
-          name: new RegExp(`${attendanceDay},\\s*\\d{4}, PRESENT`, 'i'),
-        })
-        .click();
+      const dayButton = page.getByRole('button', {
+        name: new RegExp(`${attendanceDay},\\s*\\d{4}, PRESENT`, 'i'),
+      });
+      await dayButton.click();
+      await expect(dayButton).toHaveAttribute('aria-pressed', 'true');
 
-      const dialog = page.getByRole('dialog');
+      const panel = page.getByRole('region', {
+        name: /selected day details/i,
+      });
       await expect(
-        dialog.getByRole('heading', { name: /attendance for/i })
+        panel.getByRole('heading', { name: /attendance for/i })
       ).toBeVisible();
-      await expect(dialog.getByText('PRESENT')).toBeVisible();
-      await expect(dialog.getByText('APPROVED')).toBeVisible();
-      await expect(
-        dialog.getByText('Verified by the supervisor')
-      ).toBeVisible();
-      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(panel.getByText('Present')).toBeVisible();
+      await expect(panel.getByText('Approved')).toBeVisible();
+      await expect(panel.getByText('Verified by the supervisor')).toBeVisible();
     }
   });
 });
