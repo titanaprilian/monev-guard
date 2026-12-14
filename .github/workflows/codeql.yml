@@ -3,6 +3,10 @@ name: CodeQL
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.impeccable/**'
+      - '**/.impeccable/**'
   pull_request:
     branches: [main]
   schedule:

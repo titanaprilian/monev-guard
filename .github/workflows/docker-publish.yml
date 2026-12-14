@@ -3,6 +3,10 @@ name: Docker Publish
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.impeccable/**'
+      - '**/.impeccable/**'
     tags:
       - 'v*'
   workflow_dispatch:
