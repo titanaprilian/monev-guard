@@ -8,8 +8,9 @@ colors:
   vellum-tint: '#faf8f4'
   stone-rule: '#dfd8ca'
   strong-rule: '#c6bba3'
-  ink-stamp: '#146148'
+  ink-stamp: '#0855e0'
   ink-stamp-fg: '#ffffff'
+  brand-surface: '#ffffff'
   graphite-ink: '#675f52'
   archival-ink: '#1b1e1b'
   pressed-paper: '#ebe4d4'
@@ -17,7 +18,7 @@ colors:
   signal-success: '#146148'
   signal-warning: '#9a4a08'
   signal-error: '#b92f22'
-  signal-info: '#146148'
+  signal-info: '#0855e0'
   charcoal-vellum: '#141311'
   deep-ink: '#1a1815'
   dark-folio: '#1e1c18'
@@ -26,13 +27,13 @@ colors:
   strong-umber-rule: '#4a4436'
   parchment-ash: '#b3ab9c'
   warm-ivory: '#f5f2ea'
-  sky-stamp: '#34d399'
+  sky-stamp: '#6ba6ff'
   sky-stamp-fg: '#141311'
   raised-ink: '#2a2722'
   dark-success: '#34d399'
   dark-warning: '#fbbf24'
   dark-error: '#f87171'
-  dark-info: '#34d399'
+  dark-info: '#6ba6ff'
 typography:
   display:
     fontFamily: 'Hanken Grotesk, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif'
@@ -160,14 +161,14 @@ components:
 
 **Creative North Star: "Timecard & Ink Stamp"**
 
-The web application is a focused reliability guard for MagangHub Monev interns. Its visual system pairs warm timecard paper surfaces with dark ink typography and a single emerald ink-stamp accent. Soft offset shadows and a restrained hover lift give cards and controls physical presence without decorative gradients.
+The web application is a focused reliability guard for MagangHub Monev interns. Its visual system pairs warm timecard paper surfaces with dark ink typography and a single shield-blue ink-stamp accent. Soft offset shadows and a restrained hover lift give cards and controls physical presence without decorative gradients.
 
 Every visible element maps to real MonevGuard capabilities: daily attendance, the logbook rotation queue, Auto-Absen guard status, and account session management. Generic marketing hero cards, blurred blobs, and fictional KPI grids are excluded.
 
 **Key Characteristics:**
 
 - Warm paper neutrals in light mode paired with charcoal vellum and warm ivory in dark mode.
-- Emerald ink-stamp reserved strictly for primary actions, the active navigation pill text, links, focus rings, carets, text selection, and the circular MG brand stamp.
+- Shield-blue ink-stamp reserved strictly for primary actions, the active navigation pill text, links, focus rings, carets, and text selection, anchored by the white-and-blue MonevGuard shield mark.
 - 1px hairline borders plus soft offset shadows (`--shadow-sheet`) instead of flat surfaces alone. Interactive cards lift on hover.
 - `Hanken Grotesk` for prose and headings, paired with `JetBrains Mono` for keys, routes, timestamps, and tabular values.
 - Truthful operational copy tied to working routes and endpoints, with zero dead controls.
@@ -178,8 +179,9 @@ The palette uses CSS custom properties defined on `:root` and overridden under `
 
 ### Primary
 
-- **Ink Stamp** (`--primary`, light `#146148`) / **Bright Stamp** (`--primary`, dark `#34d399`): Primary buttons, active navigation text, text links, focus rings, input carets, and `::selection` highlights.
+- **Ink Stamp** (`--primary`, light `#0855e0`) / **Sky Stamp** (`--primary`, dark `#6ba6ff`): Primary buttons, active navigation text, text links, focus rings, input carets, and `::selection` highlights.
 - **Ink Stamp Foreground** (`--primary-fg`): High-contrast text and icon color placed on `--primary` and `--error` backgrounds.
+- **Brand Surface** (`--brand-surface`, `#ffffff`): Crisp white badge backing that preserves the white-and-blue MonevGuard shield mark's contrast in both light and dark modes.
 
 ### Neutral
 
@@ -198,7 +200,7 @@ The palette uses CSS custom properties defined on `:root` and overridden under `
 - **Success** (`--success`, `#146148` / `#34d399`): Healthy readiness, connected accounts, and successful submissions.
 - **Warning** (`--warning`, `#9a4a08` / `#fbbf24`): Degraded, pending, or incomplete operational states.
 - **Error** (`--error`, `#b92f22` / `#f87171`): Failed submissions, inline validation alerts, and destructive action buttons.
-- **Info** (`--info`, `#146148` / `#34d399`): Informational operational indicators matching the emerald primary.
+- **Info** (`--info`, `#0855e0` / `#6ba6ff`): Informational operational indicators matching the shield-blue primary.
 
 ### Browser Surface Theming
 
@@ -206,7 +208,7 @@ The palette uses CSS custom properties defined on `:root` and overridden under `
 - **Caret and selection**: `body` sets `caret-color: var(--primary)`, and `::selection` uses `var(--primary)` with `var(--primary-fg)` text.
 - **Scrollbars**: Thin 8px scrollbars use `--border` thumbs over a transparent track with an 8px thumb radius.
 
-**The Single Emerald Accent Rule.** Emerald is the only chromatic accent in the workspace. Use semantic success, warning, and error tokens only for live status, validation errors, and destructive confirmations. Never use raw Tailwind palette classes such as `red-500` or `green-100` in components.
+**The Single Brand Accent Rule.** Shield blue (`--primary`) is the only interactive chromatic accent in the workspace. Reserve semantic success (emerald `#146148` / `#34d399`), warning, and error tokens strictly for live status, verified attendance stamps, validation errors, and destructive confirmations. Never use raw Tailwind palette classes such as `red-500` or `green-100` in components.
 
 ## Typography
 
@@ -229,7 +231,7 @@ The palette uses CSS custom properties defined on `:root` and overridden under `
 
 The authenticated shell uses a fixed-height viewport layout (`100vh`) with independent scroll inside `<main>`.
 
-- **Desktop Sidebar**: `240px` (`w-60`) expanded, `64px` (`w-16`) collapsed, transitioning width over `200ms`. Contains the brand header with the circular MG stamp, primary navigation links, and user footer.
+- **Desktop Sidebar**: `240px` (`w-60`) expanded, `80px` (`w-20`) collapsed, transitioning width over `200ms`. Contains the brand header with the white-and-blue MonevGuard shield mark, primary navigation links, and user footer.
 - **Top Bar**: `56px` (`h-14`) sticky header with a bottom `1px` border and `shadow-sheet`, mobile menu button (`md:hidden`), `MonevGuard / <route>` mono breadcrumb, and explicit light/dark theme toggle.
 - **Content Area**: Independently scrollable main region padded `16px` on mobile and `20px` on desktop (`p-4 md:p-5`). Route headers sit above a `2px` bottom rule (`border-b-2 border-c`) with `20px` vertical rhythm (`space-y-5`).
 - **Mobile Navigation**: Below `768px`, the desktop sidebar hides and a left-side slide-over drawer (`w-64`) opens over a `bg-black/40` backdrop with `shadow-dialog`. The hamburger button enforces a `44x44px` minimum touch target.
@@ -253,9 +255,9 @@ Cards and dialogs use the sheet radius (`14px`, `rounded-sheet` / `--radius-shee
 
 ## Components
 
-### Brand Stamp
+### Brand Mark
 
-`BrandLogo` renders a circular emerald disc with `MG` in mono, `bg-primary text-primary-fg shadow-primary rounded-full`. The wordmark variant adds the `MonevGuard` name beside a `36px` disc. The mark variant is a `28px` disc. No raster logo image is used, and the stamp does not depend on the current theme.
+`BrandLogo` renders the white-and-blue MonevGuard shield emblem (`/monev-guard-mobile.png`) inside a crisp white `rounded-control` badge (`bg-[var(--brand-surface)] border border-c shadow-sheet`) so the mark preserves its white-and-blue identity across both light and dark themes. The wordmark variant pairs a `36px` shield tile with live `Monev` (bold) + `Guard` (medium) typography. The mark variant scales cleanly for the collapsed sidebar and mobile drawer, and `/monev-guard-mobile.png` also serves as the document favicon.
 
 ### Buttons
 
@@ -308,7 +310,7 @@ Dashboard month calendar (`AttendanceHistory`) rendered as a `table-fixed` table
 
 ### Status Badges & Markers
 
-Attendance status badges sit on the card surface as tinted pills: `border` at 30% semantic, `bg` at 10% semantic, semantic text, `4px` radius, `text-xs font-medium`, marker plus label. Unknown statuses fall back to the primary tint. Guard and log-rotation status badges are pills on `--panel` (`bg-panel`) with a semantic border, semantic text, and a `6px` status dot; retry counts render as bordered pills in mono tabular numerals. The vermilion `--error` is reserved for Absent, failed submissions, and retry states; emerald `--success`/`--primary` marks healthy or present states only.
+Attendance status badges sit on the card surface as tinted pills: `border` at 30% semantic, `bg` at 10% semantic, semantic text, `4px` radius, `text-xs font-medium`, marker plus label. Unknown statuses fall back to the primary tint. Guard and log-rotation status badges are pills on `--panel` (`bg-panel`) with a semantic border, semantic text, and a `6px` status dot; retry counts render as bordered pills in mono tabular numerals. The vermilion `--error` is reserved for Absent, failed submissions, and retry states; emerald `--success` marks healthy or present attendance states only, while shield-blue `--primary` marks interactive selection and controls.
 
 ### Guard, Log Rotation, Profile & Users Anatomy
 
@@ -348,7 +350,7 @@ Verified bases are desktop `1440px` and mobile `390px` across `/`, `/guard`, `/l
 
 ### Don't:
 
-- **Don't** reintroduce indigo-on-zinc or cobalt tokens, raw palette classes, gradient backgrounds, or per-file shadow utilities on cards.
+- **Don't** reintroduce legacy indigo-on-zinc starter tokens, raw palette classes, gradient backgrounds, or per-file shadow utilities on cards.
 - **Don't** render fake KPI cards, fictional user counts, placeholder customer/order tables, or dead `#` navigation links.
 - **Don't** rely on `prefers-color-scheme` alone; preserve the explicit `.dark` class toggle and `color-scheme` declarations.
 - **Don't** lift sheets on touch devices or when the user prefers reduced motion; the lift is gated in one media query.

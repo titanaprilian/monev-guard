@@ -32,13 +32,14 @@ describe('LoginPage route component', () => {
     renderWithProviders(<LoginPage />);
 
     const logo = screen.getByRole('img', { name: 'MonevGuard' });
-    expect(logo).toHaveTextContent('MG');
     expect(logo).toHaveTextContent('MonevGuard');
-    expect(logo.querySelector('.rounded-full')).toHaveClass(
-      'bg-primary',
-      'shadow-primary'
+    const logoImage = logo.querySelector('img');
+    expect(logoImage).toHaveAttribute('src', '/monev-guard-mobile.png');
+    expect(logoImage?.parentElement).toHaveClass(
+      'rounded-control',
+      'bg-[var(--brand-surface)]',
+      'shadow-sheet'
     );
-    expect(document.querySelectorAll('img')).toHaveLength(0);
     expect(
       screen.queryByText('// monorepo starter, deep modules pattern')
     ).not.toBeInTheDocument();
@@ -113,11 +114,13 @@ describe('LoginPage route component', () => {
     await user.click(themeButton);
     expect(useUIStore.getState().theme).toBe('dark');
     const darkLogo = screen.getByRole('img', { name: 'MonevGuard' });
-    expect(darkLogo).toHaveTextContent('MG');
-    expect(darkLogo.querySelector('.rounded-full')).toHaveClass(
-      'bg-primary',
-      'shadow-primary'
+    expect(darkLogo).toHaveTextContent('MonevGuard');
+    const darkLogoImage = darkLogo.querySelector('img');
+    expect(darkLogoImage).toHaveAttribute('src', '/monev-guard-mobile.png');
+    expect(darkLogoImage?.parentElement).toHaveClass(
+      'rounded-control',
+      'bg-[var(--brand-surface)]',
+      'shadow-sheet'
     );
-    expect(document.querySelectorAll('img')).toHaveLength(0);
   });
 });
