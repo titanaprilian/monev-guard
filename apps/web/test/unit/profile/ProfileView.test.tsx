@@ -125,6 +125,10 @@ describe('ProfileView component', () => {
     expect(screen.getByText('Account Details')).toBeInTheDocument();
     expect(screen.getByText('Active Session')).toBeInTheDocument();
     expect(screen.getByText('Test User')).toBeInTheDocument();
+    expect(screen.getByText('Name').parentElement).toHaveClass(
+      'hover-bg',
+      'transition-colors'
+    );
     expect(screen.getByText('test@example.com')).toBeInTheDocument();
     expect(screen.getByText(/January 1, 2025/i)).toBeInTheDocument();
   });

@@ -82,9 +82,9 @@ export function SiapkerjaConnectCard({
       >
         <span
           data-testid="siapkerja-skeleton"
-          className="block h-5 w-40 rounded bg-panel animate-pulse"
+          className="block h-5 w-40 rounded-control bg-panel animate-pulse"
         />
-        <span className="block h-9 w-full rounded bg-panel animate-pulse" />
+        <span className="block h-9 w-full rounded-control bg-panel animate-pulse" />
       </section>
     );
   }
@@ -114,7 +114,13 @@ export function SiapkerjaConnectCard({
       <section aria-label="SiapKerja connection" className="sheet sheet-lift">
         <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
           <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
-          <span className="text-xs mono text-muted">not connected</span>
+          <span
+            data-connection-state="disconnected"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--error)] bg-panel text-xs font-medium mono text-[var(--error)]"
+          >
+            <Unplug size={12} strokeWidth={2} aria-hidden="true" />
+            Not connected
+          </span>
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 space-y-4">
@@ -126,7 +132,10 @@ export function SiapkerjaConnectCard({
           {connectError && <SiapkerjaAlert message={connectError} />}
 
           <div className="space-y-1.5">
-            <Label htmlFor="siapkerja-username">
+            <Label
+              htmlFor="siapkerja-username"
+              className="text-xs mono text-muted uppercase tracking-wide"
+            >
               SiapKerja username or email
             </Label>
             <Input
@@ -142,7 +151,12 @@ export function SiapkerjaConnectCard({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="siapkerja-password">SiapKerja password</Label>
+            <Label
+              htmlFor="siapkerja-password"
+              className="text-xs mono text-muted uppercase tracking-wide"
+            >
+              SiapKerja password
+            </Label>
             <PasswordInput
               id="siapkerja-password"
               name="password"
@@ -176,21 +190,28 @@ export function SiapkerjaConnectCard({
       <section aria-label="SiapKerja connection" className="sheet sheet-lift">
         <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
           <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--success)] bg-panel text-xs font-medium mono text-[var(--success)]">
+          <span
+            data-connection-state="connected"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--success)] bg-panel text-xs font-medium mono text-[var(--success)]"
+          >
             <BadgeCheck size={12} strokeWidth={2} aria-hidden="true" />
             Connected
           </span>
         </div>
 
         <dl className="divide-y divide-[var(--border)] text-sm">
-          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs text-muted">SiapKerja username</dt>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4 hover-bg transition-colors">
+            <dt className="text-xs mono text-muted uppercase tracking-wide">
+              SiapKerja username
+            </dt>
             <dd className="text-xs mono font-medium text-fg truncate">
               {connection.siapkerjaUsername}
             </dd>
           </div>
-          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs text-muted">Last verified</dt>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4 hover-bg transition-colors">
+            <dt className="text-xs mono text-muted uppercase tracking-wide">
+              Last verified
+            </dt>
             <dd
               data-testid="siapkerja-last-verified"
               className="text-xs mono tabular-nums font-medium text-fg"
@@ -198,27 +219,33 @@ export function SiapkerjaConnectCard({
               {formatVerifiedAt(connection.lastVerifiedAt)}
             </dd>
           </div>
-          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs text-muted">Full name</dt>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4 hover-bg transition-colors">
+            <dt className="text-xs mono text-muted uppercase tracking-wide">
+              Full name
+            </dt>
             <dd className="text-xs font-medium text-fg truncate">
               {profile.fullname}
             </dd>
           </div>
-          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs text-muted">Host company (Mitra)</dt>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4 hover-bg transition-colors">
+            <dt className="text-xs mono text-muted uppercase tracking-wide">
+              Host company (Mitra)
+            </dt>
             <dd className="text-xs font-medium text-fg truncate">
               {profile.mitra ?? 'N/A'}
             </dd>
           </div>
-          <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-xs text-muted">Position</dt>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-4 hover-bg transition-colors">
+            <dt className="text-xs mono text-muted uppercase tracking-wide">
+              Position
+            </dt>
             <dd className="text-xs font-medium text-fg truncate">
               {profile.position ?? 'N/A'}
             </dd>
           </div>
         </dl>
 
-        <div className="px-4 py-3 border-t border-c space-y-3">
+        <div className="px-4 py-3 border-t border-c bg-panel space-y-3">
           {actionError && !credentialsOpen && !disconnectOpen && (
             <SiapkerjaAlert message={actionError} />
           )}

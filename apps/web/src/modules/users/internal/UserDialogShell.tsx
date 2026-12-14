@@ -122,7 +122,7 @@ export function UserDialogShell({
       {serverError && (
         <div
           role="alert"
-          className="rounded border border-[var(--error)] bg-panel px-3 py-2 text-xs text-[var(--error)]"
+          className="rounded-control border border-[var(--error)] bg-panel px-3 py-2 text-xs text-[var(--error)] shadow-sm"
         >
           {serverError}
         </div>

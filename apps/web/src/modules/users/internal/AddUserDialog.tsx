@@ -81,7 +81,12 @@ export function AddUserDialog({ onUserCreated }: AddUserDialogProps) {
       onSubmit={handleSubmit(onSubmit)}
     >
       <div className="space-y-1.5">
-        <Label htmlFor="add-user-name">Name</Label>
+        <Label
+          htmlFor="add-user-name"
+          className="text-xs mono text-muted uppercase tracking-wide"
+        >
+          Name
+        </Label>
         <Input
           id="add-user-name"
           type="text"
@@ -98,7 +103,12 @@ export function AddUserDialog({ onUserCreated }: AddUserDialogProps) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="add-user-email">Email</Label>
+        <Label
+          htmlFor="add-user-email"
+          className="text-xs mono text-muted uppercase tracking-wide"
+        >
+          Email
+        </Label>
         <Input
           id="add-user-email"
           type="email"
@@ -115,7 +125,12 @@ export function AddUserDialog({ onUserCreated }: AddUserDialogProps) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="add-user-password">Password</Label>
+        <Label
+          htmlFor="add-user-password"
+          className="text-xs mono text-muted uppercase tracking-wide"
+        >
+          Password
+        </Label>
         <PasswordInput
           id="add-user-password"
           placeholder="Minimum 8 characters"
@@ -136,10 +151,15 @@ export function AddUserDialog({ onUserCreated }: AddUserDialogProps) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="add-user-role">Role</Label>
+        <Label
+          htmlFor="add-user-role"
+          className="text-xs mono text-muted uppercase tracking-wide"
+        >
+          Role
+        </Label>
         <select
           id="add-user-role"
-          className="flex h-9 w-full rounded-control border border-c bg-card px-3 py-1 text-sm text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)]"
+          className="flex h-9 w-full rounded-control border border-c bg-card px-3 py-1 text-sm text-fg shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)]"
           {...register('role')}
         >
           <option value="user">user</option>

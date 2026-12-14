@@ -27,7 +27,7 @@ export function AuthSplitLayout({ children }: { children: ReactNode }) {
         type="button"
         aria-label={themeActionLabel}
         title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        className="fixed top-4 right-4 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full motion-safe:active:translate-y-px border border-c bg-card text-xs mono text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
+        className="fixed top-4 right-4 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full motion-safe:active:translate-y-px border border-c bg-card shadow-sheet text-xs mono text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
       >
         {isDark ? (
           <Moon size={14} strokeWidth={2} aria-hidden="true" />
@@ -50,6 +50,33 @@ export function AuthSplitLayout({ children }: { children: ReactNode }) {
             </p>
           </div>
 
+          <div className="sheet sheet-lift max-w-md px-4 py-3 divide-y divide-[var(--border)]">
+            <div className="py-2.5 first:pt-0">
+              <p className="text-xs mono uppercase tracking-wide text-muted">
+                AUTO-ABSEN GUARD
+              </p>
+              <p className="text-xs text-muted">
+                Automatic sign-in guard, 17:00-23:00 WIB window.
+              </p>
+            </div>
+            <div className="py-2.5">
+              <p className="text-xs mono uppercase tracking-wide text-muted">
+                LOG ROTATION QUEUE
+              </p>
+              <p className="text-xs text-muted">
+                FIFO queue for 3-field logbook entries.
+              </p>
+            </div>
+            <div className="py-2.5 last:pb-0">
+              <p className="text-xs mono uppercase tracking-wide text-muted">
+                ATTENDANCE HISTORY
+              </p>
+              <p className="text-xs text-muted">
+                Daily attendance and Monev history.
+              </p>
+            </div>
+          </div>
+
           <p className="text-xs text-muted">
             MonevGuard monitors automatic attendance and keeps your Monev
             history in one place.
@@ -60,6 +87,9 @@ export function AuthSplitLayout({ children }: { children: ReactNode }) {
           <div className="w-full max-w-sm">
             <div className="mb-8 md:hidden">
               <BrandMark compact />
+              <p className="mt-3 text-xs mono uppercase tracking-wide text-muted">
+                Automatic attendance, guarded daily.
+              </p>
             </div>
 
             {children}
