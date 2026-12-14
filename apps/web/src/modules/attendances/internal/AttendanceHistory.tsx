@@ -357,7 +357,7 @@ export function AttendanceHistory() {
   return (
     <section
       aria-labelledby="attendance-history-heading"
-      className="bg-card border border-c rounded"
+      className="sheet sheet-lift"
     >
       <div className="px-4 py-3 border-b border-c flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -600,7 +600,7 @@ export function TodayAttendanceCard() {
   return (
     <section
       aria-labelledby="today-attendance-heading"
-      className="bg-card border border-c rounded"
+      className="sheet sheet-lift"
     >
       <div className="px-4 py-3 border-b border-c flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2

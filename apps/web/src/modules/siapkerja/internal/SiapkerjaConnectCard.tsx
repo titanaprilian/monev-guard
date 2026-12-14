@@ -78,7 +78,7 @@ export function SiapkerjaConnectCard({
     return (
       <section
         aria-label="SiapKerja connection"
-        className="bg-card border border-c rounded p-4 space-y-3"
+        className="sheet sheet-lift p-4 space-y-3"
       >
         <span
           data-testid="siapkerja-skeleton"
@@ -93,7 +93,7 @@ export function SiapkerjaConnectCard({
     return (
       <section
         aria-label="SiapKerja connection"
-        className="bg-card border border-c rounded p-4 space-y-3"
+        className="sheet sheet-lift p-4 space-y-3"
       >
         <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
         <SiapkerjaAlert message={state.message} />
@@ -111,10 +111,7 @@ export function SiapkerjaConnectCard({
     const isConnecting = pendingAction === 'connect';
 
     return (
-      <section
-        aria-label="SiapKerja connection"
-        className="bg-card border border-c rounded"
-      >
+      <section aria-label="SiapKerja connection" className="sheet sheet-lift">
         <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
           <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
           <span className="text-xs mono text-muted">not connected</span>
@@ -176,13 +173,10 @@ export function SiapkerjaConnectCard({
 
   return (
     <>
-      <section
-        aria-label="SiapKerja connection"
-        className="bg-card border border-c rounded"
-      >
+      <section aria-label="SiapKerja connection" className="sheet sheet-lift">
         <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
           <h2 className="font-medium text-sm text-fg">SiapKerja Account</h2>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium mono bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--success)] bg-panel text-xs font-medium mono text-[var(--success)]">
             <BadgeCheck size={12} strokeWidth={2} aria-hidden="true" />
             Connected
           </span>

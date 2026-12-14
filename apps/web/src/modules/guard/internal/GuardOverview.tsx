@@ -41,7 +41,7 @@ export function GuardOverview() {
   return (
     <section
       aria-labelledby="guard-overview-heading"
-      className="bg-card border border-c rounded"
+      className="sheet sheet-lift"
     >
       <div className="px-4 py-3 border-b border-c flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">

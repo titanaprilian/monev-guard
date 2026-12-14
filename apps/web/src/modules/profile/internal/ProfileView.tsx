@@ -48,10 +48,10 @@ export function ProfileView() {
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <section className="bg-card border border-c rounded">
+        <section className="sheet sheet-lift">
           <div className="px-4 py-3 border-b border-c flex items-center justify-between">
             <h2 className="font-medium text-sm text-fg">Account Details</h2>
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium mono bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--success)] bg-panel text-xs font-medium mono text-[var(--success)]">
               Active Session
             </span>
           </div>

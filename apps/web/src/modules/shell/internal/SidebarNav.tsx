@@ -53,7 +53,7 @@ export function SidebarNav({
           aria-label={toggleLabel}
           title={toggleLabel}
           className={cn(
-            'flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted hover:text-fg hover-bg transition-colors cursor-pointer',
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-full motion-safe:active:translate-y-px text-muted hover:text-fg hover-bg transition-colors cursor-pointer',
             !collapsed && 'ml-auto'
           )}
         >

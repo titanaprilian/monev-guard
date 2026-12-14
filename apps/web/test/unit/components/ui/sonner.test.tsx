@@ -36,7 +36,8 @@ describe('Sonner Toaster component', () => {
     const toastCard =
       titleElement.closest('[data-sonner-toast]') || titleElement.closest('li');
     expect(toastCard).toHaveAttribute('data-type', 'success');
-    expect(toastCard?.className).toContain('rounded');
+    expect(toastCard?.className).toContain('rounded-sheet');
+    expect(toastCard?.className).toContain('shadow-sheet');
     expect(toastCard?.className).toContain('border-[var(--success)]');
     expect(toastCard?.className).not.toContain('border-l-[3px]');
     expect(toastCard?.className).not.toContain('#22c55e');

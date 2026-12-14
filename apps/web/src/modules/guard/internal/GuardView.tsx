@@ -226,7 +226,7 @@ function GuardLoadFallback({
   onRetry: () => void;
 }) {
   return (
-    <section className="bg-card border border-c rounded px-4 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <section className="sheet sheet-lift px-4 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       {status === 'loading' ? (
         <p role="status" aria-busy="true" className="text-xs mono text-muted">
           Loading guard settings...
@@ -279,7 +279,7 @@ function SiapkerjaLinkBanner() {
   return (
     <div
       role="status"
-      className="bg-panel border border-c rounded px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+      className="bg-panel border border-c rounded-sheet shadow-sm px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
     >
       <p className="text-xs text-muted">
         Connect your SiapKerja account to enable Auto-Absen and sync your
@@ -325,7 +325,7 @@ function GuardSettingsCard({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <section className="bg-card border border-c rounded">
+    <section className="sheet sheet-lift">
       <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-3">
         <h2 className="font-medium text-sm text-fg flex items-center gap-2">
           <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />

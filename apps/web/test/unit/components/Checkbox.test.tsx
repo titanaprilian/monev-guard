@@ -15,7 +15,7 @@ describe('Checkbox component', () => {
     renderWithProviders(<Checkbox aria-label="Test checkbox" />);
     const checkbox = screen.getByRole('checkbox', { name: 'Test checkbox' });
     expect(checkbox).toHaveClass('border-c');
-    expect(checkbox).toHaveClass('rounded');
+    expect(checkbox).toHaveClass('rounded-[4px]');
     expect(checkbox).toHaveClass('focus-visible:ring-2');
     expect(checkbox).toHaveClass('focus-visible:ring-[var(--primary)]');
     expect(checkbox).toHaveClass('focus-visible:ring-offset-2');

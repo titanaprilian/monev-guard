@@ -21,12 +21,12 @@ export function TopBar({ onOpenMobile, theme, onToggleTheme }: TopBarProps) {
     : 'Theme: light. Switch to dark mode';
 
   return (
-    <header className="h-14 border-b border-c bg-card flex items-center gap-3 px-4 sticky top-0 z-20">
+    <header className="h-14 border-b border-c bg-card shadow-sheet flex items-center gap-3 px-4 sticky top-0 z-20">
       <button
         onClick={onOpenMobile}
         type="button"
         aria-label="Open menu"
-        className="md:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] -ml-2 rounded text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
+        className="md:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] -ml-2 rounded-full motion-safe:active:translate-y-px text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
       >
         <Menu size={18} strokeWidth={2} aria-hidden="true" />
       </button>
@@ -41,7 +41,7 @@ export function TopBar({ onOpenMobile, theme, onToggleTheme }: TopBarProps) {
           type="button"
           aria-label={themeActionLabel}
           title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-c text-xs mono text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full motion-safe:active:translate-y-px border border-c text-xs mono text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
         >
           {isDark ? (
             <Moon size={14} strokeWidth={2} aria-hidden="true" />

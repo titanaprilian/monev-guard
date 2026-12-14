@@ -27,7 +27,7 @@ export function AuthSplitLayout({ children }: { children: ReactNode }) {
         type="button"
         aria-label={themeActionLabel}
         title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        className="fixed top-4 right-4 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-c bg-card text-xs mono text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
+        className="fixed top-4 right-4 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full motion-safe:active:translate-y-px border border-c bg-card text-xs mono text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
       >
         {isDark ? (
           <Moon size={14} strokeWidth={2} aria-hidden="true" />

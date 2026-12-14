@@ -93,7 +93,7 @@ function UserFooterPopover({
       role="dialog"
       aria-label="Account menu"
       className={cn(
-        'absolute z-50 bg-card border border-c rounded',
+        'absolute z-50 sheet shadow-dialog',
         collapsed
           ? 'bottom-3 left-full ml-2 w-60'
           : 'bottom-full left-3 right-3 mb-2'
@@ -115,7 +115,7 @@ function UserFooterPopover({
           disabled={isLoggingOut}
           aria-busy={isLoggingOut}
           onClick={onSignOut}
-          className="w-full flex items-center gap-2 px-2.5 py-2 min-h-[36px] rounded text-xs font-medium text-fg hover-bg transition-colors cursor-pointer disabled:opacity-50"
+          className="w-full flex items-center gap-2 px-2.5 py-2 min-h-[36px] rounded-control text-xs font-medium text-fg hover-bg transition-colors cursor-pointer disabled:opacity-50"
         >
           <LogOut
             size={14}
@@ -155,7 +155,7 @@ function UserFooterTriggerContent({
     <>
       <div
         aria-hidden="true"
-        className="w-8 h-8 rounded bg-primary text-primary-fg flex items-center justify-center text-xs font-semibold mono shrink-0"
+        className="w-8 h-8 rounded-full bg-primary text-primary-fg flex items-center justify-center text-xs font-semibold mono shrink-0"
       >
         {initials}
       </div>
@@ -234,7 +234,7 @@ export function SidebarUserFooter({
         aria-label={collapsed ? `${displayName} — Account menu` : undefined}
         title={collapsed ? displayName : 'Account menu'}
         className={cn(
-          'w-full text-left flex items-center gap-3 px-2 py-2 rounded hover-bg transition-colors cursor-pointer',
+          'w-full text-left flex items-center gap-3 px-2 py-2 rounded-full hover-bg transition-colors cursor-pointer',
           collapsed && 'justify-center px-0',
           linkClassName
         )}

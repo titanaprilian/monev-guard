@@ -40,7 +40,7 @@ export function UsersView() {
         <AddUserDialog onUserCreated={reload} />
       </header>
 
-      <section className="bg-card border border-c rounded">
+      <section className="sheet sheet-lift">
         <div className="px-4 py-3 border-b border-c flex items-center justify-between">
           <h2 className="font-medium text-sm text-fg">User Directory</h2>
           {state.status === 'ready' && (

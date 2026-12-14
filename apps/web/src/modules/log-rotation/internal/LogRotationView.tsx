@@ -64,10 +64,7 @@ function QueueRunwayCard({
   const status = runwayStatusMeta(queuedCount);
 
   return (
-    <section
-      aria-labelledby="runway-heading"
-      className="bg-card border border-c rounded"
-    >
+    <section aria-labelledby="runway-heading" className="sheet sheet-lift">
       <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-2">
         <h2 id="runway-heading" className="font-medium text-sm text-fg">
           Queue Runway
@@ -162,7 +159,7 @@ export function LogRotationView() {
 
       <p
         role="note"
-        className="bg-panel border border-c rounded px-4 py-2.5 text-xs text-muted"
+        className="bg-panel border border-c rounded-sheet shadow-sm px-4 py-2.5 text-xs text-muted"
       >
         Auto-Absen takes the #1 Next queued entry for each automatic clock-in
         and moves it to Used afterward.
@@ -181,7 +178,7 @@ export function LogRotationView() {
       {state.status === 'error' && (
         <div
           role="alert"
-          className="bg-card border border-c rounded px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="sheet sheet-lift px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <p className="text-sm text-[var(--error)]">{state.message}</p>
           <Button
@@ -199,7 +196,7 @@ export function LogRotationView() {
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 items-start">
           <section
             aria-labelledby="queued-heading"
-            className="bg-card border border-c rounded min-w-0"
+            className="sheet sheet-lift min-w-0"
           >
             <div className="px-4 py-3 border-b border-c flex items-center justify-between">
               <h2 id="queued-heading" className="font-medium text-sm text-fg">
@@ -268,7 +265,7 @@ export function LogRotationView() {
 
             <section
               aria-labelledby="used-heading"
-              className="bg-card border border-c rounded"
+              className="sheet sheet-lift"
             >
               <div className="px-4 py-3 border-b border-c flex items-center justify-between">
                 <h2 id="used-heading" className="font-medium text-sm text-fg">
