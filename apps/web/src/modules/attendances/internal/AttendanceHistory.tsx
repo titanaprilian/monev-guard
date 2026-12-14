@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import type {
@@ -6,13 +6,6 @@ import type {
   TodayAttendanceStatus,
 } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { useAttendanceRange, useTodayAttendance } from './useAttendanceData';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -231,40 +224,136 @@ function attendanceCheckInTime(attendance: MagangHubAttendance): string | null {
   return attendance.checkInTime ?? attendance.createdAt;
 }
 
+type DailyLogWithFields = NonNullable<MagangHubAttendance['dailyLog']> & {
+  lessonLearned?: string | null;
+  obstacles?: string | null;
+};
+
+function logbookDetailRows(attendance: MagangHubAttendance) {
+  const log = attendance.dailyLog as DailyLogWithFields | null | undefined;
+  return [
+    { label: 'Activity log', value: log?.activity || '—' },
+    { label: 'Lesson learned', value: log?.lessonLearned || '—' },
+    { label: 'Obstacles', value: log?.obstacles || '—' },
+  ];
+}
+
 function AttendanceDetails({
   attendance,
 }: {
   attendance: MagangHubAttendance;
 }) {
   return (
-    <section
-      className="mt-3 border-t border-c pt-3"
-      aria-label="Attendance details"
-    >
-      <dl className="grid gap-2 sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-muted">Status</dt>
-          <dd className="mt-0.5 text-sm text-fg">
-            <AttendanceStatusBadge status={attendance.status} />
-          </dd>
-        </div>
-        <DetailRow
-          label="Approval status"
-          value={formatApprovalStatus(attendance.approvalStatus)}
-        />
-        <DetailRow
-          label="Check-in time"
-          value={formatTimestamp(attendanceCheckInTime(attendance))}
-        />
-        <DetailRow
-          label="Check-out time"
-          value={formatTimestamp(attendance.checkOutTime)}
-        />
-        <DetailRow label="Leave reason" value={attendance.leaveReason ?? '—'} />
-        <DetailRow label="Notes" value={attendance.notes ?? '—'} />
-      </dl>
-    </section>
+    <div className="space-y-4">
+      <section aria-label="Attendance details">
+        <dl className="grid gap-3">
+          <div>
+            <dt className="text-xs text-muted">Status</dt>
+            <dd className="mt-0.5 text-sm text-fg">
+              <AttendanceStatusBadge status={attendance.status} />
+            </dd>
+          </div>
+          <DetailRow
+            label="Approval status"
+            value={formatApprovalStatus(attendance.approvalStatus)}
+          />
+          <DetailRow
+            label="Check-in time (WIB)"
+            value={formatTimestamp(attendanceCheckInTime(attendance))}
+          />
+          <DetailRow
+            label="Check-out time (WIB)"
+            value={formatTimestamp(attendance.checkOutTime)}
+          />
+          <DetailRow
+            label="Leave reason"
+            value={attendance.leaveReason ?? '—'}
+          />
+          <DetailRow label="Notes" value={attendance.notes ?? '—'} />
+        </dl>
+      </section>
+
+      <section aria-label="Logbook entry" className="border-t border-c pt-3">
+        <h4 className="text-xs font-medium text-fg">Logbook</h4>
+        <dl className="mt-2 grid gap-3">
+          {logbookDetailRows(attendance).map((row) => (
+            <div key={row.label}>
+              <dt className="text-xs text-muted">{row.label}</dt>
+              <dd className="mt-0.5 text-sm text-fg whitespace-pre-wrap break-words">
+                {row.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
   );
+}
+
+const TILE_BASE_CLASSES =
+  'flex h-14 w-full flex-col items-center justify-center gap-1 rounded-[12px] border bg-[var(--panel)] text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-sheet-hover hover:border-[var(--border-strong)]';
+
+function CalendarDayCell({
+  date,
+  day,
+  statusLabel,
+  attendanceStatus,
+  isToday,
+  isSelected,
+  quiet,
+  onSelect,
+}: {
+  date: string;
+  day: number;
+  statusLabel: string;
+  attendanceStatus: string | undefined;
+  isToday: boolean;
+  isSelected: boolean;
+  quiet: boolean;
+  onSelect: (date: string) => void;
+}) {
+  const stateClasses = isSelected
+    ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)] ring-2 ring-inset ring-[var(--primary)]'
+    : `${tileStatusClasses(attendanceStatus)} ${
+        attendanceStatus ? 'text-fg' : quiet ? 'text-muted' : 'text-fg'
+      } ${isToday && !attendanceStatus ? 'ring-2 ring-inset ring-[var(--primary)]' : ''}`;
+  return (
+    <td className="p-1 align-top">
+      <button
+        type="button"
+        aria-label={`${formatCalendarDate(date)}, ${statusLabel}`}
+        aria-current={isToday ? 'date' : undefined}
+        aria-pressed={isSelected}
+        onClick={() => onSelect(date)}
+        className={`${TILE_BASE_CLASSES} ${stateClasses} ${isToday ? 'font-semibold' : ''}`}
+      >
+        <time dateTime={date}>{day}</time>
+        {attendanceStatus && (
+          <AttendanceStatusMarker
+            status={attendanceStatus}
+            selected={isSelected}
+          />
+        )}
+      </button>
+    </td>
+  );
+}
+
+function tileStatusClasses(status: string | undefined): string {
+  switch (status?.toUpperCase()) {
+    case 'PRESENT':
+      return 'border-[var(--success)] ring-2 ring-inset ring-[var(--success)]';
+    case 'ABSENT':
+      return 'border-[var(--error)] ring-2 ring-inset ring-[var(--error)]';
+    case 'ON_LEAVE':
+    case 'PERMIT':
+    case 'SICK':
+      return 'border-[var(--warning)] ring-2 ring-inset ring-[var(--warning)]';
+    default:
+      return status
+        ? 'border-[var(--border-strong)] ring-2 ring-inset ring-[var(--border-strong)]'
+        : 'border-[var(--border)]';
+  }
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
@@ -322,6 +411,72 @@ function AttendanceErrorState({
   );
 }
 
+type RangeState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: MagangHubAttendance[] };
+
+function DayDetailPanel({
+  selectedDate,
+  state,
+  selectedAttendance,
+  onRetry,
+}: {
+  selectedDate: string | null;
+  state: RangeState;
+  selectedAttendance: MagangHubAttendance | undefined;
+  onRetry: () => void;
+}) {
+  return (
+    <section
+      aria-label="Selected day details"
+      className="sheet min-w-0 lg:min-h-[24rem]"
+    >
+      <div className="border-b border-c px-4 py-3">
+        <h3 className="text-sm font-medium text-fg">
+          {selectedDate
+            ? `Attendance for ${formatCalendarDate(selectedDate)}`
+            : 'Day details'}
+        </h3>
+        <p className="text-xs text-muted">
+          Read-only attendance information from Monev.
+        </p>
+      </div>
+      <div className="p-4">
+        {!selectedDate && (
+          <p className="text-sm text-muted">
+            Select a day to see its attendance and logbook record.
+          </p>
+        )}
+        {selectedDate && state.status === 'loading' && (
+          <p role="status" aria-busy="true" className="text-sm text-muted">
+            Loading attendance details...
+          </p>
+        )}
+        {selectedDate && state.status === 'error' && (
+          <AttendanceErrorState message={state.message} onRetry={onRetry} />
+        )}
+        {selectedDate && state.status === 'ready' && selectedAttendance && (
+          <AttendanceDetails attendance={selectedAttendance} />
+        )}
+        {selectedDate && state.status === 'ready' && !selectedAttendance && (
+          <p className="text-sm text-muted">
+            No attendance record for this date.
+          </p>
+        )}
+      </div>
+      <div className="border-t border-c bg-panel px-4 py-3">
+        <Link
+          to="/log-rotations"
+          className="text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4"
+        >
+          Open the logbook queue
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 export function AttendanceHistory() {
   const [month, setMonth] = useState(() => monthFromDate(currentJakartaDate()));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -329,8 +484,6 @@ export function AttendanceHistory() {
   const currentMonth = monthFromDate(today);
   const { startDate, endDate } = monthRange(month);
   const { state, refresh } = useAttendanceRange(startDate, endDate);
-  const dayButtons = useRef(new Map<string, HTMLButtonElement>());
-  const lastSelectedDate = useRef<string | null>(null);
   const recordsByDate = useMemo(() => {
     if (state.status !== 'ready') return new Map<string, MagangHubAttendance>();
     return new Map<string, MagangHubAttendance>(
@@ -350,15 +503,11 @@ export function AttendanceHistory() {
   };
 
   const openDay = (date: string) => {
-    lastSelectedDate.current = date;
     setSelectedDate(date);
   };
 
   return (
-    <section
-      aria-labelledby="attendance-history-heading"
-      className="sheet sheet-lift"
-    >
+    <section aria-labelledby="attendance-history-heading" className="sheet">
       <div className="px-4 py-3 border-b border-c flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2
@@ -417,179 +566,126 @@ export function AttendanceHistory() {
         </Button>
       </div>
 
-      <div className="p-4 space-y-3">
-        {state.status === 'loading' && (
-          <p role="status" aria-busy="true" className="text-xs mono text-muted">
-            Loading attendance history...
-          </p>
-        )}
-        {state.status === 'error' && (
-          <AttendanceErrorState
-            message={state.message}
-            onRetry={() => void refresh()}
-          />
-        )}
-        <table
-          aria-label={`${formatMonth(month)} attendance calendar`}
-          aria-busy={state.status === 'loading'}
-          className="w-full table-fixed border-collapse"
-        >
-          <thead>
-            <tr>
-              {WEEKDAY_LABELS.map((weekday) => (
-                <th
-                  key={weekday}
-                  scope="col"
-                  className="border-b border-c px-1 py-2 text-center text-xs font-medium text-muted"
-                >
-                  {weekday}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {weeks.map((week, weekIndex) => (
-              <tr key={weekIndex}>
-                {week.map((day, weekdayIndex) => {
-                  if (day === null) {
-                    return (
-                      <td
-                        key={`empty-${weekIndex}-${weekdayIndex}`}
-                        aria-hidden="true"
-                        className="border-b border-c p-0"
-                      >
-                        <div className="h-12 sm:h-14" />
-                      </td>
-                    );
-                  }
-
-                  const date = formatDate(month.year, month.month, day);
-                  const attendance = recordsByDate.get(date);
-                  const isToday = date === today;
-                  const isSelected = selectedDate === date;
-                  const statusLabel =
-                    state.status === 'loading'
-                      ? 'attendance loading'
-                      : state.status === 'error'
-                        ? 'attendance unavailable'
-                        : attendance
-                          ? formatAttendanceStatus(attendance.status)
-                          : 'no attendance record';
-                  const dateLabel = formatCalendarDate(date);
-                  const todayRingClass = isToday
-                    ? isSelected
-                      ? 'ring-2 ring-inset ring-[var(--primary-fg)] font-semibold'
-                      : 'ring-2 ring-inset ring-[var(--primary)] font-semibold'
-                    : '';
-
-                  return (
-                    <td key={date} className="border-b border-c p-0 align-top">
-                      <button
-                        ref={(element) => {
-                          if (element) dayButtons.current.set(date, element);
-                          else dayButtons.current.delete(date);
-                        }}
-                        type="button"
-                        aria-label={`${dateLabel}, ${statusLabel}`}
-                        aria-current={isToday ? 'date' : undefined}
-                        aria-pressed={isSelected}
-                        onClick={() => openDay(date)}
-                        className={`flex h-12 w-full flex-col items-center justify-center gap-1 text-xs focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-14 ${isSelected ? 'bg-[var(--primary)] text-[var(--primary-fg)]' : 'text-fg hover:bg-[var(--hover)]'} ${todayRingClass}`}
-                      >
-                        <time dateTime={date}>{day}</time>
-                        {attendance && (
-                          <AttendanceStatusMarker
-                            status={attendance.status}
-                            selected={isSelected}
-                          />
-                        )}
-                      </button>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div
-          role="group"
-          aria-label="Attendance status legend"
-          className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted"
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <AttendanceStatusMarker status="PRESENT" />
-            Present
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <AttendanceStatusMarker status="ABSENT" />
-            Absent
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <AttendanceStatusMarker status="ON_LEAVE" />
-            Leave, permit, or sick
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <AttendanceStatusMarker status="OTHER" />
-            Other
-          </span>
-        </div>
-        {state.status === 'ready' && recordsByDate.size === 0 && (
-          <p className="text-sm text-muted">
-            No attendance records for this month.
-          </p>
-        )}
-      </div>
-
-      <Dialog
-        open={selectedDate !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedDate(null);
-        }}
-      >
-        <DialogContent
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const date = lastSelectedDate.current;
-            if (date) dayButtons.current.get(date)?.focus();
-          }}
-        >
-          {selectedDate && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="pr-8 text-left">
-                  Attendance for {formatCalendarDate(selectedDate)}
-                </DialogTitle>
-                <DialogDescription>
-                  Read-only attendance information from Monev.
-                </DialogDescription>
-              </DialogHeader>
-              {state.status === 'loading' && (
-                <p
-                  role="status"
-                  aria-busy="true"
-                  className="text-sm text-muted"
-                >
-                  Loading attendance details...
-                </p>
-              )}
-              {state.status === 'error' && (
-                <AttendanceErrorState
-                  message={state.message}
-                  onRetry={() => void refresh()}
-                />
-              )}
-              {state.status === 'ready' && selectedAttendance && (
-                <AttendanceDetails attendance={selectedAttendance} />
-              )}
-              {state.status === 'ready' && !selectedAttendance && (
-                <p className="text-sm text-muted">
-                  No attendance record for this date.
-                </p>
-              )}
-            </>
+      <div className="grid items-start gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-3">
+          {state.status === 'loading' && (
+            <p
+              role="status"
+              aria-busy="true"
+              className="text-xs mono text-muted"
+            >
+              Loading attendance history...
+            </p>
           )}
-        </DialogContent>
-      </Dialog>
+          {state.status === 'error' && (
+            <AttendanceErrorState
+              message={state.message}
+              onRetry={() => void refresh()}
+            />
+          )}
+          <table
+            aria-label={`${formatMonth(month)} attendance calendar`}
+            aria-busy={state.status === 'loading'}
+            className="w-full table-fixed border-collapse"
+          >
+            <thead>
+              <tr>
+                {WEEKDAY_LABELS.map((weekday) => (
+                  <th
+                    key={weekday}
+                    scope="col"
+                    className="border-b border-c px-1 py-2 text-center text-xs font-medium text-muted"
+                  >
+                    {weekday}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.map((week, weekIndex) => (
+                <tr key={weekIndex}>
+                  {week.map((day, weekdayIndex) => {
+                    if (day === null) {
+                      return (
+                        <td
+                          key={`empty-${weekIndex}-${weekdayIndex}`}
+                          aria-hidden="true"
+                          className="p-1"
+                        >
+                          <div className="h-14" />
+                        </td>
+                      );
+                    }
+
+                    const date = formatDate(month.year, month.month, day);
+                    const attendance = recordsByDate.get(date);
+                    const statusLabel =
+                      state.status === 'loading'
+                        ? 'attendance loading'
+                        : state.status === 'error'
+                          ? 'attendance unavailable'
+                          : attendance
+                            ? formatAttendanceStatus(attendance.status)
+                            : 'no attendance record';
+
+                    return (
+                      <CalendarDayCell
+                        key={date}
+                        date={date}
+                        day={day}
+                        statusLabel={statusLabel}
+                        attendanceStatus={attendance?.status}
+                        isToday={date === today}
+                        isSelected={selectedDate === date}
+                        quiet={
+                          date > today ||
+                          weekdayIndex === 0 ||
+                          weekdayIndex === 6
+                        }
+                        onSelect={openDay}
+                      />
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div
+            role="group"
+            aria-label="Attendance status legend"
+            className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <AttendanceStatusMarker status="PRESENT" />
+              Present
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <AttendanceStatusMarker status="ABSENT" />
+              Absent
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <AttendanceStatusMarker status="ON_LEAVE" />
+              Leave, permit, or sick
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <AttendanceStatusMarker status="OTHER" />
+              Other
+            </span>
+          </div>
+          {state.status === 'ready' && recordsByDate.size === 0 && (
+            <p className="text-sm text-muted">
+              No attendance records for this month.
+            </p>
+          )}
+        </div>
+
+        <DayDetailPanel
+          selectedDate={selectedDate}
+          state={state}
+          selectedAttendance={selectedAttendance}
+          onRetry={() => void refresh()}
+        />
+      </div>
     </section>
   );
 }

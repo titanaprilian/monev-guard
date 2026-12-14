@@ -7,6 +7,7 @@ const mockHealthGet = vi.fn();
 const mockGuardGet = vi.fn();
 const mockTodayGet = vi.fn();
 const mockAttendanceGet = vi.fn();
+const mockLogGet = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (config: unknown) => config,
@@ -36,6 +37,7 @@ vi.mock('@/lib/api', () => ({
       today: { get: (...args: unknown[]) => mockTodayGet(...args) },
       get: (...args: unknown[]) => mockAttendanceGet(...args),
     },
+    'log-rotations': { get: (...args: unknown[]) => mockLogGet(...args) },
   },
 }));
 
@@ -93,6 +95,7 @@ describe('Index route component', () => {
       error: null,
     });
     mockAttendanceGet.mockResolvedValue({ data: { data: [] }, error: null });
+    mockLogGet.mockResolvedValue({ data: { data: [] }, error: null });
   });
 
   it('renders DashboardView inside the index route', async () => {
@@ -101,10 +104,10 @@ describe('Index route component', () => {
     renderWithProviders(<IndexComponent />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Overview' })
+      screen.getByRole('heading', { level: 1, name: 'Attendance Timecard' })
     ).toBeInTheDocument();
     expect(
-      await screen.findByRole('heading', { name: 'Attendance guard' })
+      await screen.findByRole('heading', { name: /Tonight · Auto-Absen/ })
     ).toBeInTheDocument();
   });
 });

@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { renderWithProviders, screen, waitFor, within } from '../../utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MagangHubAttendance } from '@repo/contracts';
 import { DashboardView } from '@/modules/dashboard';
 
 const mocks = vi.hoisted(() => ({
   guardGet: vi.fn(),
-  todayGet: vi.fn(),
   attendanceGet: vi.fn(),
+  logGet: vi.fn(),
 
   auth: {
     user: {
@@ -24,9 +25,9 @@ vi.mock('@/lib/api', () => ({
   api: {
     guard: { get: mocks.guardGet },
     attendances: {
-      today: { get: mocks.todayGet },
       get: mocks.attendanceGet,
     },
+    'log-rotations': { get: mocks.logGet },
   },
 }));
 
@@ -66,219 +67,302 @@ function response<T>(data: T) {
   return { data: { data }, error: null };
 }
 
+function jakartaToday(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value])
+  );
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function attendance(
+  overrides: Partial<MagangHubAttendance>
+): MagangHubAttendance {
+  return {
+    id: 'attendance-1',
+    date: '2026-12-12',
+    status: 'PRESENT',
+    createdAt: '2026-12-12T01:00:00.000Z',
+    approvalStatus: 'SUBMITTED',
+    reviewedAt: null,
+    leaveReason: null,
+    latitude: -6.2,
+    longitude: 106.8,
+    checkInTime: '08:00:00',
+    checkOutTime: null,
+    notes: null,
+    dailyLog: null,
+    ...overrides,
+  };
+}
+
+const QUEUE_ENTRIES = [
+  {
+    id: 'entry-1',
+    activityLog: 'Wrote the morning standup summary note.',
+    lessonLearned: 'Keep updates short.',
+    obstacles: 'None today.',
+    position: 1,
+    used: false,
+    usedAt: null,
+    createdAt: new Date('2026-12-10T00:00:00.000Z'),
+    updatedAt: new Date('2026-12-10T00:00:00.000Z'),
+  },
+  {
+    id: 'entry-2',
+    activityLog: 'Second queued activity.',
+    lessonLearned: '',
+    obstacles: '',
+    position: 2,
+    used: false,
+    usedAt: null,
+    createdAt: new Date('2026-12-10T00:00:00.000Z'),
+    updatedAt: new Date('2026-12-10T00:00:00.000Z'),
+  },
+  {
+    id: 'entry-3',
+    activityLog: 'Third queued activity.',
+    lessonLearned: '',
+    obstacles: '',
+    position: 3,
+    used: false,
+    usedAt: null,
+    createdAt: new Date('2026-12-10T00:00:00.000Z'),
+    updatedAt: new Date('2026-12-10T00:00:00.000Z'),
+  },
+  {
+    id: 'entry-4',
+    activityLog: 'Already submitted activity.',
+    lessonLearned: '',
+    obstacles: '',
+    position: 4,
+    used: true,
+    usedAt: new Date('2026-12-12T10:00:00.000Z'),
+    createdAt: new Date('2026-12-10T00:00:00.000Z'),
+    updatedAt: new Date('2026-12-12T10:00:00.000Z'),
+  },
+];
+
+let monthRecords: MagangHubAttendance[] = [];
+
 beforeEach(() => {
   vi.clearAllMocks();
+  const today = jakartaToday();
+  const day = (prefix: string) => `${today.slice(0, 8)}${prefix}`;
+  monthRecords = [
+    attendance({ id: 'a-1', date: day('02'), status: 'PRESENT' }),
+    attendance({ id: 'a-2', date: day('03'), status: 'PRESENT' }),
+    attendance({ id: 'a-3', date: day('04'), status: 'ABSENT' }),
+  ];
 
   mocks.guardGet.mockResolvedValue(response(GUARD_CONFIG));
-  mocks.todayGet.mockResolvedValue(
-    response({
-      status: 'already_absent',
-      date: '2026-12-13',
-      attendance: {
-        id: 'attendance-1',
-        date: '2026-12-13',
-        status: 'PRESENT',
-        createdAt: '2026-12-13T01:00:00.000Z',
-        approvalStatus: 'SUBMITTED',
-        reviewedAt: null,
-        leaveReason: null,
-        latitude: -6.2,
-        longitude: 106.8,
-        checkInTime: '08:02:15',
-        checkOutTime: null,
-        notes: null,
-        dailyLog: null,
-      },
-      dailyLog: null,
-    })
+  mocks.logGet.mockResolvedValue(response(QUEUE_ENTRIES));
+  mocks.attendanceGet.mockImplementation(
+    (args: { $query: { startDate: string; endDate: string } }) =>
+      Promise.resolve(
+        response(
+          monthRecords.filter(
+            (record) =>
+              record.date >= args.$query.startDate &&
+              record.date <= args.$query.endDate
+          )
+        )
+      )
   );
-  mocks.attendanceGet.mockResolvedValue(response([]));
 });
 
-describe('DashboardView (attendance guard overview)', () => {
-  it('shows guard status, schedule, today’s attendance, and a route to settings', async () => {
+describe('DashboardView (attendance timecard)', () => {
+  it('anchors the page with the timecard heading, WIB context, and primary guard action', async () => {
     renderWithProviders(<DashboardView />);
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /overview/i })
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText(/automatic attendance is enabled/i)
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /attendance timecard/i,
+      })
     ).toBeVisible();
-    expect(screen.getByText('Armed')).toBeVisible();
-    expect(screen.getByText(/17:00 WIB/)).toBeVisible();
-    expect(screen.getByText(/Monday through Friday/i)).toBeVisible();
-    expect(screen.getByText(/national holidays/i)).toBeVisible();
-    expect(await screen.findByText('Attendance recorded')).toBeVisible();
-    const todaySection = screen.getByRole('region', {
-      name: /today’s attendance/i,
+    expect(screen.getByText(/Asia\/Jakarta \(WIB\)/)).toBeVisible();
+    const action = screen.getByRole('link', { name: /auto-absen guard/i });
+    expect(action).toHaveAttribute('href', '/guard');
+    expect(action.className).toContain('bg-primary');
+  });
+
+  it('shows tonight, queue runway, and monthly record sheets with concrete proof', async () => {
+    renderWithProviders(<DashboardView />);
+
+    const tonight = await screen.findByRole('region', {
+      name: /tonight/i,
     });
-    expect(within(todaySection).getByText('Present')).toBeVisible();
+    expect(within(tonight).getByText('Armed')).toBeVisible();
+    expect(within(tonight).getByText(/17:00 WIB/)).toBeVisible();
+
+    const queue = screen.getByRole('region', { name: /logbook queue/i });
+    expect(within(queue).getByText(/3 queued/)).toBeVisible();
+    expect(within(queue).getByText(/1 used/)).toBeVisible();
     expect(
-      screen.getByRole('link', { name: /guard settings/i })
-    ).toHaveAttribute('href', '/guard');
+      within(queue).getByText(/Wrote the morning standup summary note/)
+    ).toBeVisible();
+    expect(within(queue).getByText(/#1 Next/)).toBeVisible();
+
+    const monthly = screen.getByRole('region', { name: /this month/i });
+    expect(within(monthly).getByText(/2 present/)).toBeVisible();
+    expect(within(monthly).getByText(/1 absent/)).toBeVisible();
+    expect(within(monthly).getByText(/3 records/)).toBeVisible();
+  });
+
+  it('lifts the summary sheets on hover', async () => {
+    renderWithProviders(<DashboardView />);
+
+    const tonight = await screen.findByRole('region', { name: /tonight/i });
+    expect(tonight.className).toContain('sheet');
+    expect(tonight.className).toContain('motion-safe:hover:-translate-y-[3px]');
+    expect(tonight.className).toContain('hover:border-[var(--primary)]');
+    expect(tonight.className).toContain('hover:shadow-sheet-hover');
   });
 
   it.each([
     {
-      label: 'a paused guard with no scheduled workdays',
-      config: {
-        ...GUARD_CONFIG,
-        autoAbsen: false,
-        offDays: [
-          'monday',
-          'tuesday',
-          'wednesday',
-          'thursday',
-          'friday',
-          'saturday',
-          'sunday',
-        ],
-      },
-      status: 'Automatic attendance is paused.',
+      label: 'a paused guard',
+      config: { ...GUARD_CONFIG, autoAbsen: false },
       badge: 'Paused',
-      schedule: 'No scheduled workdays',
     },
     {
-      label: 'a disconnected account with custom working days',
-      config: {
-        ...GUARD_CONFIG,
-        siapkerjaConnected: false,
-        offDays: ['wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
-      },
-      status: 'Connect your SiapKerja account to enable automatic attendance.',
+      label: 'a disconnected account',
+      config: { ...GUARD_CONFIG, siapkerjaConnected: false },
       badge: 'Setup incomplete',
-      schedule: 'Monday, Tuesday',
     },
     {
-      label: 'a guard that needs location settings',
+      label: 'a guard without location',
       config: {
         ...GUARD_CONFIG,
         location: null,
         latitude: null,
         longitude: null,
       },
-      status: 'Add a check-in location and coordinates to finish guard setup.',
       badge: 'Setup incomplete',
-      schedule: 'Monday through Friday',
     },
-  ])('explains $label', async ({ config, status, badge, schedule }) => {
+  ])('labels $label in the tonight sheet', async ({ config, badge }) => {
     mocks.guardGet.mockResolvedValue(response(config));
     renderWithProviders(<DashboardView />);
 
-    expect(await screen.findByText(status)).toBeVisible();
-    expect(screen.getByText(badge)).toBeVisible();
-    expect(screen.getByText(schedule)).toBeVisible();
+    const tonight = await screen.findByRole('region', { name: /tonight/i });
+    expect(within(tonight).getByText(badge)).toBeVisible();
     if (!config.siapkerjaConnected) {
       expect(
-        screen.getByRole('link', {
+        within(tonight).getByRole('link', {
           name: /connect siapkerja in account settings/i,
         })
       ).toHaveAttribute('href', '/profile');
-    } else {
-      expect(
-        screen.queryByRole('link', {
-          name: /connect siapkerja in account settings/i,
-        })
-      ).not.toBeInTheDocument();
     }
   });
 
-  it('retries loading guard settings after an error', async () => {
-    mocks.guardGet
-      .mockRejectedValueOnce(new Error('Guard settings are unavailable.'))
-      .mockResolvedValueOnce(response(GUARD_CONFIG));
+  it('retries loading the summary sheets after an error', async () => {
+    mocks.guardGet.mockRejectedValue(
+      new Error('Guard settings are unavailable.')
+    );
     const { user } = renderWithProviders(<DashboardView />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    const tonight = await screen.findByRole('region', { name: /tonight/i });
+    expect(await within(tonight).findByRole('alert')).toHaveTextContent(
       'Guard settings are unavailable.'
     );
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(
-      await screen.findByText(/Automatic attendance is enabled/i)
-    ).toBeVisible();
+    mocks.guardGet.mockResolvedValue(response(GUARD_CONFIG));
+    await user.click(within(tonight).getByRole('button', { name: 'Retry' }));
+    expect(await within(tonight).findByText('Armed')).toBeVisible();
   });
 
-  it('shows read-only attendance history and can page to older records', async () => {
-    mocks.attendanceGet
-      .mockResolvedValueOnce(
-        response([
-          {
-            id: 'attendance-current',
-            date: '2026-12-12',
-            status: 'PRESENT',
-            createdAt: '2026-12-12T01:00:00.000Z',
-            approvalStatus: 'SUBMITTED',
-            reviewedAt: null,
-            leaveReason: null,
-            latitude: -6.2,
-            longitude: 106.8,
-            checkInTime: '08:00:00',
-            checkOutTime: null,
-            notes: null,
-            dailyLog: null,
-          },
-        ])
-      )
-      .mockResolvedValueOnce(
-        response([
-          {
-            id: 'attendance-older',
-            date: '2026-11-30',
-            status: 'PRESENT',
-            createdAt: '2026-11-30T01:00:00.000Z',
-            approvalStatus: 'APPROVED',
-            reviewedAt: null,
-            leaveReason: null,
-            latitude: -6.2,
-            longitude: 106.8,
-            checkInTime: '08:04:00',
-            checkOutTime: null,
-            notes: null,
-            dailyLog: null,
-          },
-        ])
-      );
+  it('shows an honest empty queue state', async () => {
+    mocks.logGet.mockResolvedValue(response([]));
+    renderWithProviders(<DashboardView />);
+
+    const queue = await screen.findByRole('region', {
+      name: /logbook queue/i,
+    });
+    expect(await within(queue).findByText(/queue empty/i)).toBeVisible();
+    expect(within(queue).getByText(/0 queued/)).toBeVisible();
+  });
+
+  it('shows loading copy in the summary sheets', async () => {
+    mocks.guardGet.mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<DashboardView />);
+
+    const tonight = await screen.findByRole('region', { name: /tonight/i });
+    expect(within(tonight).getByRole('status')).toHaveTextContent(/loading/i);
+  });
+
+  it('updates the adjacent day panel when a calendar day is selected', async () => {
     const { user } = renderWithProviders(<DashboardView />);
+    const first = monthRecords[0]!;
+    const [year, month, day] = first.date.split('-').map(Number);
+    const label = new Intl.DateTimeFormat('en', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(year!, month! - 1, day!)));
 
     await user.click(
       await screen.findByRole('button', {
-        name: /December 12, 2026, PRESENT/i,
+        name: new RegExp(`${label}, Present`),
       })
     );
-    const dialog = screen.getByRole('dialog');
-    expect(
-      within(dialog).getByRole('heading', { name: /attendance for/i })
-    ).toBeVisible();
-    expect(within(dialog).getByText('Present')).toBeVisible();
-    expect(
-      within(dialog).queryByRole('button', {
-        name: /submit clock-in|edit|delete/i,
-      })
-    ).not.toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    const panel = screen.getByRole('region', {
+      name: /selected day details/i,
+    });
+    expect(within(panel).getByText('Present')).toBeVisible();
+    expect(within(panel).getByText('Submitted')).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('pages the calendar to older records', async () => {
+    const today = jakartaToday();
+    const prev = new Date(
+      Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 0)
+    );
+    const prevKey = `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}`;
+    monthRecords = [
+      attendance({
+        id: 'older',
+        date: `${prevKey}-${String(prev.getUTCDate()).padStart(2, '0')}`,
+        status: 'PRESENT',
+      }),
+    ];
+    const { user } = renderWithProviders(<DashboardView />);
+
+    await screen.findByRole('button', {
+      name: new RegExp(`${today.slice(-2)}.*no attendance record`, 'i'),
+    });
     await user.click(screen.getByRole('button', { name: /previous month/i }));
 
     expect(
       await screen.findByRole('button', {
-        name: /November 30, 2026, PRESENT/i,
+        name: new RegExp(
+          `${String(prev.getUTCDate()).padStart(2, '0')}.*PRESENT`,
+          'i'
+        ),
       })
     ).toBeVisible();
-    await waitFor(() => expect(mocks.attendanceGet).toHaveBeenCalledTimes(2));
-    expect(mocks.attendanceGet).toHaveBeenLastCalledWith({
-      $query: { startDate: '2026-11-01', endDate: '2026-11-30' },
-    });
+    await waitFor(() =>
+      expect(mocks.attendanceGet).toHaveBeenCalledWith({
+        $query: {
+          startDate: `${prevKey}-01`,
+          endDate: `${prevKey}-${String(prev.getUTCDate()).padStart(2, '0')}`,
+        },
+      })
+    );
   });
 
   it('does not expose diagnostics, system settings, or manual report actions', async () => {
     renderWithProviders(<DashboardView />);
 
-    await screen.findByText('Attendance recorded');
-    const todaySection = screen.getByRole('region', {
-      name: /today’s attendance/i,
-    });
-    expect(within(todaySection).getByText('Present')).toBeVisible();
+    const tonight = await screen.findByRole('region', { name: /tonight/i });
+    expect(await within(tonight).findByText('Armed')).toBeVisible();
 
     expect(screen.queryByText(/live readiness/i)).not.toBeInTheDocument();
     expect(
@@ -289,9 +373,6 @@ describe('DashboardView (attendance guard overview)', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /fill the report today/i })
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: /calendar & history/i })
     ).not.toBeInTheDocument();
   });
 });
