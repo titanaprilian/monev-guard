@@ -6,6 +6,52 @@ import tailwindConfig from '../../../tailwind.config';
 const webRoot = path.resolve(import.meta.dirname, '../../..');
 const srcRoot = path.join(webRoot, 'src');
 
+function parseCssTokens(css: string, selector: string): Map<string, string> {
+  const start = css.indexOf(selector);
+  const end = css.indexOf('}', start);
+  const block = css.slice(start, end);
+  const tokens = new Map<string, string>();
+  for (const match of block.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) {
+    tokens.set(match[1]!, match[2]!.toLowerCase());
+  }
+  return tokens;
+}
+
+function luminance(hex: string): number {
+  const channels = [1, 3, 5].map((offset) =>
+    parseInt(hex.slice(offset, offset + 2), 16)
+  );
+  const linear = channels.map((value) => {
+    const channel = value / 255;
+    return channel <= 0.03928
+      ? channel / 12.92
+      : Math.pow((channel + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!;
+}
+
+function contrastRatio(fg: string, bg: string): number {
+  const first = luminance(fg);
+  const second = luminance(bg);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+function tintOver(fg: string, alpha: number, bg: string): string {
+  const fgChannels = [1, 3, 5].map((offset) =>
+    parseInt(fg.slice(offset, offset + 2), 16)
+  );
+  const bgChannels = [1, 3, 5].map((offset) =>
+    parseInt(bg.slice(offset, offset + 2), 16)
+  );
+  return `#${fgChannels
+    .map((channel, index) =>
+      Math.round(alpha * channel + (1 - alpha) * bgChannels[index]!)
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`;
+}
+
 function readSourceFiles(dir: string): string[] {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   const files: string[] = [];
@@ -70,8 +116,8 @@ describe('Timecard & Ink Stamp theme foundation', () => {
     expect(css).toContain('--primary: #146148');
     expect(css).toContain('--primary-fg: #ffffff');
     expect(css).toContain('--success: #146148');
-    expect(css).toContain('--warning: #b45309');
-    expect(css).toContain('--error: #c93b2b');
+    expect(css).toContain('--warning: #9a4a08');
+    expect(css).toContain('--error: #b92f22');
     expect(css).toContain('--info: #146148');
     expect(css).toContain('--hover: #ebe4d4');
     expect(css).toContain('--active: #e9e3d7');
@@ -149,5 +195,124 @@ describe('Timecard & Ink Stamp theme foundation', () => {
     expect(html).toContain('JetBrains+Mono');
     expect(html).not.toContain('Public+Sans');
     expect(html).not.toContain('Monorepo Starter');
+  });
+
+  it('meets WCAG AA contrast for text tokens on every cardstock surface in both modes', () => {
+    const css = fs.readFileSync(path.join(webRoot, 'src/index.css'), 'utf8');
+    const modes: Array<[string, string]> = [
+      [':root', ':root'],
+      ['.dark', '.dark'],
+    ];
+    const surfaces = ['bg', 'card', 'panel', 'sidebar', 'hover'];
+    const bodyText = ['fg', 'muted'];
+    const accentText = ['primary', 'success', 'info'];
+    for (const [modeName, selector] of modes) {
+      const tokens = parseCssTokens(css, selector);
+      for (const role of bodyText) {
+        for (const surface of surfaces) {
+          expect(
+            contrastRatio(tokens.get(role)!, tokens.get(surface)!),
+            `${modeName} ${role} on ${surface}`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      for (const role of accentText) {
+        for (const surface of ['bg', 'card', 'panel', 'sidebar']) {
+          expect(
+            contrastRatio(tokens.get(role)!, tokens.get(surface)!),
+            `${modeName} ${role} on ${surface}`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      for (const role of ['warning', 'error']) {
+        for (const surface of ['bg', 'card', 'panel']) {
+          expect(
+            contrastRatio(tokens.get(role)!, tokens.get(surface)!),
+            `${modeName} ${role} on ${surface}`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const surface of ['card', 'panel']) {
+          const tinted = tintOver(tokens.get(role)!, 0.1, tokens.get(surface)!);
+          expect(
+            contrastRatio(tokens.get(role)!, tinted),
+            `${modeName} ${role} badge tint on ${surface}`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      expect(
+        contrastRatio(tokens.get('primary-fg')!, tokens.get('primary')!),
+        `${modeName} primary-fg on primary`
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(tokens.get('primary-fg')!, tokens.get('error')!),
+        `${modeName} primary-fg on error`
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('respects prefers-reduced-motion with a global animation guard', () => {
+    const css = fs.readFileSync(path.join(webRoot, 'src/index.css'), 'utf8');
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(css).toContain('animation-duration: 0.01ms !important');
+    expect(css).toContain('transition-duration: 0.01ms !important');
+    expect(css).toContain('animation-iteration-count: 1 !important');
+  });
+
+  it('documents the shipped Timecard system in DESIGN.md and design.json sidecars', () => {
+    const css = fs.readFileSync(path.join(webRoot, 'src/index.css'), 'utf8');
+    const lightTokens = parseCssTokens(css, ':root');
+    const design = fs.readFileSync(path.join(webRoot, 'DESIGN.md'), 'utf8');
+    expect(design).toContain('Timecard & Ink Stamp');
+    expect(design).toContain(lightTokens.get('warning'));
+    expect(design).toContain(lightTokens.get('error'));
+    expect(design).toContain('Attendance Calendar');
+    expect(design).toContain('prefers-reduced-motion');
+    for (const legacy of [
+      'Monorepo Starter',
+      'Archival Ledger',
+      '#1e40af',
+      '#60a5fa',
+      'Public Sans',
+      '#b45309',
+      '#c93b2b',
+    ]) {
+      expect(design, legacy).not.toContain(legacy);
+    }
+
+    const sidecarPaths = [
+      path.join(webRoot, '.impeccable/design.json'),
+      path.resolve(webRoot, '../..', '.impeccable/design.json'),
+    ];
+    const sidecarTexts = sidecarPaths.map((sidecarPath) =>
+      fs.readFileSync(sidecarPath, 'utf8')
+    );
+    expect(sidecarTexts[0]).toBe(sidecarTexts[1]);
+    const sidecar = JSON.parse(sidecarTexts[0]!) as {
+      title: string;
+      narrative: { northStar: string };
+      extensions: {
+        colorMeta: Record<string, { canonical: string }>;
+      };
+    };
+    expect(sidecar.title).toContain('MonevGuard');
+    expect(sidecar.narrative.northStar).toContain('Timecard & Ink Stamp');
+    expect(sidecar.extensions.colorMeta['signal-warning']!.canonical).toBe(
+      lightTokens.get('warning')
+    );
+    expect(sidecar.extensions.colorMeta['signal-error']!.canonical).toBe(
+      lightTokens.get('error')
+    );
+    expect(sidecar.extensions.colorMeta['ink-stamp']!.canonical).toBe(
+      lightTokens.get('primary')
+    );
+    for (const legacy of [
+      'Monorepo Starter',
+      'Archival Ledger',
+      '#1e40af',
+      '#60a5fa',
+      'Public Sans',
+    ]) {
+      expect(sidecarTexts[0], legacy).not.toContain(legacy);
+    }
   });
 });

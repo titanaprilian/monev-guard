@@ -15,8 +15,8 @@ colors:
   pressed-paper: '#ebe4d4'
   active-paper: '#e9e3d7'
   signal-success: '#146148'
-  signal-warning: '#b45309'
-  signal-error: '#c93b2b'
+  signal-warning: '#9a4a08'
+  signal-error: '#b92f22'
   signal-info: '#146148'
   charcoal-vellum: '#141311'
   deep-ink: '#1a1815'
@@ -114,6 +114,44 @@ components:
     typography: '{typography.body}'
     rounded: '9999px'
     padding: '6px 8px 6px 12px'
+  calendar-day-default:
+    backgroundColor: '{colors.vellum-tint}'
+    textColor: '{colors.archival-ink}'
+    typography: '{typography.body}'
+    rounded: '12px'
+    padding: '0px'
+    height: '56px'
+  calendar-day-selected:
+    backgroundColor: '{colors.ink-stamp}'
+    textColor: '{colors.ink-stamp-fg}'
+    typography: '{typography.body}'
+    rounded: '12px'
+    padding: '0px'
+    height: '56px'
+  status-badge-success:
+    backgroundColor: '{colors.vellum-tint}'
+    textColor: '{colors.signal-success}'
+    typography: '{typography.label}'
+    rounded: '4px'
+    padding: '2px 6px'
+  status-badge-error:
+    backgroundColor: '{colors.vellum-tint}'
+    textColor: '{colors.signal-error}'
+    typography: '{typography.label}'
+    rounded: '4px'
+    padding: '2px 6px'
+  status-badge-warning:
+    backgroundColor: '{colors.vellum-tint}'
+    textColor: '{colors.signal-warning}'
+    typography: '{typography.label}'
+    rounded: '4px'
+    padding: '2px 6px'
+  guard-status-badge:
+    backgroundColor: '{colors.vellum-tint}'
+    textColor: '{colors.signal-warning}'
+    typography: '{typography.label}'
+    rounded: '9999px'
+    padding: '4px 8px'
 ---
 
 # Design System: MonevGuard
@@ -158,8 +196,8 @@ The palette uses CSS custom properties defined on `:root` and overridden under `
 ### Semantic Status
 
 - **Success** (`--success`, `#146148` / `#34d399`): Healthy readiness, connected accounts, and successful submissions.
-- **Warning** (`--warning`, `#b45309` / `#fbbf24`): Degraded, pending, or incomplete operational states.
-- **Error** (`--error`, `#c93b2b` / `#f87171`): Failed submissions, inline validation alerts, and destructive action buttons.
+- **Warning** (`--warning`, `#9a4a08` / `#fbbf24`): Degraded, pending, or incomplete operational states.
+- **Error** (`--error`, `#b92f22` / `#f87171`): Failed submissions, inline validation alerts, and destructive action buttons.
 - **Info** (`--info`, `#146148` / `#34d399`): Informational operational indicators matching the emerald primary.
 
 ### Browser Surface Theming
@@ -259,6 +297,44 @@ Single-level left sidebar (`SidebarNav`) and mobile slide-over (`MobileDrawer`).
 - **Dialogs:** Radix `Dialog` centered over `bg-black/50`, `rounded-sheet shadow-dialog`, reserved strictly for destructive confirmations such as revoking all sessions. The close button is a pill with a press state.
 - **Toasts:** `Sonner` toast notifications styled as sheets (`rounded-sheet shadow-sheet`) with semantic token borders, matched to `--card`, `--border`, and `--fg`. Toast actions use `rounded-control`.
 
+### Attendance Calendar
+
+Dashboard month calendar (`AttendanceHistory`) rendered as a `table-fixed` table of native day `<button>` tiles inside the `.sheet` panel, with a `1fr / 340px` detail split collapsing to one column below `lg`.
+
+- **Tile:** `h-14 w-full rounded-[12px] border bg-[var(--panel)]` with the day number and a status marker. Hover (motion-safe only) lifts `2px`, deepens to `shadow-sheet-hover`, and strengthens the border. Focus shows a `2px` primary ring.
+- **Status ring:** Inset `2px` ring plus matching border in the semantic token — success for Present, error for Absent, warning for On Leave / Permit / Sick, `--border-strong` for any other recorded status.
+- **Today & selected:** Today carries `ring-2 ring-inset ring-[var(--primary)]`, semibold weight, and `aria-current="date"`. The selected day fills with `--primary` / `--primary-fg` and sets `aria-pressed`. Quiet out-of-month days use `--muted` text.
+- **Markers:** Present is a `6px` success dot, Absent a rotated `6px` error square, leave states a `10x4px` warning pill, unknown statuses a hollow primary dot. Markers are `aria-hidden`; the button's `aria-label` carries date plus status text. Month prev/next are labelled icon buttons, and the legend is a labelled section.
+
+### Status Badges & Markers
+
+Attendance status badges sit on the card surface as tinted pills: `border` at 30% semantic, `bg` at 10% semantic, semantic text, `4px` radius, `text-xs font-medium`, marker plus label. Unknown statuses fall back to the primary tint. Guard and log-rotation status badges are pills on `--panel` (`bg-panel`) with a semantic border, semantic text, and a `6px` status dot; retry counts render as bordered pills in mono tabular numerals. The vermilion `--error` is reserved for Absent, failed submissions, and retry states; emerald `--success`/`--primary` marks healthy or present states only.
+
+### Guard, Log Rotation, Profile & Users Anatomy
+
+- **Guard (`/guard`):** Overview sheet with semantic status badge, schedule ledger rows, and retry-count badge. Errors render as `role="alert"` text plus a bordered `--panel` alert box with an error icon.
+- **Log Rotation (`/log-rotations`):** Queue and Used sheets (`sheet-lift`) with runway badges. Entry rows are `px-4 py-3 hover-bg` with a `32px` circular drag handle (`touch-none`, grab cursor, primary focus ring); reordering supports keyboard via dnd-kit `sortableKeyboardCoordinates`. Character counters flag `--error` below the `100`-character minimum per field.
+- **Profile & SiapKerja (`/profile`):** Ledger rows on `sm:grid-cols-3` with `hover-bg`. SiapKerja alerts are bordered `--panel` boxes with a semantic icon and `--fg` text; loading skeletons use `animate-pulse` panels (stilled under reduced motion).
+- **Login (`/login`):** Split auth sheet layout (see Layout). Inline errors sit in a bordered `--panel` alert; field errors are `text-xs text-[var(--error)]` with `aria-describedby`.
+- **Users (`/users`):** Directory table inside `overflow-x-auto` so the sheet scrolls horizontally on mobile instead of overflowing the page. Header row is `bg-panel` mono uppercase `--muted`; rows `divide-y hover-bg`. Role badge: admin is `bg-primary text-primary-fg`, user is `bg-panel text-muted` bordered, both pills in mono. Loading uses `role="status"` with `aria-busy`, errors `role="alert"` with Retry, empty state is centered muted copy.
+
+## Accessibility & Motion
+
+**The Contrast Rule.** Every text token meets WCAG AA for body text (`>= 4.5:1`) on every cardstock surface it can land on — `--bg`, `--card`, `--panel`, `--sidebar`, `--hover`, and the 10% semantic badge tints — in both light and dark modes. Large text and UI icons meet `>= 3:1`. Light-mode `--warning` (`#9a4a08`) and `--error` (`#b92f22`) are darkened specifically so warning/error text and tinted badges pass on paper tints; `--primary-fg` passes on both `--primary` and `--error` fills in each mode. The `timecardTheme` tests compute these ratios from the shipped CSS tokens, so a token edit that breaks contrast fails the suite.
+
+- **Keyboard:** Interactive elements are native buttons, links, inputs, and Radix dialogs — never clickable `div`s. Calendar tiles announce date and status via `aria-label`, expose `aria-pressed` / `aria-current`, and are reached in tab order. Icon-only controls (menu, drawer close, theme toggle, month steppers, password visibility, collapse) all carry `aria-label`s. Dialogs trap and restore focus via Radix.
+- **Focus:** Global `:focus-visible` draws a `2px` `--primary` outline with `2px` offset; inputs, buttons, tiles, and handles use the same ring token offset against `--bg` or `--card` so the ring stays visible on every surface.
+- **Reduced motion:** Transforms are gated with `motion-safe:` utilities and `.sheet-lift` only lifts under `(hover: hover) and (prefers-reduced-motion: no-preference)`. A single global `@media (prefers-reduced-motion: reduce)` block in `index.css` collapses animation and transition durations, stilling spinners, pulses, dialog zoom/slide entrances, and the sidebar width transition for reduced-motion users while loading text remains.
+- **Touch targets:** Mobile chrome (menu button, drawer close, password toggle, dialog close) is `44px` minimum (`min-h-[44px]` / `h-11 w-11`) below `sm`, relaxing to compact sizes on pointer-fine desktop.
+
+## Responsive QA
+
+Verified bases are desktop `1440px` and mobile `390px` across `/`, `/guard`, `/log-rotations`, `/profile`, `/login`, and `/users` in light and `.dark` modes, including hover, focus, empty, loading, and error states.
+
+- **Shell:** Fixed `h-screen` flex with independent `<main>` scroll (`p-4 md:p-5`). Below `md` the sidebar hides behind the `w-64` drawer; breadcrumbs and sidebar identity truncate inside `min-w-0` flex children.
+- **Grids:** Two-column layouts (calendar details, log rotation, guard, profile) collapse to one column below `lg`; grid children carry `min-w-0` so long logbook text cannot force horizontal overflow.
+- **Tables & text:** The calendar uses `table-fixed`; the users table scrolls inside its sheet. Logbook detail text wraps with `whitespace-pre-wrap break-words`; no route relies on horizontal page scroll at `390px`.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -267,6 +343,8 @@ Single-level left sidebar (`SidebarNav`) and mobile slide-over (`MobileDrawer`).
 - **Do** use `.sheet` / `.sheet-lift` for cards, `rounded-control` for controls, and `rounded-full` for pills, avatars, and icon buttons.
 - **Do** pair `.mono` and `.tabular-nums` on configuration keys, timestamps, versions, and breadcrumbs.
 - **Do** keep navigation and screens grounded in real, working routes (`Overview`, `Account & Sessions`, `Sign in`, log rotation, guard).
+- **Do** check every new text/background pairing against the Contrast Rule (`>= 4.5:1` body, `>= 3:1` large/UI) in both modes before shipping.
+- **Do** gate transforms with `motion-safe:` and keep the global reduced-motion block intact so spinners, pulses, and dialog entrances still respects `prefers-reduced-motion`.
 
 ### Don't:
 
@@ -274,4 +352,6 @@ Single-level left sidebar (`SidebarNav`) and mobile slide-over (`MobileDrawer`).
 - **Don't** render fake KPI cards, fictional user counts, placeholder customer/order tables, or dead `#` navigation links.
 - **Don't** rely on `prefers-color-scheme` alone; preserve the explicit `.dark` class toggle and `color-scheme` declarations.
 - **Don't** lift sheets on touch devices or when the user prefers reduced motion; the lift is gated in one media query.
+- **Don't** add animation or transition effects outside the global reduced-motion guard, and don't ship semantic text colors that only pass on white.
+- **Don't** reintroduce legacy starter-theme tokens or copy into `DESIGN.md` or the `.impeccable/design.json` sidecar; the sidecar must stay derived from the tokens above.
 - **Don't** import another feature module's `/internal/` directory when building new UI; import only from `src/modules/<feature>/index.ts`.
