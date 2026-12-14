@@ -43,7 +43,9 @@ export async function loginThroughUi(
   await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Attendance Timecard' })
+  ).toBeVisible();
 }
 
 export async function mockJsonRoute(
