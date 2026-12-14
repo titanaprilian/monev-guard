@@ -70,7 +70,7 @@ function QueueRunwayCard({
           Queue Runway
         </h2>
         <span
-          className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-medium mono ${status.badgeClass}`}
+          className={`inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium mono tabular-nums shadow-sheet ${status.badgeClass}`}
         >
           {status.label}
         </span>
@@ -159,7 +159,7 @@ export function LogRotationView() {
 
       <p
         role="note"
-        className="bg-panel border border-c rounded-sheet shadow-sm px-4 py-2.5 text-xs text-muted"
+        className="bg-panel border border-c rounded-sheet shadow-sheet px-4 py-2.5 text-xs text-muted"
       >
         Auto-Absen takes the #1 Next queued entry for each automatic clock-in
         and moves it to Used afterward.
@@ -210,7 +210,7 @@ export function LogRotationView() {
               <div className="p-4 space-y-3">
                 <div
                   role="status"
-                  className="rounded border border-[var(--warning)] bg-panel px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-fg"
+                  className="rounded-sheet border border-[var(--warning)] bg-panel shadow-sheet px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-fg"
                 >
                   <AlertTriangle
                     size={15}
@@ -241,7 +241,7 @@ export function LogRotationView() {
                   items={queued.map((entry) => entry.id)}
                   strategy={verticalListSortingStrategy}
                 >
-                  <ul className="divide-y divide-[var(--border)]">
+                  <ul className="flex flex-col gap-2.5 p-3">
                     {queued.map((entry, index) => (
                       <SortableEntryRow
                         key={entry.id}

@@ -198,6 +198,8 @@ describe('GuardView', () => {
     const { user } = renderWithProviders(<GuardView />);
 
     expect(await screen.findByText('Paused')).toBeInTheDocument();
+    expect(screen.getByText('Paused')).toHaveClass('rounded-full');
+    expect(screen.getByLabelText(/clock-in time/i)).toHaveClass('tabular-nums');
     expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
 
     await user.click(screen.getByLabelText(/enable auto-absen/i));
@@ -215,6 +217,11 @@ describe('GuardView', () => {
     });
 
     expect(screen.getByText('Armed')).toBeInTheDocument();
+    expect(screen.getByText('Armed')).toHaveClass(
+      'rounded-full',
+      'bg-primary',
+      'shadow-primary'
+    );
     expect(screen.getByText(/next scheduled run:/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Reset' }));

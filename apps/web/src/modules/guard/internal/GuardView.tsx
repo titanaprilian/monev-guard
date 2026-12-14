@@ -185,7 +185,7 @@ function GuardStatusHeader({
   onToggle: (checked: boolean) => void;
 }) {
   return (
-    <div className="rounded border border-c bg-panel p-3.5 space-y-2">
+    <div className="rounded-sheet border border-c bg-panel shadow-sm p-3.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <Checkbox
@@ -204,7 +204,9 @@ function GuardStatusHeader({
         <GuardStatusBadge status={guardStatus} />
       </div>
       <p className="text-xs text-muted">
-        Clock in automatically between 17:00 and 23:00 WIB on working days,
+        Clock in automatically between{' '}
+        <span className="mono tabular-nums">17:00</span> and{' '}
+        <span className="mono tabular-nums">23:00</span> WIB on working days,
         after the normal manual clock-in window.
       </p>
       {guardStatus === 'armed' && nextRun && (
@@ -257,17 +259,26 @@ function GuardFormMessages({
   return (
     <>
       {formError && (
-        <p role="alert" className="text-xs text-[var(--error)]">
+        <p
+          role="alert"
+          className="rounded-control border border-[var(--error)] bg-panel px-3 py-2 shadow-sm text-xs text-[var(--error)]"
+        >
           {formError}
         </p>
       )}
       {saveError && (
-        <p role="alert" className="text-xs text-[var(--error)]">
+        <p
+          role="alert"
+          className="rounded-control border border-[var(--error)] bg-panel px-3 py-2 shadow-sm text-xs text-[var(--error)]"
+        >
           {saveError}
         </p>
       )}
       {notice && (
-        <p role="status" className="text-xs text-[var(--success)]">
+        <p
+          role="status"
+          className="rounded-control border border-[var(--success)] bg-panel px-3 py-2 shadow-sm text-xs text-[var(--success)]"
+        >
           {notice}
         </p>
       )}
@@ -279,7 +290,7 @@ function SiapkerjaLinkBanner() {
   return (
     <div
       role="status"
-      className="bg-panel border border-c rounded-sheet shadow-sm px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+      className="bg-panel border border-c rounded-sheet shadow-sheet px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
     >
       <p className="text-xs text-muted">
         Connect your SiapKerja account to enable Auto-Absen and sync your
@@ -366,7 +377,7 @@ function GuardSettingsCard({
             }
             disabled={isSaving}
             required
-            className="w-40"
+            className="w-40 mono tabular-nums"
           />
         </div>
 
@@ -378,7 +389,7 @@ function GuardSettingsCard({
             {WEEKDAYS.map((day) => (
               <label
                 key={day}
-                className="flex items-center gap-2 text-sm text-fg"
+                className="flex items-center gap-2 text-sm text-fg rounded-full border border-c px-2.5 py-1 transition-colors hover:bg-[var(--hover)] motion-safe:active:translate-y-px"
               >
                 <Checkbox
                   checked={draft.offDays.includes(day)}
@@ -450,6 +461,7 @@ function GuardSettingsCard({
               }
               disabled={isSaving}
               placeholder="-6.2000"
+              className="mono tabular-nums"
             />
           </div>
           <div className="space-y-1.5">
@@ -469,6 +481,7 @@ function GuardSettingsCard({
               }
               disabled={isSaving}
               placeholder="106.8167"
+              className="mono tabular-nums"
             />
           </div>
         </div>
@@ -479,7 +492,7 @@ function GuardSettingsCard({
           notice={notice}
         />
 
-        <div className="pt-1 flex flex-wrap items-center gap-2">
+        <div className="border-t border-c pt-3 flex flex-wrap items-center gap-2">
           <Button type="submit" disabled={isSaving} aria-busy={isSaving}>
             {isSaving ? 'Saving...' : 'Save guard settings'}
           </Button>
@@ -492,7 +505,7 @@ function GuardSettingsCard({
             Reset
           </Button>
           {meta.isDirty && (
-            <span className="text-xs mono text-[var(--warning)]">
+            <span className="text-xs rounded-full border border-[var(--warning)] bg-panel px-2 py-0.5 mono tabular-nums text-[var(--warning)]">
               Unsaved changes
             </span>
           )}

@@ -163,7 +163,7 @@ export function EntryFormDialog({ entry, onSaved }: EntryFormDialogProps) {
       {confirmDiscard && (
         <div
           role="alert"
-          className="rounded border border-[var(--warning)] bg-panel px-3 py-2.5 space-y-2 text-xs"
+          className="rounded-sheet border border-[var(--warning)] bg-panel px-3 py-2.5 shadow-sm space-y-2 text-xs"
         >
           <p className="font-medium text-fg">Discard unsaved changes?</p>
           <p className="text-muted">

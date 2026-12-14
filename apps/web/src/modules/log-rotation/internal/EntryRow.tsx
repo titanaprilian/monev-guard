@@ -45,6 +45,7 @@ export function EntryRow({
 }: EntryRowProps) {
   const [isResetting, setIsResetting] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const isNext = queueLabel === '#1 Next';
 
   const handleReset = async () => {
     setIsResetting(true);
@@ -71,7 +72,7 @@ export function EntryRow({
         ref={rowRef}
         style={rowStyle}
         className={cn(
-          'px-4 py-3 flex flex-col gap-3 bg-card',
+          'px-4 py-3 flex flex-col gap-3 bg-card hover-bg transition-colors',
           isDragging && 'opacity-70 bg-[var(--panel)]'
         )}
       >
@@ -135,8 +136,9 @@ export function EntryRow({
       ref={rowRef}
       style={rowStyle}
       className={cn(
-        'px-4 py-3 flex flex-col gap-3 sm:flex-row sm:justify-between bg-card',
-        isDragging && 'opacity-70 bg-[var(--panel)]'
+        'rounded-sheet border bg-card px-4 py-3 shadow-sheet sheet-lift flex flex-col gap-3 sm:flex-row sm:justify-between',
+        isNext ? 'border-[var(--primary)]' : 'border-c',
+        isDragging && 'opacity-70 bg-panel shadow-sheet-hover'
       )}
     >
       <div className="flex items-start gap-2.5 min-w-0">
@@ -146,7 +148,7 @@ export function EntryRow({
             aria-label={
               queueLabel ? `Reorder ${queueLabel} entry` : 'Reorder entry'
             }
-            className="mt-0.5 p-1 rounded text-muted hover:text-fg hover:bg-[var(--hover)] cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] shrink-0"
+            className="mt-0.5 rounded-full h-8 w-8 inline-flex items-center justify-center touch-none text-muted hover:text-fg hover:bg-[var(--hover)] cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] shrink-0"
             {...dragHandleProps}
           >
             <GripVertical className="h-4 w-4" aria-hidden="true" />
@@ -155,7 +157,14 @@ export function EntryRow({
         <div className="space-y-1.5 min-w-0 text-sm">
           <div className="flex items-center gap-2">
             {queueLabel && (
-              <span className="inline-flex px-2 py-0.5 rounded text-xs font-medium mono bg-primary text-primary-fg">
+              <span
+                className={cn(
+                  'inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium mono tabular-nums',
+                  isNext
+                    ? 'bg-primary text-primary-fg shadow-primary'
+                    : 'border border-c bg-panel text-muted px-2'
+                )}
+              >
                 {queueLabel}
               </span>
             )}
