@@ -47,7 +47,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            'group toast w-[320px] bg-[var(--card)] text-[var(--fg)] border border-[var(--border)] rounded p-3.5 flex gap-2.5 items-start shadow-sm',
+            'group toast w-[320px] bg-[var(--card)] text-[var(--fg)] border border-[var(--border)] rounded-sheet p-3.5 flex gap-2.5 items-start shadow-sheet',
           title: 'text-sm font-medium text-[var(--fg)]',
           description: 'text-xs mt-0.5 text-[var(--muted)]',
           success: 'group-[.toaster]:border-[var(--success)]',
@@ -57,9 +57,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
           closeButton:
             'text-[var(--muted)] hover:text-[var(--fg)] shrink-0 mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]',
           actionButton:
-            'group-[.toast]:bg-[var(--primary)] group-[.toast]:text-[var(--primary-fg)] rounded',
+            'group-[.toast]:bg-[var(--primary)] group-[.toast]:text-[var(--primary-fg)] rounded-control',
           cancelButton:
-            'group-[.toast]:bg-[var(--hover)] group-[.toast]:text-[var(--muted)] rounded',
+            'group-[.toast]:bg-[var(--hover)] group-[.toast]:text-[var(--muted)] rounded-control',
         },
       }}
       {...props}

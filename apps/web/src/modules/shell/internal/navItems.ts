@@ -64,9 +64,9 @@ export function getBreadcrumbLabel(pathname: string): string {
 
 export function getNavItemClassName(active: boolean, extra?: string): string {
   return cn(
-    'flex items-center gap-2.5 pl-3 pr-2 py-1.5 text-sm rounded transition-colors',
+    'flex items-center gap-2.5 pl-3 pr-2 py-1.5 text-sm rounded-full border border-transparent transition-all duration-150 motion-safe:hover:translate-x-0.5',
     active
-      ? 'bg-primary text-primary-fg font-medium'
+      ? 'bg-card text-primary font-semibold shadow-sheet border-[var(--border)]'
       : 'hover-bg text-muted hover:text-fg',
     extra
   );

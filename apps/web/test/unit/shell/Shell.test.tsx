@@ -95,10 +95,13 @@ describe('Shell layout component', () => {
       /workspace|default/i
     );
 
-    expect(screen.getByRole('img', { name: 'MonevGuard' })).toHaveAttribute(
-      'src',
-      '/monev-guard-logo-light.png'
-    );
+    const wordmarkLogo = screen.getByRole('img', { name: 'MonevGuard' });
+    expect(wordmarkLogo).toHaveTextContent('MG');
+    expect(wordmarkLogo).toHaveTextContent('MonevGuard');
+    const wordmarkDisc = wordmarkLogo.querySelector('.rounded-full');
+    expect(wordmarkDisc).toHaveClass('bg-primary', 'shadow-primary');
+    expect(wordmarkDisc).toHaveTextContent('MG');
+    expect(document.querySelectorAll('img')).toHaveLength(0);
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute(
       'href',
       '/'
@@ -138,6 +141,13 @@ describe('Shell layout component', () => {
 
     const overviewLink = screen.getByRole('link', { name: 'Overview' });
     expect(overviewLink).toHaveAttribute('aria-current');
+    expect(overviewLink).toHaveClass(
+      'bg-card',
+      'text-primary',
+      'rounded-full',
+      'shadow-sheet'
+    );
+    expect(overviewLink).not.toHaveClass('bg-primary');
 
     mockPathname = '/profile';
     rerender(
@@ -168,8 +178,12 @@ describe('Shell layout component', () => {
     await user.click(toggleBtn);
     expect(useUIStore.getState().sidebarCollapsed).toBe(true);
     const collapsedLogo = screen.getByRole('img', { name: 'MonevGuard mark' });
-    expect(collapsedLogo).toHaveAttribute('src', '/monev-guard-mobile.png');
-    expect(collapsedLogo.parentElement).toHaveClass('h-9', 'w-9', 'shrink-0');
+    expect(collapsedLogo).toHaveTextContent('MG');
+    expect(collapsedLogo).toHaveClass('h-9', 'w-9', 'shrink-0');
+    const collapsedDisc = collapsedLogo.querySelector('.rounded-full');
+    expect(collapsedDisc).toHaveClass('bg-primary', 'shadow-primary');
+    expect(collapsedDisc).toHaveTextContent('MG');
+    expect(document.querySelectorAll('img')).toHaveLength(0);
     expect(collapsedLogo.closest('aside')).toHaveClass('w-20');
     const collapsedHeader = collapsedLogo.closest('aside')?.firstElementChild;
     expect(collapsedHeader).toHaveClass(
@@ -212,11 +226,8 @@ describe('Shell layout component', () => {
       </Shell>
     );
 
-    expect(document.querySelectorAll('img')).toHaveLength(1);
-    expect(document.querySelector('img')).toHaveAttribute(
-      'src',
-      '/monev-guard-logo-light.png'
-    );
+    expect(document.querySelectorAll('img')).toHaveLength(0);
+    expect(screen.getByText('MG')).toBeInTheDocument();
     expect(screen.getByText('AL')).toBeInTheDocument();
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
     expect(screen.getByText('ada@example.com')).toBeInTheDocument();
@@ -254,10 +265,13 @@ describe('Shell layout component', () => {
         name: /theme: dark\. switch to light mode/i,
       })
     ).toHaveTextContent('Dark');
-    expect(screen.getByRole('img', { name: 'MonevGuard' })).toHaveAttribute(
-      'src',
-      '/monev-guard-logo-dark.png'
+    const darkLogo = screen.getByRole('img', { name: 'MonevGuard' });
+    expect(darkLogo).toHaveTextContent('MG');
+    expect(darkLogo.querySelector('.rounded-full')).toHaveClass(
+      'bg-primary',
+      'shadow-primary'
     );
+    expect(document.querySelectorAll('img')).toHaveLength(0);
   });
 
   it('keeps mobile drawer unmounted when closed, uses >= 44px touch targets, and closes on Escape and overlay click', async () => {
@@ -279,10 +293,8 @@ describe('Shell layout component', () => {
     expect(
       within(mobileSidebar).getByRole('heading', { name: 'MonevGuard' })
     ).toBeInTheDocument();
-    expect(mobileSidebar.querySelector('img')).toHaveAttribute(
-      'src',
-      '/monev-guard-mobile.png'
-    );
+    expect(mobileSidebar.querySelector('img')).toBeNull();
+    expect(within(mobileSidebar).getByText('MG')).toBeInTheDocument();
     expect(mobileSidebar).toHaveAttribute('role', 'dialog');
     expect(mobileSidebar).toHaveClass('bg-sidebar');
 

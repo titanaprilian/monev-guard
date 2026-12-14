@@ -38,7 +38,7 @@ export function MobileDrawer({ isOpen, onClose, user }: MobileDrawerProps) {
 
         <DialogPrimitive.Content
           data-testid="mobile-sidebar"
-          className="fixed inset-y-0 left-0 z-40 w-64 bg-sidebar border-r border-c flex flex-col md:hidden focus:outline-none"
+          className="fixed inset-y-0 left-0 z-40 w-64 bg-sidebar border-r border-c shadow-dialog flex flex-col md:hidden focus:outline-none"
         >
           <div className="h-14 flex items-center gap-2 px-4 border-b border-c">
             <BrandLogo variant="mark" decorative />
@@ -52,7 +52,7 @@ export function MobileDrawer({ isOpen, onClose, user }: MobileDrawerProps) {
               <button
                 type="button"
                 aria-label="Close menu"
-                className="ml-auto inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-2 rounded text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
+                className="ml-auto inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-2 rounded-full motion-safe:active:translate-y-px text-muted hover:text-fg hover-bg transition-colors cursor-pointer"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>

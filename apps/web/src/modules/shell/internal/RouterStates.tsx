@@ -29,7 +29,7 @@ function RouterStateCard({
     <div className="min-h-[60vh] flex items-center justify-center p-4">
       <div
         role={role}
-        className="w-full max-w-md rounded border border-c bg-card p-6 space-y-4"
+        className="w-full max-w-md sheet sheet-lift p-6 space-y-4"
       >
         <div className="flex items-center gap-2 text-xs mono text-muted">
           {badgeIcon}
@@ -57,7 +57,7 @@ export function RouterPending() {
       <div
         role="status"
         aria-live="polite"
-        className="w-full max-w-md rounded border border-c bg-card p-6 flex items-center gap-3"
+        className="w-full max-w-md sheet sheet-lift p-6 flex items-center gap-3"
       >
         <Loader2
           size={18}
@@ -105,7 +105,7 @@ export function RouterError({ error, reset }: RouterErrorProps) {
             <button
               type="button"
               onClick={reset}
-              className="inline-flex items-center gap-1.5 rounded bg-primary text-primary-fg px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control motion-safe:active:translate-y-px bg-primary text-primary-fg px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 cursor-pointer"
             >
               <RotateCcw size={13} strokeWidth={2} aria-hidden="true" />
               <span>Try again</span>
@@ -113,7 +113,7 @@ export function RouterError({ error, reset }: RouterErrorProps) {
           )}
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 rounded border border-c px-3 py-1.5 text-xs font-medium text-fg hover-bg transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-control border border-c px-3 py-1.5 text-xs font-medium text-fg hover-bg transition-colors"
           >
             <ArrowLeft size={13} strokeWidth={2} aria-hidden="true" />
             <span>Back to Overview</span>
@@ -134,7 +134,7 @@ export function RouterNotFound() {
       actions={
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 rounded bg-primary text-primary-fg px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90"
+          className="inline-flex items-center gap-1.5 rounded-control motion-safe:active:translate-y-px bg-primary text-primary-fg px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90"
         >
           <ArrowLeft size={13} strokeWidth={2} aria-hidden="true" />
           <span>Back to Overview</span>

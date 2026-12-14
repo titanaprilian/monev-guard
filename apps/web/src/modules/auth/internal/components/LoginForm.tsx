@@ -39,7 +39,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         </p>
       </div>
 
-      <div className="bg-card border border-c rounded-md p-6">
+      <div className="sheet sheet-lift p-6">
         <AuthErrorAlert message={displayError} />
 
         <form onSubmit={handleSubmit(submit)} className="space-y-4" noValidate>

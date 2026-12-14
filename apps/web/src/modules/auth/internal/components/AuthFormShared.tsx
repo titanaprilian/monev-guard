@@ -43,7 +43,7 @@ export function AuthErrorAlert({ message }: { message: string | null }) {
   return (
     <div
       role="alert"
-      className="mb-4 rounded border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-400"
+      className="mb-4 rounded-control border border-[var(--error)] bg-panel p-3 text-sm text-[var(--error)]"
     >
       {message}
     </div>
@@ -107,7 +107,7 @@ export function AuthField({
         </p>
       )}
       {error && (
-        <p id={errorId} className="mt-1 text-xs text-red-600 dark:text-red-400">
+        <p id={errorId} className="mt-1 text-xs text-[var(--error)]">
           {error}
         </p>
       )}

@@ -29,9 +29,19 @@ export default {
         error: 'var(--error)',
         info: 'var(--info)',
       },
+      borderRadius: {
+        sheet: '14px',
+        control: '10px',
+      },
+      boxShadow: {
+        sheet: 'var(--shadow-sheet)',
+        'sheet-hover': 'var(--shadow-sheet-hover)',
+        primary: 'var(--shadow-primary)',
+        dialog: 'var(--shadow-dialog)',
+      },
       fontFamily: {
         sans: [
-          'Public Sans',
+          'Hanken Grotesk',
           'ui-sans-serif',
           'system-ui',
           '-apple-system',

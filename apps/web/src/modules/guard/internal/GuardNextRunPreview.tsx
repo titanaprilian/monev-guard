@@ -81,7 +81,7 @@ export function GuardNextRunPreview({
   return (
     <aside
       aria-label="Next Run Preview"
-      className="bg-card border border-c rounded lg:sticky lg:top-5"
+      className="sheet sheet-lift lg:sticky lg:top-5"
     >
       <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-2">
         <h2 className="font-medium text-sm text-fg flex items-center gap-2">

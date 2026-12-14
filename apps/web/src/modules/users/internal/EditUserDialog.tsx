@@ -146,7 +146,7 @@ export function EditUserDialog({
           id={roleId}
           disabled={isSelf}
           aria-describedby={isSelf ? `${roleId}-hint` : undefined}
-          className="flex h-9 w-full rounded border border-c bg-card px-3 py-1 text-sm text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-9 w-full rounded-control border border-c bg-card px-3 py-1 text-sm text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)] disabled:cursor-not-allowed disabled:opacity-50"
           {...register('role')}
         >
           <option value="user">user</option>

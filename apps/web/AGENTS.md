@@ -38,7 +38,7 @@ Use Vitest with the React preset (jsdom) via `packages/config-vitest`. Run `turb
 
 ## Design System
 
-All UI work must adhere strictly to the "Archival Ledger" design direction detailed in `apps/web/DESIGN.md`.
+All UI work must adhere strictly to the "Timecard & Ink Stamp" design direction detailed in `apps/web/DESIGN.md`.
 
 - Read `DESIGN.md` before generating or modifying UI components.
 - Rely on Tailwind utility classes and CSS custom properties defined in `src/index.css`.
