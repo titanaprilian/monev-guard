@@ -57,7 +57,7 @@ export function ProfileView() {
           </div>
 
           <dl className="divide-y divide-[var(--border)] text-sm">
-            <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-center">
+            <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-center hover-bg transition-colors">
               <dt className="text-xs mono text-muted uppercase tracking-wide">
                 Name
               </dt>
@@ -66,7 +66,7 @@ export function ProfileView() {
               </dd>
             </div>
 
-            <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-center">
+            <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-center hover-bg transition-colors">
               <dt className="text-xs mono text-muted uppercase tracking-wide">
                 Email
               </dt>
@@ -75,7 +75,7 @@ export function ProfileView() {
               </dd>
             </div>
 
-            <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-center">
+            <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-center hover-bg transition-colors">
               <dt className="text-xs mono text-muted uppercase tracking-wide">
                 Account Created
               </dt>

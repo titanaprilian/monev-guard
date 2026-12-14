@@ -71,6 +71,13 @@ describe('SiapkerjaConnectCard', () => {
     expect(
       screen.getByRole('button', { name: /connect siapkerja/i })
     ).toBeInTheDocument();
+    const disconnectedBadge = screen.getByText('Not connected');
+    expect(disconnectedBadge).toHaveAttribute(
+      'data-connection-state',
+      'disconnected'
+    );
+    expect(disconnectedBadge.className).toContain('var(--error)');
+    expect(disconnectedBadge.className).toContain('rounded-full');
     expect(screen.queryByText('Connected')).not.toBeInTheDocument();
   });
 
@@ -83,6 +90,12 @@ describe('SiapkerjaConnectCard', () => {
     renderWithProviders(<SiapkerjaConnectCard isAuthenticated />);
 
     expect(await screen.findByText('Connected')).toBeInTheDocument();
+    const connectedBadge = screen.getByText('Connected');
+    expect(connectedBadge).toHaveAttribute(
+      'data-connection-state',
+      'connected'
+    );
+    expect(connectedBadge.className).toContain('var(--success)');
     expect(screen.getByText('SiapKerja username')).toBeInTheDocument();
     expect(screen.getByText('Last verified')).toBeInTheDocument();
     expect(screen.getByText('Full name')).toBeInTheDocument();
@@ -164,9 +177,10 @@ describe('SiapkerjaConnectCard', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /connect siapkerja/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'invalid SiapKerja credentials'
-    );
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('invalid SiapKerja credentials');
+    expect(alert.className).toContain('rounded-control');
+    expect(alert.className).toContain('border');
     expect(
       screen.getByRole('button', { name: /connect siapkerja/i })
     ).toBeInTheDocument();

@@ -61,7 +61,10 @@ export function SiapkerjaCredentialsDialog({
           {error && <SiapkerjaAlert message={error} />}
 
           <div className="space-y-1.5">
-            <Label htmlFor="siapkerja-update-username">
+            <Label
+              htmlFor="siapkerja-update-username"
+              className="text-xs mono text-muted uppercase tracking-wide"
+            >
               SiapKerja username or email
             </Label>
             <Input
@@ -76,7 +79,10 @@ export function SiapkerjaCredentialsDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="siapkerja-update-password">
+            <Label
+              htmlFor="siapkerja-update-password"
+              className="text-xs mono text-muted uppercase tracking-wide"
+            >
               SiapKerja password
             </Label>
             <PasswordInput

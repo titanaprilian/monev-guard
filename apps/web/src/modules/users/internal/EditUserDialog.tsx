@@ -96,8 +96,8 @@ export function EditUserDialog({
       description={
         <>
           Update profile details or access role for{' '}
-          <span className="font-medium text-fg">{user.email}</span>. Changing
-          email or role revokes active sessions.
+          <span className="font-medium text-fg mono">{user.email}</span>.
+          Changing email or role revokes active sessions.
         </>
       }
       serverError={serverError}
@@ -107,7 +107,12 @@ export function EditUserDialog({
       onSubmit={handleSubmit(onSubmit)}
     >
       <div className="space-y-1.5">
-        <Label htmlFor={nameId}>Name</Label>
+        <Label
+          htmlFor={nameId}
+          className="text-xs mono text-muted uppercase tracking-wide"
+        >
+          Name
+        </Label>
         <Input
           id={nameId}
           type="text"
@@ -124,7 +129,12 @@ export function EditUserDialog({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={emailId}>Email</Label>
+        <Label
+          htmlFor={emailId}
+          className="text-xs mono text-muted uppercase tracking-wide"
+        >
+          Email
+        </Label>
         <Input
           id={emailId}
           type="email"
@@ -141,12 +151,17 @@ export function EditUserDialog({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={roleId}>Role</Label>
+        <Label
+          htmlFor={roleId}
+          className="text-xs mono text-muted uppercase tracking-wide"
+        >
+          Role
+        </Label>
         <select
           id={roleId}
           disabled={isSelf}
           aria-describedby={isSelf ? `${roleId}-hint` : undefined}
-          className="flex h-9 w-full rounded-control border border-c bg-card px-3 py-1 text-sm text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-9 w-full rounded-control border border-c bg-card px-3 py-1 text-sm text-fg shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)] disabled:cursor-not-allowed disabled:opacity-50"
           {...register('role')}
         >
           <option value="user">user</option>

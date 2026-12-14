@@ -106,9 +106,17 @@ describe('UsersView', () => {
     expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
     expect(screen.getByText('ada@example.com')).toBeInTheDocument();
     expect(screen.getByText('admin')).toBeInTheDocument();
+    expect(screen.getByText('admin')).toHaveClass(
+      'rounded-full',
+      'tabular-nums'
+    );
     expect(screen.getByText('Bob Builder')).toBeInTheDocument();
     expect(screen.getByText('bob@example.com')).toBeInTheDocument();
     expect(screen.getByText('user')).toBeInTheDocument();
+    expect(screen.getByText('user')).toHaveClass(
+      'rounded-full',
+      'tabular-nums'
+    );
     expect(screen.getByText('2 accounts')).toBeInTheDocument();
   });
 
@@ -332,6 +340,7 @@ describe('UsersView', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/email already exists/i);
+    expect(alert).toHaveClass('rounded-control');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 

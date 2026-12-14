@@ -81,7 +81,12 @@ export function ChangePasswordDialog({ user }: ChangePasswordDialogProps) {
       onSubmit={handleSubmit(onSubmit)}
     >
       <div className="space-y-1.5">
-        <Label htmlFor={inputId}>New Password</Label>
+        <Label
+          htmlFor={inputId}
+          className="text-xs mono text-muted uppercase tracking-wide"
+        >
+          New Password
+        </Label>
         <PasswordInput
           id={inputId}
           placeholder="Minimum 8 characters"

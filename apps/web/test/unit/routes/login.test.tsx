@@ -69,6 +69,26 @@ describe('LoginPage route component', () => {
         exact: true,
       })
     ).toBeInTheDocument();
+    expect(screen.getByText('AUTO-ABSEN GUARD')).toBeInTheDocument();
+    expect(screen.getByText(/17:00-23:00 WIB/)).toBeInTheDocument();
+    expect(screen.getByText('LOG ROTATION QUEUE')).toBeInTheDocument();
+    expect(screen.getByText(/FIFO/)).toBeInTheDocument();
+    expect(screen.getByText('ATTENDANCE HISTORY')).toBeInTheDocument();
+    expect(
+      screen.getByText('Automatic attendance, guarded daily.')
+    ).toBeInTheDocument();
+    const themeButton = screen.getByRole('button', {
+      name: /theme: light\. switch to dark mode/i,
+    });
+    expect(themeButton).toHaveClass('shadow-sheet');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveClass(
+      'bg-primary',
+      'shadow-primary'
+    );
+    const main = screen.getByRole('main');
+    expect(main.querySelector('.sheet.sheet-lift')).not.toBeNull();
+    const aside = document.querySelector('aside');
+    expect(aside?.querySelector('.sheet.sheet-lift')).not.toBeNull();
     expect(
       screen.queryByText(
         /workspace|shared contracts|ui primitives|modular services|account credentials/i

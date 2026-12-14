@@ -125,7 +125,7 @@ export function UsersView() {
                 {state.users.map((entry) => {
                   const isSelf = currentUser?.id === entry.id;
                   return (
-                    <tr key={entry.id} className="hover-bg">
+                    <tr key={entry.id} className="hover-bg transition-colors">
                       <td className="px-4 py-2.5 font-medium text-fg">
                         {entry.name || 'N/A'}
                       </td>
@@ -134,7 +134,7 @@ export function UsersView() {
                       </td>
                       <td className="px-4 py-2.5">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium mono ${ROLE_BADGE_STYLES[entry.role]}`}
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium mono tabular-nums ${ROLE_BADGE_STYLES[entry.role]}`}
                         >
                           {entry.role}
                         </span>
