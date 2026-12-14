@@ -81,6 +81,7 @@ export function GuardNextRunPreview({
   return (
     <aside
       aria-label="Next Run Preview"
+      data-guard-state={guardStatus}
       className="sheet sheet-lift lg:sticky lg:top-5"
     >
       <div className="px-4 py-3 border-b border-c flex items-center justify-between gap-2">
@@ -91,7 +92,7 @@ export function GuardNextRunPreview({
       </div>
 
       <dl className="divide-y divide-[var(--border)] text-sm">
-        <div className="px-4 py-3 space-y-1">
+        <div className="px-4 py-3 space-y-1 hover-bg transition-colors">
           <dt className="text-xs mono text-muted uppercase tracking-wide">
             Guard State
           </dt>
@@ -104,7 +105,7 @@ export function GuardNextRunPreview({
           </dd>
         </div>
 
-        <div className="px-4 py-3 space-y-1">
+        <div className="px-4 py-3 space-y-1 hover-bg transition-colors">
           <dt className="text-xs mono text-muted uppercase tracking-wide">
             Next Scheduled Window
           </dt>
@@ -120,7 +121,7 @@ export function GuardNextRunPreview({
           </dd>
         </div>
 
-        <div className="px-4 py-3 space-y-1">
+        <div className="px-4 py-3 space-y-1 hover-bg transition-colors">
           <dt className="text-xs mono text-muted uppercase tracking-wide">
             Schedule Rules
           </dt>
@@ -136,7 +137,7 @@ export function GuardNextRunPreview({
           </dd>
         </div>
 
-        <div className="px-4 py-3 space-y-1">
+        <div className="px-4 py-3 space-y-1 hover-bg transition-colors">
           <dt className="text-xs mono text-muted uppercase tracking-wide flex items-center gap-1.5">
             <MapPin size={12} strokeWidth={2} aria-hidden="true" />
             Active Coordinates

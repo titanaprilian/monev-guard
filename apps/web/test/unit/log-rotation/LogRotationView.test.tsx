@@ -100,10 +100,20 @@ describe('LogRotationView', () => {
     const items = within(queued).getAllByRole('listitem');
     expect(items).toHaveLength(2);
     expect(within(items[0]!).getByText('#1 Next')).toBeInTheDocument();
+    expect(within(items[0]!).getByText('#1 Next')).toHaveClass(
+      'rounded-full',
+      'bg-primary',
+      'shadow-primary'
+    );
+    expect(items[0]).toHaveClass('rounded-sheet', 'shadow-sheet');
     expect(within(items[0]!).getByText('First queued')).toBeInTheDocument();
     expect(within(items[1]!).getByText('#2')).toBeInTheDocument();
+    expect(within(items[1]!).getByText('#2')).not.toHaveClass('bg-primary');
 
     const used = screen.getByRole('region', { name: 'Used' });
+    expect(within(used).getAllByRole('listitem')[0]).not.toHaveClass(
+      'rounded-sheet'
+    );
     expect(within(used).getByText('Already used')).toBeInTheDocument();
     expect(within(used).getByText(/Used Feb/)).toBeInTheDocument();
   });
@@ -229,6 +239,7 @@ describe('LogRotationView', () => {
     await screen.findByRole('region', { name: 'Queued (Unused)' });
 
     await user.click(screen.getByRole('button', { name: 'Add Entry' }));
+    expect(screen.getByLabelText('Activity log')).toHaveClass('shadow-sm');
     await user.click(screen.getByRole('button', { name: 'Add to Queue' }));
     expect(
       await screen.findByText('Activity log is required.')

@@ -110,19 +110,25 @@ export function GuardOverview() {
             )}
             <dl className="mt-3 grid gap-2 sm:grid-cols-3">
               <div>
-                <dt className="text-xs text-muted">Schedule</dt>
-                <dd className="text-sm text-fg">
+                <dt className="text-xs mono text-muted uppercase tracking-wide">
+                  Schedule
+                </dt>
+                <dd className="text-sm text-fg mono tabular-nums">
                   {state.config.clockInTime} WIB
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted">Working days</dt>
+                <dt className="text-xs mono text-muted uppercase tracking-wide">
+                  Working days
+                </dt>
                 <dd className="text-sm text-fg">
                   {scheduledDays(state.config)}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted">Holidays</dt>
+                <dt className="text-xs mono text-muted uppercase tracking-wide">
+                  Holidays
+                </dt>
                 <dd className="text-sm text-fg">
                   {state.config.skipNationalHolidays
                     ? 'Skips national holidays'

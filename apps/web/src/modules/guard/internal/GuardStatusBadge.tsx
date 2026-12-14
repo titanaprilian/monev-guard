@@ -7,8 +7,8 @@ const STATUS_META: Record<
 > = {
   armed: {
     label: 'Armed',
-    badgeClass: 'border-[var(--success)] text-[var(--success)] bg-panel',
-    dotClass: 'bg-[var(--success)]',
+    badgeClass: 'bg-primary text-primary-fg border-transparent shadow-primary',
+    dotClass: 'bg-primary-fg',
   },
   incomplete: {
     label: 'Setup incomplete',
@@ -27,7 +27,7 @@ export function GuardStatusBadge({ status }: { status: GuardStatusKind }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-xs font-medium mono tabular-nums shrink-0',
+        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-medium mono tabular-nums shadow-sheet shrink-0',
         meta.badgeClass
       )}
     >
