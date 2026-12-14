@@ -108,6 +108,107 @@ describe('LogRotationView', () => {
     expect(within(used).getByText(/Used Feb/)).toBeInTheDocument();
   });
 
+  it('shows used entries compact by default with actions on their own row', async () => {
+    renderWithProviders(<LogRotationView />);
+    const used = await screen.findByRole('region', { name: 'Used' });
+
+    expect(within(used).getByText(/Used Feb/)).toBeInTheDocument();
+
+    const preview = within(used).getByText('Already used');
+    expect(preview).toHaveClass('line-clamp-2');
+
+    const details = within(used).getByRole('button', { name: 'Details' });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    expect(details.getAttribute('aria-controls')).toContain('u1');
+
+    expect(within(used).queryByText(/Lesson one/)).toBeNull();
+    expect(within(used).queryByText(/Obstacle one/)).toBeNull();
+
+    const reset = within(used).getByRole('button', {
+      name: 'Reset to Queue',
+    });
+    expect(
+      within(used).getByRole('button', { name: 'Edit' })
+    ).toBeInTheDocument();
+    expect(
+      within(used).getByRole('button', { name: 'Delete' })
+    ).toBeInTheDocument();
+
+    expect(preview.contains(reset)).toBe(false);
+    expect(preview.parentElement).not.toContainElement(reset);
+  });
+
+  it('expands and collapses used entry details', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    const used = await screen.findByRole('region', { name: 'Used' });
+
+    await user.click(within(used).getByRole('button', { name: 'Details' }));
+
+    const hide = within(used).getByRole('button', {
+      name: 'Hide details',
+    });
+    expect(hide).toHaveAttribute('aria-expanded', 'true');
+    const controls = hide.getAttribute('aria-controls');
+    expect(controls).toBeTruthy();
+    expect(document.getElementById(controls!)).toBeInTheDocument();
+    expect(document.getElementById(controls!)!.textContent).toContain(
+      'Already used'
+    );
+    expect(within(used).getByText(/Lesson one/)).toBeInTheDocument();
+    expect(within(used).getByText(/Obstacle one/)).toBeInTheDocument();
+    expect(within(used).getByText('Already used')).not.toHaveClass(
+      'line-clamp-2'
+    );
+
+    await user.click(hide);
+
+    expect(
+      within(used).getByRole('button', { name: 'Details' })
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(within(used).queryByText(/Lesson one/)).toBeNull();
+    expect(within(used).queryByText(/Obstacle one/)).toBeNull();
+    expect(within(used).getByText('Already used')).toHaveClass('line-clamp-2');
+  });
+
+  it('keeps queued entries fully expanded without a details toggle', async () => {
+    renderWithProviders(<LogRotationView />);
+    const queued = await screen.findByRole('region', {
+      name: 'Queued (Unused)',
+    });
+
+    expect(
+      within(queued).queryByRole('button', { name: 'Details' })
+    ).toBeNull();
+    expect(
+      within(queued).queryByRole('button', { name: 'Hide details' })
+    ).toBeNull();
+    expect(within(queued).getAllByText(/Lesson one/).length).toBeGreaterThan(0);
+    expect(within(queued).getAllByText(/Obstacle one/).length).toBeGreaterThan(
+      0
+    );
+  });
+
+  it('edits a used entry from the used region', async () => {
+    const { user } = renderWithProviders(<LogRotationView />);
+    const used = await screen.findByRole('region', { name: 'Used' });
+
+    await user.click(within(used).getByRole('button', { name: 'Edit' }));
+
+    expect(screen.getByLabelText('Activity log')).toHaveValue('Already used');
+  });
+
+  it('deletes a used entry from the used region after confirmation', async () => {
+    mockDelete.mockResolvedValue({ data: { data: {} }, error: null });
+    const { user } = renderWithProviders(<LogRotationView />);
+    const used = await screen.findByRole('region', { name: 'Used' });
+
+    await user.click(within(used).getByRole('button', { name: 'Delete' }));
+    expect(mockDelete).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Delete Entry' }));
+
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('u1'));
+  });
+
   it('resets a used entry to the queue', async () => {
     mockPatch.mockResolvedValue({ data: { data: {} }, error: null });
     const { user } = renderWithProviders(<LogRotationView />);

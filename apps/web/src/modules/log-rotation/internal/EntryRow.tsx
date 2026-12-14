@@ -20,6 +20,7 @@ function formatUsedAt(value: Date | string | null): string {
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
   });
 }
 
@@ -43,6 +44,7 @@ export function EntryRow({
   dragHandleProps,
 }: EntryRowProps) {
   const [isResetting, setIsResetting] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   const handleReset = async () => {
     setIsResetting(true);
@@ -61,6 +63,72 @@ export function EntryRow({
       setIsResetting(false);
     }
   };
+
+  if (entry.used) {
+    const detailsId = `used-entry-${entry.id}-details`;
+    return (
+      <li
+        ref={rowRef}
+        style={rowStyle}
+        className={cn(
+          'px-4 py-3 flex flex-col gap-3 bg-card',
+          isDragging && 'opacity-70 bg-[var(--panel)]'
+        )}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs mono tabular-nums text-muted">
+            Used {formatUsedAt(entry.usedAt)}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? 'Hide details' : 'Details'}
+          </Button>
+        </div>
+        <div className="min-w-0">
+          {expanded ? (
+            <div id={detailsId} className="space-y-1.5 text-sm">
+              <p className="text-fg font-medium">{entry.activityLog}</p>
+              <p className="text-muted">
+                <span className="mono text-xs uppercase tracking-wide">
+                  Lesson{' '}
+                </span>
+                {entry.lessonLearned}
+              </p>
+              <p className="text-muted">
+                <span className="mono text-xs uppercase tracking-wide">
+                  Obstacles{' '}
+                </span>
+                {entry.obstacles}
+              </p>
+            </div>
+          ) : (
+            <p className="text-fg font-medium line-clamp-2">
+              {entry.activityLog}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleReset()}
+            disabled={isResetting}
+          >
+            Reset to Queue
+          </Button>
+          <EntryFormDialog entry={entry} onSaved={onChanged} />
+          <DeleteEntryDialog entry={entry} onDeleted={onChanged} />
+        </div>
+      </li>
+    );
+  }
 
   return (
     <li
