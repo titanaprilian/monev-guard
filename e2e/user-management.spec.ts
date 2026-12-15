@@ -118,7 +118,8 @@ test.describe('User Management', () => {
     await dialog
       .getByLabel('Password', { exact: true })
       .fill(createdUser.password);
-    await dialog.getByLabel('Role').selectOption('user');
+    await dialog.getByLabel('Role').click();
+    await page.getByRole('option', { name: 'user', exact: true }).click();
     await dialog.getByRole('button', { name: 'Create User' }).click();
 
     await expect(dialog).toBeHidden();

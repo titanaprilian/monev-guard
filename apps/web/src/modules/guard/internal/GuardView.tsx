@@ -3,7 +3,6 @@ import { Link } from '@tanstack/react-router';
 import { ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  AUTO_CLOCK_IN_WINDOW,
   WEEKDAYS,
   type GuardConfig,
   type UpdateGuardConfigInput,
@@ -13,6 +12,14 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { GuardNextRunPreview } from './GuardNextRunPreview';
 import { GuardStatusBadge } from './GuardStatusBadge';
 import {
@@ -41,6 +48,34 @@ function toDraft(config: GuardConfig): Draft {
     location: config.locationFromProfile ? '' : (config.location ?? ''),
     latitude: config.latitude === null ? '' : String(config.latitude),
     longitude: config.longitude === null ? '' : String(config.longitude),
+  };
+}
+
+const CLOCK_IN_HOURS = Array.from({ length: 7 }, (_, index) =>
+  String(17 + index).padStart(2, '0')
+);
+const CLOCK_IN_MINUTES = Array.from({ length: 60 }, (_, index) =>
+  String(index).padStart(2, '0')
+);
+
+function parseClockInTime(time: string): { hour: string; minute: string } {
+  const [rawHour, rawMinute] = time.split(':');
+  const hourValue = Number.parseInt(rawHour ?? '', 10);
+  const minuteValue = Number.parseInt(rawMinute ?? '', 10);
+  const hour =
+    Number.isInteger(hourValue) && hourValue >= 17 && hourValue <= 23
+      ? hourValue
+      : 17;
+  let minute =
+    Number.isInteger(minuteValue) && minuteValue >= 0 && minuteValue <= 59
+      ? minuteValue
+      : 0;
+  if (hour === 23) {
+    minute = 0;
+  }
+  return {
+    hour: String(hour).padStart(2, '0'),
+    minute: String(minute).padStart(2, '0'),
   };
 }
 
@@ -188,7 +223,7 @@ function GuardStatusHeader({
     <div className="rounded-sheet border border-c bg-panel shadow-sm p-3.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <Checkbox
+          <Switch
             id="guard-auto-absen"
             checked={autoAbsen}
             onCheckedChange={onToggle}
@@ -361,25 +396,91 @@ function GuardSettingsCard({
           }
         />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="guard-clock-in">Clock-in time (WIB)</Label>
-          <Input
-            id="guard-clock-in"
-            type="time"
-            min={AUTO_CLOCK_IN_WINDOW.from}
-            max={AUTO_CLOCK_IN_WINDOW.to}
-            value={draft.clockInTime}
-            onChange={(event) =>
-              onUpdateDraft((current) => ({
-                ...current,
-                clockInTime: event.target.value,
-              }))
-            }
-            disabled={isSaving}
-            required
-            className="w-40 mono tabular-nums"
-          />
-        </div>
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-medium leading-none text-fg">
+            Clock-in time (WIB)
+          </legend>
+          <div className="flex flex-wrap gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="guard-clock-in-hour">Hour</Label>
+              <Select
+                value={parseClockInTime(draft.clockInTime).hour}
+                onValueChange={(hour) => {
+                  const current = parseClockInTime(draft.clockInTime);
+                  const minute = hour === '23' ? '00' : current.minute;
+                  onUpdateDraft((draftCurrent) => ({
+                    ...draftCurrent,
+                    clockInTime: `${hour}:${minute}`,
+                  }));
+                }}
+                disabled={isSaving}
+              >
+                <SelectTrigger
+                  id="guard-clock-in-hour"
+                  aria-label="Clock-in hour"
+                  aria-describedby="guard-clock-in-hint"
+                  className="w-24 mono tabular-nums"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CLOCK_IN_HOURS.map((hour) => (
+                    <SelectItem
+                      key={hour}
+                      value={hour}
+                      className="mono tabular-nums"
+                    >
+                      {hour}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="guard-clock-in-minute">Minute</Label>
+              <Select
+                value={parseClockInTime(draft.clockInTime).minute}
+                onValueChange={(minute) => {
+                  const current = parseClockInTime(draft.clockInTime);
+                  onUpdateDraft((draftCurrent) => ({
+                    ...draftCurrent,
+                    clockInTime: `${current.hour}:${minute}`,
+                  }));
+                }}
+                disabled={
+                  isSaving || parseClockInTime(draft.clockInTime).hour === '23'
+                }
+              >
+                <SelectTrigger
+                  id="guard-clock-in-minute"
+                  aria-label="Clock-in minute"
+                  aria-describedby="guard-clock-in-hint"
+                  className="w-28 mono tabular-nums"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(parseClockInTime(draft.clockInTime).hour === '23'
+                    ? ['00']
+                    : CLOCK_IN_MINUTES
+                  ).map((minute) => (
+                    <SelectItem
+                      key={minute}
+                      value={minute}
+                      className="mono tabular-nums"
+                    >
+                      {minute}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <p id="guard-clock-in-hint" className="text-xs text-muted">
+            Auto clock-in runs in a 17:00-23:00 WIB window, after standard
+            working hours and before the MagangHub daily cutoff.
+          </p>
+        </fieldset>
 
         <fieldset className="space-y-2">
           <legend className="text-xs mono text-muted uppercase tracking-wide">
@@ -392,6 +493,7 @@ function GuardSettingsCard({
                 className="flex items-center gap-2 text-sm text-fg rounded-full border border-c px-2.5 py-1 transition-colors hover:bg-[var(--hover)] motion-safe:active:translate-y-px"
               >
                 <Checkbox
+                  aria-label={day.charAt(0).toUpperCase() + day.slice(1)}
                   checked={draft.offDays.includes(day)}
                   onCheckedChange={(checked) => onToggleOffDay(day, checked)}
                   disabled={isSaving}
@@ -448,10 +550,8 @@ function GuardSettingsCard({
             <Label htmlFor="guard-latitude">Latitude</Label>
             <Input
               id="guard-latitude"
-              type="number"
-              step="any"
-              min="-90"
-              max="90"
+              type="text"
+              inputMode="decimal"
               value={draft.latitude}
               onChange={(event) =>
                 onUpdateDraft((current) => ({
@@ -468,10 +568,8 @@ function GuardSettingsCard({
             <Label htmlFor="guard-longitude">Longitude</Label>
             <Input
               id="guard-longitude"
-              type="number"
-              step="any"
-              min="-180"
-              max="180"
+              type="text"
+              inputMode="decimal"
               value={draft.longitude}
               onChange={(event) =>
                 onUpdateDraft((current) => ({

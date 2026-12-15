@@ -37,9 +37,17 @@ test.describe('Guard settings behavior', () => {
   }) => {
     await openGuardSettings(page, e2eUser);
 
-    const clockInTimeInput = page.getByLabel('Clock-in time (WIB)');
-    await expect(clockInTimeInput).toHaveValue('17:30');
-    await clockInTimeInput.fill('18:45');
+    const hourSelect = page.getByRole('combobox', { name: 'Clock-in hour' });
+    const minuteSelect = page.getByRole('combobox', {
+      name: 'Clock-in minute',
+    });
+    await expect(hourSelect).toHaveText('17');
+    await expect(minuteSelect).toHaveText('30');
+
+    await hourSelect.click();
+    await page.getByRole('option', { name: '18', exact: true }).click();
+    await minuteSelect.click();
+    await page.getByRole('option', { name: '45', exact: true }).click();
 
     let nativeDialogShown = false;
     page.once('dialog', async (dialog) => {
@@ -76,7 +84,8 @@ test.describe('Guard settings behavior', () => {
     }
 
     await expect(page).toHaveURL('/guard');
-    await expect(clockInTimeInput).toHaveValue('18:45');
+    await expect(hourSelect).toHaveText('18');
+    await expect(minuteSelect).toHaveText('45');
   });
 
   test('distinguishes the effective check-in location from an optional location override', async ({

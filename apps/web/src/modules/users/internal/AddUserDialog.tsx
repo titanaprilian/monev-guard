@@ -1,3 +1,4 @@
+import { Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
 import { api } from '@/lib/api';
 import { UserDialogShell, useUserFormDialog } from './UserDialogShell';
+import { UserRoleSelect } from './UserRoleSelect';
 
 const addUserSchema = z.object({
   name: z.string().trim().min(1, 'Name is required.'),
@@ -27,6 +29,7 @@ export function AddUserDialog({ onUserCreated }: AddUserDialogProps) {
     setServerError,
     form: {
       register,
+      control,
       handleSubmit,
       formState: { errors, isSubmitting },
     },
@@ -157,14 +160,24 @@ export function AddUserDialog({ onUserCreated }: AddUserDialogProps) {
         >
           Role
         </Label>
-        <select
-          id="add-user-role"
-          className="flex h-9 w-full rounded-control border border-c bg-card px-3 py-1 text-sm text-fg shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)]"
-          {...register('role')}
-        >
-          <option value="user">user</option>
-          <option value="admin">admin</option>
-        </select>
+        <Controller
+          name="role"
+          control={control}
+          render={({ field }) => (
+            <UserRoleSelect
+              id="add-user-role"
+              value={field.value}
+              onValueChange={field.onChange}
+              invalid={Boolean(errors.role)}
+              describedBy={errors.role ? 'add-user-role-error' : undefined}
+            />
+          )}
+        />
+        {errors.role && (
+          <p id="add-user-role-error" className="text-xs text-[var(--error)]">
+            {errors.role.message}
+          </p>
+        )}
       </div>
     </UserDialogShell>
   );

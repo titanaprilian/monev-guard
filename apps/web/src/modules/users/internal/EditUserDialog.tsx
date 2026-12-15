@@ -1,3 +1,4 @@
+import { Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import { api } from '@/lib/api';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UserDialogShell, useUserFormDialog } from './UserDialogShell';
+import { UserRoleSelect } from './UserRoleSelect';
 
 const editUserSchema = z.object({
   role: z.enum(['user', 'admin']),
@@ -32,6 +34,7 @@ export function EditUserDialog({
     setServerError,
     form: {
       register,
+      control,
       reset,
       handleSubmit,
       formState: { errors, isSubmitting },
@@ -157,16 +160,31 @@ export function EditUserDialog({
         >
           Role
         </Label>
-        <select
-          id={roleId}
-          disabled={isSelf}
-          aria-describedby={isSelf ? `${roleId}-hint` : undefined}
-          className="flex h-9 w-full rounded-control border border-c bg-card px-3 py-1 text-sm text-fg shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)] disabled:cursor-not-allowed disabled:opacity-50"
-          {...register('role')}
-        >
-          <option value="user">user</option>
-          <option value="admin">admin</option>
-        </select>
+        <Controller
+          name="role"
+          control={control}
+          render={({ field }) => (
+            <UserRoleSelect
+              id={roleId}
+              value={field.value}
+              onValueChange={field.onChange}
+              disabled={isSelf}
+              invalid={Boolean(errors.role)}
+              describedBy={
+                isSelf
+                  ? `${roleId}-hint`
+                  : errors.role
+                    ? `${roleId}-error`
+                    : undefined
+              }
+            />
+          )}
+        />
+        {errors.role && (
+          <p id={`${roleId}-error`} className="text-xs text-[var(--error)]">
+            {errors.role.message}
+          </p>
+        )}
         {isSelf && (
           <p id={`${roleId}-hint`} className="text-xs text-muted">
             You cannot change your own role.

@@ -70,11 +70,22 @@ describe('GuardView', () => {
     expect(
       await screen.findByRole('heading', { name: /auto-absen & guard/i })
     ).toBeInTheDocument();
-    expect(await screen.findByLabelText(/clock-in time/i)).toHaveValue('17:00');
-    const clockInInput = screen.getByLabelText(/clock-in time/i);
-    expect(clockInInput).toHaveAttribute('min', '17:00');
-    expect(clockInInput).toHaveAttribute('max', '23:00');
-    expect(screen.getByLabelText(/enable auto-absen/i)).not.toBeChecked();
+    expect(
+      await screen.findByRole('combobox', { name: /clock-in hour/i })
+    ).toHaveTextContent('17');
+    expect(
+      screen.getByRole('combobox', { name: /clock-in minute/i })
+    ).toHaveTextContent('00');
+    expect(screen.getByText(/17:00-23:00 WIB window/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('switch', { name: /enable auto-absen/i })
+    ).toHaveAttribute('aria-checked', 'false');
+    const latitude = screen.getByLabelText(/^latitude$/i);
+    expect(latitude).toHaveAttribute('type', 'text');
+    expect(latitude).toHaveAttribute('inputmode', 'decimal');
+    const longitude = screen.getByLabelText(/^longitude$/i);
+    expect(longitude).toHaveAttribute('type', 'text');
+    expect(longitude).toHaveAttribute('inputmode', 'decimal');
     expect(screen.getByLabelText(/skip national holidays/i)).toBeChecked();
     expect(screen.getByLabelText('Saturday')).toBeChecked();
     expect(screen.getByLabelText('Sunday')).toBeChecked();
@@ -158,9 +169,10 @@ describe('GuardView', () => {
 
     const autoAbsen = await screen.findByLabelText(/enable auto-absen/i);
     await user.click(autoAbsen);
-    fireEvent.change(screen.getByLabelText(/clock-in time/i), {
-      target: { value: '17:30' },
-    });
+    await user.click(
+      screen.getByRole('combobox', { name: /clock-in minute/i })
+    );
+    await user.click(await screen.findByRole('option', { name: '30' }));
     await user.click(screen.getByLabelText('Sunday'));
     await user.click(screen.getByLabelText('Monday'));
     await user.click(screen.getByLabelText(/skip national holidays/i));
@@ -194,12 +206,47 @@ describe('GuardView', () => {
     expect(toast.success).toHaveBeenCalledWith('Guard settings saved.');
   });
 
+  it('locks minute to 00 when hour is changed to 23 and saves 23:00', async () => {
+    const { user } = renderWithProviders(<GuardView />);
+
+    await screen.findByRole('combobox', { name: /clock-in hour/i });
+
+    await user.click(
+      screen.getByRole('combobox', { name: /clock-in minute/i })
+    );
+    await user.click(await screen.findByRole('option', { name: '30' }));
+    expect(
+      screen.getByRole('combobox', { name: /clock-in minute/i })
+    ).toHaveTextContent('30');
+
+    await user.click(screen.getByRole('combobox', { name: /clock-in hour/i }));
+    await user.click(await screen.findByRole('option', { name: '23' }));
+
+    expect(
+      screen.getByRole('combobox', { name: /clock-in minute/i })
+    ).toHaveTextContent('00');
+    expect(
+      screen.getByRole('combobox', { name: /clock-in minute/i })
+    ).toBeDisabled();
+
+    await user.click(
+      screen.getByRole('button', { name: /save guard settings/i })
+    );
+
+    await waitFor(() => expect(mockPut).toHaveBeenCalledTimes(1));
+    expect(mockPut).toHaveBeenCalledWith(
+      expect.objectContaining({ clockInTime: '23:00' })
+    );
+  });
+
   it('shows semantic status badges, next scheduled run when armed, and reset controls', async () => {
     const { user } = renderWithProviders(<GuardView />);
 
     expect(await screen.findByText('Paused')).toBeInTheDocument();
     expect(screen.getByText('Paused')).toHaveClass('rounded-full');
-    expect(screen.getByLabelText(/clock-in time/i)).toHaveClass('tabular-nums');
+    expect(
+      screen.getByRole('combobox', { name: /clock-in hour/i })
+    ).toHaveClass('mono', 'tabular-nums');
     expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
 
     await user.click(screen.getByLabelText(/enable auto-absen/i));
