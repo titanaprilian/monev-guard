@@ -327,7 +327,7 @@ describe('attendance history', () => {
             activity: 'Built the calendar panel this morning.',
             lessonLearned: 'Panels beat dialogs for quick scanning.',
             obstacles: 'None blocking.',
-          } as MagangHubAttendance['dailyLog'],
+          },
         },
       ])
     );

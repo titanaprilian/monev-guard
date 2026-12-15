@@ -208,8 +208,11 @@ export type MagangHubDailyLog = {
   id: string;
   date: string;
   activity: string;
+  lessonLearned?: string | null;
+  obstacles?: string | null;
   status?: string | null;
   attendanceId?: string | null;
+  reviewedAt?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 };

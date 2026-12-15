@@ -212,8 +212,11 @@ describe('MagangHubClient — Monev Read Endpoints & Pagination Helpers', () => 
           id: '101',
           date: '2026-12-09',
           activity: 'Build API endpoints',
+          lessonLearned: null,
+          obstacles: null,
           status: 'APPROVED',
           attendanceId: 'att-1',
+          reviewedAt: null,
           createdAt: '2026-12-09T17:00:00Z',
           updatedAt: '2026-12-09T18:00:00Z',
         },
@@ -224,6 +227,83 @@ describe('MagangHubClient — Monev Read Endpoints & Pagination Helpers', () => 
         total: 31,
         totalPages: 3,
       });
+    });
+
+    it('normalizes snake_case and camelCase daily-log fields', async () => {
+      const { mockFetch } = createMockFetch(() =>
+        jsonResponse({
+          data: [
+            {
+              id: '201',
+              date: '2026-12-09',
+              activity_log: 'Built the API',
+              lesson_learned: 'Snake_case payloads are real',
+              obstacles: 'Upstream renamed fields',
+              state: 'APPROVED',
+              reviewed_at: '2026-12-10T09:00:00Z',
+              attendance_id: 'att-9',
+            },
+            {
+              id: '202',
+              date: '2026-12-10',
+              activityLog: 'Wrote tests',
+              lessonLearned: 'Red first',
+              obstacle: 'None',
+              state: 'SUBMITTED',
+              reviewedAt: '2026-12-11T09:00:00Z',
+            },
+            {
+              id: '203',
+              date: '2026-12-11',
+              activity: 'Reviewed code',
+              kendala: 'Waiting on mentor',
+            },
+          ],
+          meta: { page: 1, limit: 100, total: 3, total_pages: 1 },
+        })
+      );
+
+      const client = createMagangHubClient({ fetch: mockFetch });
+      const result = await client.getDailyLogs('token-logs', { limit: 100 });
+
+      expect(result.items).toEqual([
+        {
+          id: '201',
+          date: '2026-12-09',
+          activity: 'Built the API',
+          lessonLearned: 'Snake_case payloads are real',
+          obstacles: 'Upstream renamed fields',
+          status: 'APPROVED',
+          attendanceId: 'att-9',
+          reviewedAt: '2026-12-10T09:00:00Z',
+          createdAt: null,
+          updatedAt: null,
+        },
+        {
+          id: '202',
+          date: '2026-12-10',
+          activity: 'Wrote tests',
+          lessonLearned: 'Red first',
+          obstacles: 'None',
+          status: 'SUBMITTED',
+          attendanceId: null,
+          reviewedAt: '2026-12-11T09:00:00Z',
+          createdAt: null,
+          updatedAt: null,
+        },
+        {
+          id: '203',
+          date: '2026-12-11',
+          activity: 'Reviewed code',
+          lessonLearned: null,
+          obstacles: 'Waiting on mentor',
+          status: null,
+          attendanceId: null,
+          reviewedAt: null,
+          createdAt: null,
+          updatedAt: null,
+        },
+      ]);
     });
 
     it('findDailyLogByDate paginates until matching row.date === date', async () => {
@@ -255,8 +335,11 @@ describe('MagangHubClient — Monev Read Endpoints & Pagination Helpers', () => 
         id: '3',
         date: '2026-12-08',
         activity: 'Day 8',
+        lessonLearned: null,
+        obstacles: null,
         status: null,
         attendanceId: null,
+        reviewedAt: null,
         createdAt: null,
         updatedAt: null,
       });
@@ -372,8 +455,11 @@ describe('MagangHubClient — Monev Read Endpoints & Pagination Helpers', () => 
           id: '101',
           date: '2026-12-10',
           activity: 'Testing',
+          lessonLearned: null,
+          obstacles: null,
           status: null,
           attendanceId: null,
+          reviewedAt: null,
           createdAt: null,
           updatedAt: null,
         },

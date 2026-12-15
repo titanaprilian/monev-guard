@@ -119,6 +119,39 @@ function weekdayForDate(date: string): Weekday {
   return WEEKDAY_BY_NAME[weekdayName] ?? 'monday';
 }
 
+function monthStartDates(range: AttendanceDateRange): string[] {
+  const dates: string[] = [];
+  let year = Number(range.startDate.slice(0, 4));
+  let month = Number(range.startDate.slice(5, 7));
+  const endYear = Number(range.endDate.slice(0, 4));
+  const endMonth = Number(range.endDate.slice(5, 7));
+  while (year < endYear || (year === endYear && month <= endMonth)) {
+    dates.push(`${year}-${String(month).padStart(2, '0')}-01`);
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return dates;
+}
+
+function dedupeDailyLogs(
+  dailyLogs: readonly MagangHubDailyLog[]
+): MagangHubDailyLog[] {
+  const seen = new Set<string>();
+  return dailyLogs.filter((log) => {
+    const key = log.id
+      ? `id:${log.id}`
+      : `log:${log.date}\0${log.attendanceId ?? ''}\0${log.activity}`;
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+
 function findDailyLog(
   attendance: MagangHubAttendance,
   dailyLogs: readonly MagangHubDailyLog[]
@@ -243,16 +276,28 @@ export function createAttendanceService(
           throw new AttendanceNotConfiguredError();
         }
         try {
-          const result = await deps.magangHub.getAttendances(
-            access.accessToken,
-            {
+          const [result, ...dailyLogResults] = await Promise.all([
+            deps.magangHub.getAttendances(access.accessToken, {
               participantId: access.participantId,
               startDate: range.startDate,
               endDate: range.endDate,
               limit: ATTENDANCE_PAGE_SIZE,
-            }
+            }),
+            ...monthStartDates(range).map((date) =>
+              deps.magangHub.listDailyLogs(access.accessToken, {
+                participantId: access.participantId,
+                date,
+                limit: ATTENDANCE_PAGE_SIZE,
+              })
+            ),
+          ]);
+          const dailyLogs = dedupeDailyLogs(
+            dailyLogResults.flatMap((entry) => entry.items)
           );
-          return result.items;
+          return result.items.map((attendance) => ({
+            ...attendance,
+            dailyLog: findDailyLog(attendance, dailyLogs),
+          }));
         } catch (error) {
           if (error instanceof MagangHubApiError) {
             throw new AttendanceUpstreamError(undefined, { cause: error });

@@ -188,13 +188,18 @@ export function normalizeDailyLog(item: unknown): MagangHubDailyLog {
     activity:
       pickString(record, [
         'activity',
+        'activity_log',
+        'activityLog',
         'description',
         'kegiatan',
         'aktivitas',
         'uraian',
       ]) ?? '',
-    status: pickString(record, ['status']),
+    lessonLearned: pickString(record, ['lesson_learned', 'lessonLearned']),
+    obstacles: pickString(record, ['obstacles', 'obstacle', 'kendala']),
+    status: pickString(record, ['status', 'state']),
     attendanceId: pickString(record, ['attendance_id', 'attendanceId']),
+    reviewedAt: pickString(record, ['reviewed_at', 'reviewedAt']),
     createdAt: pickString(record, ['created_at', 'createdAt']),
     updatedAt: pickString(record, ['updated_at', 'updatedAt']),
   };
