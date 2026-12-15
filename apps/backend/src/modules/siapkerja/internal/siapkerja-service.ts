@@ -16,8 +16,12 @@ import {
   type SiapkerjaService,
 } from '@repo/contracts';
 import { siapkerjaAccounts, type SiapkerjaAccountRow } from '@repo/db';
-import { createPasswordCipher } from './encryption';
+import { createPasswordCipher, type PasswordCipher } from './encryption';
 import { toProfileSummary } from './profile-summary';
+import {
+  isAccessTokenReusable,
+  resolveAccessTokenExpiresAt,
+} from './token-expiry';
 
 export type SiapkerjaUpstreamClient = Pick<
   MagangHubClient,
@@ -99,12 +103,42 @@ async function authenticateAndFetchProfile(
   client: SiapkerjaUpstreamClient,
   username: string,
   password: string
-): Promise<MagangHubProfile> {
+): Promise<{ session: MagangHubSession; profile: MagangHubProfile }> {
   const session = await loginWithCredentials(client, username, password);
   try {
-    return await client.getProfile(session.accessToken);
+    const profile = await client.getProfile(session.accessToken);
+    return { session, profile };
   } catch (error) {
     return mapAuthenticationError(error);
+  }
+}
+
+function toCachedAccessToken(
+  session: MagangHubSession,
+  cipher: PasswordCipher,
+  loginAt: Date
+): Pick<SiapkerjaAccountRow, 'encryptedAccessToken' | 'accessTokenExpiresAt'> {
+  return {
+    encryptedAccessToken: cipher.encrypt(session.accessToken),
+    accessTokenExpiresAt: resolveAccessTokenExpiresAt(session, loginAt),
+  };
+}
+
+function tryDecryptCachedAccessToken(
+  account: SiapkerjaAccountRow,
+  cipher: PasswordCipher,
+  now: Date
+): string | null {
+  if (
+    !account.encryptedAccessToken ||
+    !isAccessTokenReusable(account.accessTokenExpiresAt, now)
+  ) {
+    return null;
+  }
+  try {
+    return cipher.decrypt(account.encryptedAccessToken) || null;
+  } catch {
+    return null;
   }
 }
 
@@ -153,7 +187,7 @@ export function createSiapkerjaServiceInternal<
       input: ConnectSiapkerjaInput
     ): Promise<SiapkerjaConnectionStatus> {
       const { username, password } = parseInput(input);
-      const profile = await authenticateAndFetchProfile(
+      const { session, profile } = await authenticateAndFetchProfile(
         deps.magangHub,
         username,
         password
@@ -163,6 +197,7 @@ export function createSiapkerjaServiceInternal<
       const values = {
         siapkerjaUsername: username,
         encryptedPassword: cipher.encrypt(password),
+        ...toCachedAccessToken(session, cipher, now),
         lastVerifiedAt: now,
         ...summary,
         updatedAt: now,
@@ -194,7 +229,7 @@ export function createSiapkerjaServiceInternal<
         throw new SiapkerjaNotConnectedError();
       }
 
-      const profile = await authenticateAndFetchProfile(
+      const { session, profile } = await authenticateAndFetchProfile(
         deps.magangHub,
         existing.siapkerjaUsername,
         cipher.decrypt(existing.encryptedPassword)
@@ -205,6 +240,7 @@ export function createSiapkerjaServiceInternal<
       const [row] = await db
         .update(siapkerjaAccounts)
         .set({
+          ...toCachedAccessToken(session, cipher, now),
           lastVerifiedAt: now,
           ...summary,
           updatedAt: now,
@@ -242,11 +278,32 @@ export function createSiapkerjaServiceInternal<
         return run({ kind: 'unconfigured' });
       }
 
+      const cachedAccessToken = tryDecryptCachedAccessToken(
+        account,
+        cipher,
+        new Date()
+      );
+      if (cachedAccessToken) {
+        return run({
+          kind: 'ready',
+          accessToken: cachedAccessToken,
+          participantId: account.participantId,
+        });
+      }
+
       const session = await loginWithCredentials(
         deps.magangHub,
         account.siapkerjaUsername,
         cipher.decrypt(account.encryptedPassword)
       );
+      const loginAt = new Date();
+      await db
+        .update(siapkerjaAccounts)
+        .set({
+          ...toCachedAccessToken(session, cipher, loginAt),
+          updatedAt: loginAt,
+        })
+        .where(eq(siapkerjaAccounts.userId, userId));
 
       return run({
         kind: 'ready',

@@ -13,6 +13,10 @@ export const siapkerjaAccounts = pgTable(
       }),
     siapkerjaUsername: text('siapkerja_username').notNull(),
     encryptedPassword: text('encrypted_password').notNull(),
+    encryptedAccessToken: text('encrypted_access_token'),
+    accessTokenExpiresAt: timestamp('access_token_expires_at', {
+      withTimezone: true,
+    }),
     lastVerifiedAt: timestamp('last_verified_at', {
       withTimezone: true,
     }).notNull(),
