@@ -1,6 +1,10 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { eq } from 'drizzle-orm';
-import type { MagangHubProfile } from '@repo/contracts';
+import {
+  MagangHubUnauthorizedError,
+  type MagangHubProfile,
+  type MagangHubSession,
+} from '@repo/contracts';
 import { siapkerjaAccounts } from '@repo/db';
 import { createSiapkerjaService } from '@/modules/siapkerja';
 import { authHeaders, registerUser } from '../../utils/auth';
@@ -276,5 +280,101 @@ describe('SiapKerja Monev access token cache integration', () => {
     });
     expect(deleteRes.status).toBe(200);
     expect(await getRow(auth.user.id)).toBeUndefined();
+  });
+
+  it('coalesces concurrent expired-cache calls onto one SSO login against the real database', async () => {
+    const upstream = makeUpstream({ accessToken: 'connect-token' });
+    const { app, auth, siapkerja } = await setup(upstream);
+    await connectAccount(app, auth.accessToken);
+    await db
+      .update(siapkerjaAccounts)
+      .set({ accessTokenExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(siapkerjaAccounts.userId, auth.user.id));
+
+    let resolveLogin!: (session: MagangHubSession) => void;
+    upstream.login.mockImplementation(
+      () =>
+        new Promise<MagangHubSession>((resolve) => {
+          resolveLogin = resolve;
+        })
+    );
+    upstream.login.mockClear();
+
+    const calls = [
+      siapkerja.withMonevAccess(auth.user.id, async (value) => value),
+      siapkerja.withMonevAccess(auth.user.id, async (value) => value),
+    ];
+    await vi.waitFor(() => expect(upstream.login).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(upstream.login).toHaveBeenCalledTimes(1);
+
+    resolveLogin({
+      accessToken: 'fresh-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    const results = await Promise.all(calls);
+
+    expect(upstream.login).toHaveBeenCalledTimes(1);
+    for (const access of results) {
+      expect(access).toMatchObject({ accessToken: 'fresh-token' });
+    }
+    const row = await getRow(auth.user.id);
+    expect(row!.encryptedAccessToken).toMatch(/^v1:/);
+    expect(row!.encryptedAccessToken).not.toContain('fresh-token');
+  });
+
+  it('recovers concurrent cached-token 401s with one fresh login and persists the new token', async () => {
+    const upstream = makeUpstream({ accessToken: 'connect-token' });
+    const { app, auth, siapkerja } = await setup(upstream);
+    await connectAccount(app, auth.accessToken);
+    const seeded = await getRow(auth.user.id);
+
+    let resolveLogin!: (session: MagangHubSession) => void;
+    upstream.login.mockImplementation(
+      () =>
+        new Promise<MagangHubSession>((resolve) => {
+          resolveLogin = resolve;
+        })
+    );
+    upstream.login.mockClear();
+
+    const run = async (access: { kind: string; accessToken?: string }) => {
+      if (access.kind !== 'ready') throw new Error('expected ready access');
+      if (access.accessToken === 'connect-token') {
+        throw new Error('upstream call failed', {
+          cause: new MagangHubUnauthorizedError(),
+        });
+      }
+      return access.accessToken;
+    };
+    const calls = [
+      siapkerja.withMonevAccess(auth.user.id, run),
+      siapkerja.withMonevAccess(auth.user.id, run),
+    ];
+    await vi.waitFor(() => expect(upstream.login).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(upstream.login).toHaveBeenCalledTimes(1);
+
+    resolveLogin({
+      accessToken: 'fresh-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    await expect(Promise.all(calls)).resolves.toEqual([
+      'fresh-token',
+      'fresh-token',
+    ]);
+    expect(upstream.login).toHaveBeenCalledTimes(1);
+
+    const row = await getRow(auth.user.id);
+    expect(row!.encryptedAccessToken).not.toBe(seeded!.encryptedAccessToken);
+    expect(row!.accessTokenExpiresAt?.getTime()).toBe(FAR_FUTURE.getTime());
+
+    upstream.login.mockClear();
+    const cached = await siapkerja.withMonevAccess(
+      auth.user.id,
+      async (value) => value
+    );
+    expect(cached).toMatchObject({ accessToken: 'fresh-token' });
+    expect(upstream.login).not.toHaveBeenCalled();
   });
 });
