@@ -185,6 +185,35 @@ a {
   }
 }
 
+.guard-map .leaflet-container {
+  background: var(--panel);
+  font-family: inherit;
+}
+
+.guard-map-pin {
+  background: transparent;
+  border: none;
+}
+
+.guard-map-pin-dot {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--primary);
+  border: 2px solid var(--card);
+  box-shadow: var(--shadow-sheet);
+}
+
+.dark .guard-map .leaflet-container {
+  background: var(--panel);
+}
+
+.dark .guard-map .leaflet-tile {
+  filter: brightness(0.72) saturate(0.65);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

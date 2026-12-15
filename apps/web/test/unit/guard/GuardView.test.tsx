@@ -4,6 +4,7 @@ import { fireEvent, renderWithProviders, screen, waitFor } from '../../utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import { GuardView } from '@/modules/guard';
+import { resetFakeLeaflet } from '../../utils/fakeLeaflet';
 
 const mockGet = vi.fn();
 const mockPut = vi.fn();
@@ -33,6 +34,11 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
+vi.mock(
+  'leaflet',
+  async () => (await import('../../utils/fakeLeaflet')).fakeLeaflet
+);
+
 vi.mock('sonner', async () => {
   const actual = await vi.importActual<typeof import('sonner')>('sonner');
   return {
@@ -60,6 +66,7 @@ function envelope(config: GuardConfig) {
 describe('GuardView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetFakeLeaflet();
     mockGet.mockResolvedValue(envelope(CONFIG));
     mockPut.mockResolvedValue(envelope(CONFIG));
   });
@@ -149,7 +156,7 @@ describe('GuardView', () => {
         /using your siapkerja company address: jl\. jenderal sudirman 1, jakarta/i
       )
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/check-in location/i)).toHaveValue('');
+    expect(screen.getByLabelText(/^check-in location$/i)).toHaveValue('');
   });
 
   it('saves the edited configuration and reports success', async () => {
@@ -176,7 +183,7 @@ describe('GuardView', () => {
     await user.click(screen.getByLabelText('Sunday'));
     await user.click(screen.getByLabelText('Monday'));
     await user.click(screen.getByLabelText(/skip national holidays/i));
-    fireEvent.change(screen.getByLabelText(/check-in location/i), {
+    fireEvent.change(screen.getByLabelText(/^check-in location$/i), {
       target: { value: 'Site A' },
     });
     fireEvent.change(screen.getByLabelText(/^latitude$/i), {
@@ -253,7 +260,7 @@ describe('GuardView', () => {
     expect(screen.getByText('Setup incomplete')).toBeInTheDocument();
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/check-in location/i), {
+    fireEvent.change(screen.getByLabelText(/^check-in location$/i), {
       target: { value: 'Site A' },
     });
     fireEvent.change(screen.getByLabelText(/^latitude$/i), {
@@ -274,7 +281,7 @@ describe('GuardView', () => {
     await user.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.getByText('Paused')).toBeInTheDocument();
     expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/check-in location/i)).toHaveValue('');
+    expect(screen.getByLabelText(/^check-in location$/i)).toHaveValue('');
   });
 
   it('requires location and coordinates before arming auto-absen', async () => {
@@ -290,7 +297,7 @@ describe('GuardView', () => {
     ).toBeInTheDocument();
     expect(mockPut).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText(/check-in location/i), {
+    fireEvent.change(screen.getByLabelText(/^check-in location$/i), {
       target: { value: 'Site A' },
     });
     await user.click(
@@ -397,7 +404,7 @@ describe('GuardView', () => {
     expect(preview).toHaveTextContent(/not set/i);
 
     await user.click(screen.getByLabelText(/enable auto-absen/i));
-    fireEvent.change(screen.getByLabelText(/check-in location/i), {
+    fireEvent.change(screen.getByLabelText(/^check-in location$/i), {
       target: { value: 'Menara BCA' },
     });
     fireEvent.change(screen.getByLabelText(/^latitude$/i), {
