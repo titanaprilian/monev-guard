@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { GuardCoordinatePicker } from './GuardCoordinatePicker';
 import { GuardNextRunPreview } from './GuardNextRunPreview';
 import { GuardStatusBadge } from './GuardStatusBadge';
 import {
@@ -544,6 +545,15 @@ function GuardSettingsCard({
             </p>
           )}
         </div>
+
+        <GuardCoordinatePicker
+          latitude={draft.latitude}
+          longitude={draft.longitude}
+          disabled={isSaving}
+          onCoordinatesChange={(latitude, longitude) =>
+            onUpdateDraft((current) => ({ ...current, latitude, longitude }))
+          }
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">

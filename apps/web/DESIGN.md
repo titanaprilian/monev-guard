@@ -318,6 +318,7 @@ Attendance status badges sit on the card surface as tinted pills: `border` at 30
 ### Guard, Log Rotation, Profile & Users Anatomy
 
 - **Guard (`/guard`):** Overview sheet with semantic status badge, schedule ledger rows, and retry-count badge. Errors render as `role="alert"` text plus a bordered `--panel` alert box with an error icon.
+- **Guard map:** Lazy-loaded Leaflet picker above the latitude/longitude inputs, `h-64` `--panel` surface with a `--primary` pin, dark-mode dimmed tiles, and a manual-entry fallback when the map cannot load.
 - **Log Rotation (`/log-rotations`):** Queue and Used sheets (`sheet-lift`) with runway badges. Entry rows are `px-4 py-3 hover-bg` with a `32px` circular drag handle (`touch-none`, grab cursor, primary focus ring); reordering supports keyboard via dnd-kit `sortableKeyboardCoordinates`. Character counters flag `--error` below the `100`-character minimum per field.
 - **Profile & SiapKerja (`/profile`):** Ledger rows on `sm:grid-cols-3` with `hover-bg`. SiapKerja alerts are bordered `--panel` boxes with a semantic icon and `--fg` text; loading skeletons use `animate-pulse` panels (stilled under reduced motion).
 - **Login (`/login`):** Split auth sheet layout (see Layout). Inline errors sit in a bordered `--panel` alert; field errors are `text-xs text-[var(--error)]` with `aria-describedby`.
