@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MagangHubClient, MagangHubProfile } from '@repo/contracts';
+import {
+  MagangHubUnauthorizedError,
+  type MagangHubClient,
+  type MagangHubProfile,
+  type MagangHubSession,
+} from '@repo/contracts';
 import type { DbClient, SiapkerjaAccountRow } from '@repo/db';
 import { createSiapkerjaService } from '../../../src/modules/siapkerja';
 import { createPasswordCipher } from '../../../src/modules/siapkerja/internal/encryption';
+import type { SiapkerjaMonevAccess } from '../../../src/modules/siapkerja/internal/siapkerja-service';
 
 const SECRET = 'test-secret-with-enough-entropy';
 const cipher = createPasswordCipher(SECRET);
@@ -35,6 +41,56 @@ interface FakeDb {
   clearRow: () => void;
 }
 
+const COLUMN_TO_ROW_KEY: Record<string, keyof SiapkerjaAccountRow> = {
+  user_id: 'userId',
+  encrypted_password: 'encryptedPassword',
+  encrypted_access_token: 'encryptedAccessToken',
+};
+
+function collectGuardPairs(condition: unknown): Array<[string, unknown]> {
+  const pairs: Array<[string, unknown]> = [];
+  const visited = new Set<object>();
+  let pendingColumn: string | null = null;
+  const walk = (value: unknown): void => {
+    if (value === null || typeof value !== 'object' || visited.has(value)) {
+      return;
+    }
+    visited.add(value);
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+      return;
+    }
+    const record = value as Record<string, unknown>;
+    if (typeof record.name === 'string' && 'columnType' in record) {
+      pendingColumn = record.name;
+      return;
+    }
+    if ('brand' in record && 'value' in record) {
+      if (pendingColumn) {
+        pairs.push([pendingColumn, record.value]);
+        pendingColumn = null;
+      }
+      return;
+    }
+    Object.values(record).forEach(walk);
+  };
+  walk(condition);
+  return pairs;
+}
+
+function matchesGuard(
+  current: SiapkerjaAccountRow | null,
+  condition: unknown
+): boolean {
+  if (!current) {
+    return false;
+  }
+  return collectGuardPairs(condition).every(([column, expected]) => {
+    const key = COLUMN_TO_ROW_KEY[column];
+    return key !== undefined && current[key] === expected;
+  });
+}
+
 function createDb(): FakeDb {
   let row: SiapkerjaAccountRow | null = null;
 
@@ -60,11 +116,11 @@ function createDb(): FakeDb {
   };
   const updateChain = {
     set: vi.fn().mockImplementation((set: object) => ({
-      where: vi.fn().mockImplementation(() => {
-        if (row) {
+      where: vi.fn().mockImplementation((condition: unknown) => {
+        if (matchesGuard(row, condition)) {
           row = { ...row, ...set } as SiapkerjaAccountRow;
         }
-        const result = [row];
+        const result = row ? [row] : [];
         return {
           returning: vi.fn().mockImplementation(async () => result),
           then: (resolve: (value: unknown) => void) => resolve(result),
@@ -73,8 +129,10 @@ function createDb(): FakeDb {
     })),
   };
   const deleteChain = {
-    where: vi.fn().mockImplementation(async () => {
-      row = null;
+    where: vi.fn().mockImplementation(async (condition: unknown) => {
+      if (matchesGuard(row, condition)) {
+        row = null;
+      }
       return [];
     }),
   };
@@ -407,5 +465,314 @@ describe('SiapKerja Monev access token cache', () => {
 
     expect(context).toEqual({ kind: 'unconfigured' });
     expect(login).not.toHaveBeenCalled();
+  });
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  async function flushMicrotasks(): Promise<void> {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  it('coalesces concurrent cold-cache calls onto exactly one SSO login', async () => {
+    const fake = createDb();
+    fake.setRow(legacyRow());
+    const { client, login } = createMagangHub();
+    const gate = deferred<MagangHubSession>();
+    login.mockImplementation(() => gate.promise);
+    const service = createService(fake.db, client);
+
+    const calls = [
+      service.withMonevAccess('user-1', async (access) => access),
+      service.withMonevAccess('user-1', async (access) => access),
+      service.withMonevAccess('user-1', async (access) => access),
+    ];
+    await flushMicrotasks();
+
+    expect(login).toHaveBeenCalledTimes(1);
+    gate.resolve({
+      accessToken: 'shared-fresh-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    const results = await Promise.all(calls);
+
+    expect(login).toHaveBeenCalledTimes(1);
+    for (const result of results) {
+      expect(result).toEqual({
+        kind: 'ready',
+        accessToken: 'shared-fresh-token',
+        participantId: 'participant-42',
+      });
+    }
+    expect(cipher.decrypt(fake.getRow()!.encryptedAccessToken!)).toBe(
+      'shared-fresh-token'
+    );
+  });
+
+  it('cleans up in-flight state after a failed login so the next call can retry', async () => {
+    const fake = createDb();
+    fake.setRow(legacyRow());
+    const { client, login } = createMagangHub({
+      accessToken: 'recovered-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    login.mockRejectedValueOnce(new Error('sso unavailable'));
+    const service = createService(fake.db, client);
+
+    const first = service.withMonevAccess('user-1', async (access) => access);
+    const second = service.withMonevAccess('user-1', async (access) => access);
+    await expect(first).rejects.toThrow('sso unavailable');
+    await expect(second).rejects.toThrow('sso unavailable');
+    expect(login).toHaveBeenCalledTimes(1);
+
+    const recovered = await service.withMonevAccess(
+      'user-1',
+      async (access) => access
+    );
+
+    expect(recovered).toMatchObject({ accessToken: 'recovered-token' });
+    expect(login).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not overwrite a mid-flight credential change when the login resolves', async () => {
+    const fake = createDb();
+    fake.setRow(legacyRow());
+    const { client, login } = createMagangHub();
+    const gate = deferred<MagangHubSession>();
+    login.mockImplementation(() => gate.promise);
+    const service = createService(fake.db, client);
+
+    const pending = service.withMonevAccess('user-1', async (access) => access);
+    await flushMicrotasks();
+    expect(login).toHaveBeenCalledTimes(1);
+
+    fake.setRow({
+      ...fake.getRow()!,
+      encryptedPassword: cipher.encrypt('rotated-password'),
+    });
+    gate.resolve({
+      accessToken: 'stale-login-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    await pending;
+
+    const row = fake.getRow();
+    expect(cipher.decrypt(row!.encryptedPassword)).toBe('rotated-password');
+    expect(row?.encryptedAccessToken).toBeNull();
+
+    const next = await service.withMonevAccess(
+      'user-1',
+      async (access) => access
+    );
+    expect(next).toMatchObject({ accessToken: 'stale-login-token' });
+    expect(login).toHaveBeenCalledTimes(2);
+    expect(login).toHaveBeenLastCalledWith({
+      email: 'ani@example.com',
+      password: 'rotated-password',
+    });
+    expect(cipher.decrypt(fake.getRow()!.encryptedPassword)).toBe(
+      'rotated-password'
+    );
+    expect(cipher.decrypt(fake.getRow()!.encryptedAccessToken!)).toBe(
+      'stale-login-token'
+    );
+  });
+
+  it('does not resurrect the account when disconnect happens mid-flight', async () => {
+    const fake = createDb();
+    fake.setRow(legacyRow());
+    const { client, login } = createMagangHub();
+    const gate = deferred<MagangHubSession>();
+    login.mockImplementation(() => gate.promise);
+    const service = createService(fake.db, client);
+
+    const pending = service.withMonevAccess('user-1', async (access) => access);
+    await flushMicrotasks();
+    expect(login).toHaveBeenCalledTimes(1);
+
+    await service.disconnect('user-1');
+    gate.resolve({
+      accessToken: 'orphaned-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    await pending;
+
+    expect(fake.getRow()).toBeNull();
+  });
+
+  it('clears a cached token rejected with a direct 401, refreshes once, and retries the callback', async () => {
+    const fake = createDb();
+    fake.setRow(
+      legacyRow({
+        encryptedAccessToken: cipher.encrypt('cached-token'),
+        accessTokenExpiresAt: FAR_FUTURE,
+      })
+    );
+    const { client, login } = createMagangHub({
+      accessToken: 'fresh-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    const service = createService(fake.db, client);
+    const seenTokens: string[] = [];
+
+    const result = await service.withMonevAccess('user-1', async (access) => {
+      if (access.kind !== 'ready') throw new Error('expected ready access');
+      seenTokens.push(access.accessToken);
+      if (access.accessToken === 'cached-token') {
+        throw new MagangHubUnauthorizedError();
+      }
+      return access.accessToken;
+    });
+
+    expect(result).toBe('fresh-token');
+    expect(seenTokens).toEqual(['cached-token', 'fresh-token']);
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(cipher.decrypt(fake.getRow()!.encryptedAccessToken!)).toBe(
+      'fresh-token'
+    );
+  });
+
+  it('recovers when the 401 is wrapped inside an error cause chain', async () => {
+    const fake = createDb();
+    fake.setRow(
+      legacyRow({
+        encryptedAccessToken: cipher.encrypt('cached-token'),
+        accessTokenExpiresAt: FAR_FUTURE,
+      })
+    );
+    const { client, login } = createMagangHub({
+      accessToken: 'fresh-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    const service = createService(fake.db, client);
+
+    const result = await service.withMonevAccess('user-1', async (access) => {
+      if (access.kind !== 'ready') throw new Error('expected ready access');
+      if (access.accessToken === 'cached-token') {
+        throw new Error('upstream call failed', {
+          cause: new Error('request failed', {
+            cause: new MagangHubUnauthorizedError(),
+          }),
+        });
+      }
+      return access.accessToken;
+    });
+
+    expect(result).toBe('fresh-token');
+    expect(login).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a non-401 callback failure on a cached token', async () => {
+    const fake = createDb();
+    fake.setRow(
+      legacyRow({
+        encryptedAccessToken: cipher.encrypt('cached-token'),
+        accessTokenExpiresAt: FAR_FUTURE,
+      })
+    );
+    const { client, login } = createMagangHub({ accessToken: 'fresh-token' });
+    const service = createService(fake.db, client);
+    const run = vi.fn().mockRejectedValue(new Error('upstream 500'));
+
+    await expect(service.withMonevAccess('user-1', run)).rejects.toThrow(
+      'upstream 500'
+    );
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(login).not.toHaveBeenCalled();
+    expect(cipher.decrypt(fake.getRow()!.encryptedAccessToken!)).toBe(
+      'cached-token'
+    );
+  });
+
+  it('propagates a 401 from a freshly minted token without looping', async () => {
+    const fake = createDb();
+    fake.setRow(legacyRow());
+    const { client, login } = createMagangHub({
+      accessToken: 'fresh-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    const service = createService(fake.db, client);
+    const run = vi.fn().mockRejectedValue(new MagangHubUnauthorizedError());
+
+    await expect(service.withMonevAccess('user-1', run)).rejects.toBeInstanceOf(
+      MagangHubUnauthorizedError
+    );
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledTimes(1);
+  });
+
+  it('propagates a 401 on the retry attempt without looping', async () => {
+    const fake = createDb();
+    fake.setRow(
+      legacyRow({
+        encryptedAccessToken: cipher.encrypt('cached-token'),
+        accessTokenExpiresAt: FAR_FUTURE,
+      })
+    );
+    const { client, login } = createMagangHub({
+      accessToken: 'fresh-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    const service = createService(fake.db, client);
+    const run = vi.fn().mockRejectedValue(new MagangHubUnauthorizedError());
+
+    await expect(service.withMonevAccess('user-1', run)).rejects.toBeInstanceOf(
+      MagangHubUnauthorizedError
+    );
+
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(login).toHaveBeenCalledTimes(1);
+  });
+
+  it('coalesces concurrent 401 retries onto a single fresh SSO login', async () => {
+    const fake = createDb();
+    fake.setRow(
+      legacyRow({
+        encryptedAccessToken: cipher.encrypt('cached-token'),
+        accessTokenExpiresAt: FAR_FUTURE,
+      })
+    );
+    const { client, login } = createMagangHub();
+    const gate = deferred<MagangHubSession>();
+    login.mockImplementation(() => gate.promise);
+    const service = createService(fake.db, client);
+    const run = vi.fn(async (access: SiapkerjaMonevAccess) => {
+      if (access.kind !== 'ready') throw new Error('expected ready access');
+      if (access.accessToken === 'cached-token') {
+        throw new MagangHubUnauthorizedError();
+      }
+      return access.accessToken;
+    });
+
+    const calls = [
+      service.withMonevAccess('user-1', run),
+      service.withMonevAccess('user-1', run),
+    ];
+    await flushMicrotasks();
+
+    expect(login).toHaveBeenCalledTimes(1);
+    gate.resolve({
+      accessToken: 'fresh-token',
+      expiresAt: FAR_FUTURE.toISOString(),
+    });
+    await expect(Promise.all(calls)).resolves.toEqual([
+      'fresh-token',
+      'fresh-token',
+    ]);
+
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledTimes(4);
+    expect(cipher.decrypt(fake.getRow()!.encryptedAccessToken!)).toBe(
+      'fresh-token'
+    );
   });
 });

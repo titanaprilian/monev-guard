@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   InvalidSiapkerjaCredentialsError,
@@ -42,6 +42,25 @@ export interface SiapkerjaMonevAccessProvider {
     userId: string,
     run: (access: SiapkerjaMonevAccess) => Promise<T>
   ): Promise<T>;
+}
+
+type ReadyMonevAccess = Extract<SiapkerjaMonevAccess, { kind: 'ready' }>;
+
+function isMagangHubUnauthorized(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (
+    current !== null &&
+    typeof current === 'object' &&
+    !seen.has(current)
+  ) {
+    if (current instanceof MagangHubUnauthorizedError) {
+      return true;
+    }
+    seen.add(current);
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 function parseInput(input: ConnectSiapkerjaInput): {
@@ -169,6 +188,89 @@ export function createSiapkerjaServiceInternal<
   deps: SiapkerjaServiceDeps
 ): SiapkerjaService & SiapkerjaMonevAccessProvider {
   const cipher = createPasswordCipher(deps.encryptionSecret);
+  const inFlightLogins = new Map<string, Promise<ReadyMonevAccess>>();
+
+  async function selectAccount(
+    userId: string
+  ): Promise<SiapkerjaAccountRow | undefined> {
+    const [row] = await db
+      .select()
+      .from(siapkerjaAccounts)
+      .where(eq(siapkerjaAccounts.userId, userId));
+    return row;
+  }
+
+  async function loginAndPersist(
+    account: SiapkerjaAccountRow,
+    participantId: string
+  ): Promise<ReadyMonevAccess> {
+    const session = await loginWithCredentials(
+      deps.magangHub,
+      account.siapkerjaUsername,
+      cipher.decrypt(account.encryptedPassword)
+    );
+    const loginAt = new Date();
+    await db
+      .update(siapkerjaAccounts)
+      .set({
+        ...toCachedAccessToken(session, cipher, loginAt),
+        updatedAt: loginAt,
+      })
+      .where(
+        and(
+          eq(siapkerjaAccounts.userId, account.userId),
+          eq(siapkerjaAccounts.encryptedPassword, account.encryptedPassword)
+        )
+      );
+    return {
+      kind: 'ready',
+      accessToken: session.accessToken,
+      participantId,
+    };
+  }
+
+  function refreshAccessToken(
+    account: SiapkerjaAccountRow,
+    participantId: string
+  ): Promise<ReadyMonevAccess> {
+    const existing = inFlightLogins.get(account.userId);
+    if (existing) {
+      return existing;
+    }
+    const pending = loginAndPersist(account, participantId);
+    inFlightLogins.set(account.userId, pending);
+    const cleanup = () => {
+      if (inFlightLogins.get(account.userId) === pending) {
+        inFlightLogins.delete(account.userId);
+      }
+    };
+    pending.then(cleanup, cleanup);
+    return pending;
+  }
+
+  async function clearCachedAccessToken(
+    account: SiapkerjaAccountRow
+  ): Promise<void> {
+    if (!account.encryptedAccessToken) {
+      return;
+    }
+    await db
+      .update(siapkerjaAccounts)
+      .set({
+        encryptedAccessToken: null,
+        accessTokenExpiresAt: null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(siapkerjaAccounts.userId, account.userId),
+          eq(
+            siapkerjaAccounts.encryptedAccessToken,
+            account.encryptedAccessToken
+          )
+        )
+      );
+  }
 
   return {
     async getConnectionStatus(
@@ -266,15 +368,13 @@ export function createSiapkerjaServiceInternal<
       userId: string,
       run: (access: SiapkerjaMonevAccess) => Promise<T>
     ): Promise<T> {
-      const [account] = await db
-        .select()
-        .from(siapkerjaAccounts)
-        .where(eq(siapkerjaAccounts.userId, userId));
+      const account = await selectAccount(userId);
 
       if (!account) {
         throw new SiapkerjaNotConnectedError();
       }
-      if (!account.participantId) {
+      const participantId = account.participantId;
+      if (!participantId) {
         return run({ kind: 'unconfigured' });
       }
 
@@ -284,32 +384,50 @@ export function createSiapkerjaServiceInternal<
         new Date()
       );
       if (cachedAccessToken) {
-        return run({
-          kind: 'ready',
-          accessToken: cachedAccessToken,
-          participantId: account.participantId,
-        });
+        try {
+          return await run({
+            kind: 'ready',
+            accessToken: cachedAccessToken,
+            participantId,
+          });
+        } catch (error) {
+          if (!isMagangHubUnauthorized(error)) {
+            throw error;
+          }
+          await clearCachedAccessToken(account);
+          const refreshedAccount = await selectAccount(userId);
+          if (!refreshedAccount) {
+            throw new SiapkerjaNotConnectedError();
+          }
+          const refreshedParticipantId = refreshedAccount.participantId;
+          if (!refreshedParticipantId) {
+            return run({ kind: 'unconfigured' });
+          }
+          const refreshedCachedAccessToken = tryDecryptCachedAccessToken(
+            refreshedAccount,
+            cipher,
+            new Date()
+          );
+          if (
+            refreshedCachedAccessToken &&
+            refreshedCachedAccessToken !== cachedAccessToken
+          ) {
+            return run({
+              kind: 'ready',
+              accessToken: refreshedCachedAccessToken,
+              participantId: refreshedParticipantId,
+            });
+          }
+          const freshAccess = await refreshAccessToken(
+            refreshedAccount,
+            refreshedParticipantId
+          );
+          return run(freshAccess);
+        }
       }
 
-      const session = await loginWithCredentials(
-        deps.magangHub,
-        account.siapkerjaUsername,
-        cipher.decrypt(account.encryptedPassword)
-      );
-      const loginAt = new Date();
-      await db
-        .update(siapkerjaAccounts)
-        .set({
-          ...toCachedAccessToken(session, cipher, loginAt),
-          updatedAt: loginAt,
-        })
-        .where(eq(siapkerjaAccounts.userId, userId));
-
-      return run({
-        kind: 'ready',
-        accessToken: session.accessToken,
-        participantId: account.participantId,
-      });
+      const freshAccess = await refreshAccessToken(account, participantId);
+      return run(freshAccess);
     },
   };
 }
