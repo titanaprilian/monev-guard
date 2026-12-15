@@ -29,6 +29,7 @@ export default function GuardCoordinateMap({
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const callbackRef = useRef(onCoordinatesChange);
+  const disabledRef = useRef(disabled);
   const initialCenterRef = useRef<Coordinates>(
     parseGuardCoordinates(latitude, longitude) ?? GUARD_MAP_DEFAULT_CENTER
   );
@@ -38,6 +39,10 @@ export default function GuardCoordinateMap({
   useEffect(() => {
     callbackRef.current = onCoordinatesChange;
   }, [onCoordinatesChange]);
+
+  useEffect(() => {
+    disabledRef.current = disabled;
+  }, [disabled]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -75,6 +80,9 @@ export default function GuardCoordinateMap({
       markerRef.current = marker;
 
       map.on('click', (event: L.LeafletMouseEvent) => {
+        if (disabledRef.current) {
+          return;
+        }
         try {
           marker.setLatLng(event.latlng);
           callbackRef.current(
@@ -86,6 +94,9 @@ export default function GuardCoordinateMap({
         }
       });
       marker.on('dragend', () => {
+        if (disabledRef.current) {
+          return;
+        }
         try {
           const position = marker.getLatLng();
           callbackRef.current(
@@ -110,6 +121,18 @@ export default function GuardCoordinateMap({
       markerRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const marker = markerRef.current;
+    if (!marker) {
+      return;
+    }
+    if (disabled) {
+      marker.dragging?.disable();
+    } else {
+      marker.dragging?.enable();
+    }
+  }, [disabled]);
 
   useEffect(() => {
     const map = mapRef.current;

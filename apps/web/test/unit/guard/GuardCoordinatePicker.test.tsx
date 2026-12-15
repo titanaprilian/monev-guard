@@ -230,6 +230,26 @@ describe('GuardCoordinatePicker', () => {
     );
   });
 
+  it('ignores map clicks while settings are saving', async () => {
+    mockPut.mockImplementation(() => new Promise(() => {}));
+    const { user } = await renderWithMap();
+
+    await user.click(
+      screen.getByRole('button', { name: /save guard settings/i })
+    );
+    expect(
+      await screen.findByRole('button', { name: /saving/i })
+    ).toBeInTheDocument();
+
+    const clickHandler = fakeLeafletState.maps[0]?.handlers.get('click');
+    act(() => {
+      clickHandler?.({ latlng: { lat: -6.3, lng: 106.9 } } as never);
+    });
+
+    expect(screen.getByLabelText(/^latitude$/i)).toHaveValue('');
+    expect(screen.getByLabelText(/^longitude$/i)).toHaveValue('');
+  });
+
   it('falls back to manual entry when the map fails to initialise', async () => {
     fakeLeafletState.failOnInit = true;
     await renderGuard();
