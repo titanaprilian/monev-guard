@@ -5,9 +5,12 @@ import type {
   MagangHubDailyLog,
   MagangHubHoliday,
 } from '@repo/contracts';
-import { SiapkerjaNotConnectedError } from '@repo/contracts';
+import { MagangHubApiError, SiapkerjaNotConnectedError } from '@repo/contracts';
 import type { MagangHubBaseClient } from '../../../src/modules/maganghub';
-import { createAttendanceService } from '../../../src/modules/attendances/index';
+import {
+  AttendanceUpstreamError,
+  createAttendanceService,
+} from '../../../src/modules/attendances/index';
 import type { SiapkerjaMonevAccessProvider } from '../../../src/modules/siapkerja';
 
 const TODAY = '2026-12-11';
@@ -67,6 +70,9 @@ function createHarness(
     withMonevAccess?: SiapkerjaMonevAccessProvider['withMonevAccess'];
     attendanceItems?: MagangHubAttendance[];
     dailyLogs?: MagangHubDailyLog[];
+    dailyLogsByMonth?: Record<string, MagangHubDailyLog[]>;
+    dailyLogsError?: Error;
+    attendancesError?: Error;
     holidays?: MagangHubHoliday[];
     systemTimeError?: Error;
   } = {}
@@ -86,14 +92,32 @@ function createHarness(
       date: TODAY,
     };
   });
-  const getAttendances = vi.fn().mockResolvedValue({
-    items: options.attendanceItems ?? [],
-    meta: { page: 1, limit: 100, total: 0, totalPages: 0 },
+  const getAttendances = vi.fn().mockImplementation(async () => {
+    if (options.attendancesError) throw options.attendancesError;
+    return {
+      items: options.attendanceItems ?? [],
+      meta: { page: 1, limit: 100, total: 0, totalPages: 0 },
+    };
   });
-  const listDailyLogs = vi.fn().mockResolvedValue({
-    items: options.dailyLogs ?? [],
-    meta: { page: 1, limit: 100, total: 0, totalPages: 0 },
-  });
+  const listDailyLogs = vi.fn().mockImplementation(
+    async (
+      _token: string,
+      query?: { date?: string }
+    ): Promise<{
+      items: MagangHubDailyLog[];
+      meta: { page: number; limit: number; total: number; totalPages: number };
+    }> => {
+      if (options.dailyLogsError) throw options.dailyLogsError;
+      const items =
+        (query?.date ? options.dailyLogsByMonth?.[query.date] : undefined) ??
+        options.dailyLogs ??
+        [];
+      return {
+        items,
+        meta: { page: 1, limit: 100, total: items.length, totalPages: 1 },
+      };
+    }
+  );
   const listAllHolidays = vi.fn().mockResolvedValue(options.holidays ?? []);
   const magangHub = {
     getSystemTime,
@@ -266,5 +290,173 @@ describe('attendance service', () => {
         endDate: '2026-12-01',
       })
     ).rejects.toThrow();
+  });
+
+  it('merges daily logs onto a single-month range by attendanceId and date, preserving embedded logs', async () => {
+    const byDateLog: MagangHubDailyLog = {
+      id: 'log-2',
+      date: '2026-12-12',
+      activity: 'Matched by date',
+      status: null,
+      attendanceId: null,
+      createdAt: null,
+      updatedAt: null,
+    };
+    const embeddedLog: MagangHubDailyLog = {
+      id: 'log-embedded',
+      date: '2026-12-13',
+      activity: 'Embedded wins',
+      status: null,
+      attendanceId: 'attendance-3',
+      createdAt: null,
+      updatedAt: null,
+    };
+    const competingLog: MagangHubDailyLog = {
+      ...embeddedLog,
+      id: 'log-competing',
+      activity: 'Should not replace embedded',
+    };
+    const second: MagangHubAttendance = {
+      ...ATTENDANCE,
+      id: 'attendance-2',
+      date: '2026-12-12',
+    };
+    const third: MagangHubAttendance = {
+      ...ATTENDANCE,
+      id: 'attendance-3',
+      date: '2026-12-13',
+      dailyLog: embeddedLog,
+    };
+    const { service, getAttendances, listDailyLogs } = createHarness({
+      attendanceItems: [ATTENDANCE, second, third],
+      dailyLogs: [DAILY_LOG, byDateLog, competingLog],
+    });
+
+    await expect(
+      service.listRange('user-1', {
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+      })
+    ).resolves.toEqual([
+      { ...ATTENDANCE, dailyLog: DAILY_LOG },
+      { ...second, dailyLog: byDateLog },
+      third,
+    ]);
+    expect(ATTENDANCE.dailyLog).toBeNull();
+    expect(second.dailyLog).toBeNull();
+    expect(getAttendances).toHaveBeenCalledWith('short-lived-token', {
+      participantId: 'participant-42',
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      limit: 100,
+    });
+    expect(listDailyLogs).toHaveBeenCalledTimes(1);
+    expect(listDailyLogs).toHaveBeenCalledWith('short-lived-token', {
+      participantId: 'participant-42',
+      date: '2026-12-01',
+      limit: 100,
+    });
+  });
+
+  it('fetches daily logs once per month across a year boundary and merges each month', async () => {
+    const novAttendance: MagangHubAttendance = {
+      ...ATTENDANCE,
+      id: 'attendance-nov',
+      date: '2026-11-20',
+    };
+    const decAttendance: MagangHubAttendance = {
+      ...ATTENDANCE,
+      id: 'attendance-dec',
+      date: '2026-12-25',
+    };
+    const janAttendance: MagangHubAttendance = {
+      ...ATTENDANCE,
+      id: 'attendance-jan',
+      date: '2027-01-05',
+    };
+    const novLog: MagangHubDailyLog = {
+      id: 'log-nov',
+      date: '2026-11-20',
+      activity: 'November work',
+      attendanceId: 'attendance-nov',
+    };
+    const decLog: MagangHubDailyLog = {
+      id: 'log-dec',
+      date: '2026-12-25',
+      activity: 'December work',
+      attendanceId: null,
+    };
+    const janLog: MagangHubDailyLog = {
+      id: '',
+      date: '2027-01-05',
+      activity: 'January work',
+      attendanceId: 'attendance-jan',
+    };
+    const { service, listDailyLogs } = createHarness({
+      attendanceItems: [novAttendance, decAttendance, janAttendance],
+      dailyLogsByMonth: {
+        '2026-11-01': [novLog],
+        '2026-12-01': [novLog, decLog],
+        '2027-01-01': [janLog, { ...janLog }],
+      },
+    });
+
+    await expect(
+      service.listRange('user-1', {
+        startDate: '2026-11-15',
+        endDate: '2027-01-10',
+      })
+    ).resolves.toEqual([
+      { ...novAttendance, dailyLog: novLog },
+      { ...decAttendance, dailyLog: decLog },
+      { ...janAttendance, dailyLog: janLog },
+    ]);
+    expect(listDailyLogs).toHaveBeenCalledTimes(3);
+    expect(listDailyLogs).toHaveBeenCalledWith('short-lived-token', {
+      participantId: 'participant-42',
+      date: '2026-11-01',
+      limit: 100,
+    });
+    expect(listDailyLogs).toHaveBeenCalledWith('short-lived-token', {
+      participantId: 'participant-42',
+      date: '2026-12-01',
+      limit: 100,
+    });
+    expect(listDailyLogs).toHaveBeenCalledWith('short-lived-token', {
+      participantId: 'participant-42',
+      date: '2027-01-01',
+      limit: 100,
+    });
+  });
+
+  it('fails closed when daily logs fail upstream', async () => {
+    const upstream = new MagangHubApiError('daily logs unavailable', {
+      statusCode: 502,
+    });
+    const { service } = createHarness({
+      attendanceItems: [ATTENDANCE],
+      dailyLogsError: upstream,
+    });
+
+    await expect(
+      service.listRange('user-1', {
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+      })
+    ).rejects.toBeInstanceOf(AttendanceUpstreamError);
+  });
+
+  it('fails closed when attendances fail upstream', async () => {
+    const upstream = new MagangHubApiError('attendances unavailable', {
+      statusCode: 502,
+    });
+    const { service } = createHarness({ attendancesError: upstream });
+
+    await expect(
+      service.listRange('user-1', {
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+      })
+    ).rejects.toBeInstanceOf(AttendanceUpstreamError);
   });
 });

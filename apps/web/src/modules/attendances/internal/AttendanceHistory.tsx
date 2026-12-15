@@ -224,13 +224,8 @@ function attendanceCheckInTime(attendance: MagangHubAttendance): string | null {
   return attendance.checkInTime ?? attendance.createdAt;
 }
 
-type DailyLogWithFields = NonNullable<MagangHubAttendance['dailyLog']> & {
-  lessonLearned?: string | null;
-  obstacles?: string | null;
-};
-
 function logbookDetailRows(attendance: MagangHubAttendance) {
-  const log = attendance.dailyLog as DailyLogWithFields | null | undefined;
+  const log = attendance.dailyLog;
   return [
     { label: 'Activity log', value: log?.activity || '—' },
     { label: 'Lesson learned', value: log?.lessonLearned || '—' },
