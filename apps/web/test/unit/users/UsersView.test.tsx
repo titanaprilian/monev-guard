@@ -288,7 +288,8 @@ describe('UsersView', () => {
     await user.type(screen.getByLabelText(/name/i), 'Grace Hopper');
     await user.type(screen.getByLabelText(/email/i), 'grace@example.com');
     await user.type(screen.getByLabelText(/^password$/i), 'supersecret123');
-    await user.selectOptions(screen.getByLabelText(/role/i), 'admin');
+    await user.click(screen.getByRole('combobox', { name: /role/i }));
+    await user.click(await screen.findByRole('option', { name: 'admin' }));
 
     await user.click(screen.getByRole('button', { name: /create user/i }));
 
@@ -552,7 +553,7 @@ describe('UsersView', () => {
 
     expect(nameInput).toHaveValue('Bob Builder');
     expect(emailInput).toHaveValue('bob@example.com');
-    expect(roleSelect).toHaveValue('user');
+    expect(roleSelect).toHaveTextContent('user');
     expect(roleSelect).not.toBeDisabled();
 
     await user.clear(nameInput);
@@ -563,7 +564,8 @@ describe('UsersView', () => {
     await user.type(nameInput, 'Robert Builder');
     await user.clear(emailInput);
     await user.type(emailInput, 'robert@example.com');
-    await user.selectOptions(roleSelect, 'admin');
+    await user.click(roleSelect);
+    await user.click(await screen.findByRole('option', { name: 'admin' }));
     await user.click(screen.getByRole('button', { name: /save changes/i }));
 
     await waitFor(() => {

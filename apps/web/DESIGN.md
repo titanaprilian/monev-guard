@@ -280,11 +280,14 @@ Sheet containers using the `.sheet` and `.sheet-lift` utilities.
 
 ### Inputs & Forms
 
-Stacked vertical form layout using `Input`, `Label`, and `Checkbox` primitives.
+Stacked vertical form layout using `Input`, `Label`, `Checkbox`, `Switch`, `Select`, and `Textarea` primitives.
 
 - **Label:** `text-xs mono text-muted uppercase tracking-wide` placed above the field with `mb-1.5`.
 - **Input:** `h-9 w-full rounded-control border border-c bg-card px-3 py-1 text-sm text-fg`, with `--primary` 2px focus ring.
-- **Checkbox:** `rounded-[4px]` with `accent-[var(--primary)]` and the same focus ring.
+- **Checkbox:** Radix checkbox with `rounded-[4px]`, `--primary` fill when checked, and the same focus ring.
+- **Switch:** Radix switch, pill track with `--primary` fill when checked and the same focus ring.
+- **Select:** Radix select with `h-9 rounded-control border-c bg-card` trigger and a `shadow-dialog` content panel.
+- **Textarea:** `rounded-control border-c bg-card px-3 py-2 text-sm text-fg`, with `--primary` 2px focus ring.
 - **Validation:** Sets `aria-invalid` and `aria-describedby`, rendering an inline `role="alert"` message in `text-xs text-[var(--error)]` directly below the input.
 
 ### Navigation
