@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route } from '@/routes/index';
 
 const mockHealthGet = vi.fn();
+const mockConnectionGet = vi.fn();
 const mockGuardGet = vi.fn();
 const mockTodayGet = vi.fn();
 const mockAttendanceGet = vi.fn();
@@ -31,6 +32,15 @@ vi.mock('@/lib/api', () => ({
   api: {
     health: {
       get: (...args: unknown[]) => mockHealthGet(...args),
+    },
+    siapkerja: {
+      connection: {
+        get: (...args: unknown[]) => mockConnectionGet(...args),
+        post: vi.fn(),
+        put: vi.fn(),
+      },
+      verify: { post: vi.fn() },
+      delete: vi.fn(),
     },
     guard: { get: (...args: unknown[]) => mockGuardGet(...args) },
     attendances: {
@@ -64,6 +74,11 @@ vi.mock('@/modules/auth', () => ({
 describe('Index route component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
+    mockConnectionGet.mockResolvedValue({
+      data: { data: { connected: true } },
+      error: null,
+    });
     mockHealthGet.mockResolvedValue({
       data: { status: 'ok', db: true },
       error: null,
@@ -104,7 +119,10 @@ describe('Index route component', () => {
     renderWithProviders(<IndexComponent />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Attendance Timecard' })
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Attendance Timecard',
+      })
     ).toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { name: /Tonight · Auto-Absen/ })

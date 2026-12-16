@@ -12,6 +12,7 @@ import { useSiapkerjaConnection } from './useSiapkerjaConnection';
 
 export interface SiapkerjaConnectCardProps {
   isAuthenticated: boolean;
+  onConnected?: () => void;
 }
 
 function formatVerifiedAt(value: Date | string): string {
@@ -30,6 +31,7 @@ function formatVerifiedAt(value: Date | string): string {
 
 export function SiapkerjaConnectCard({
   isAuthenticated,
+  onConnected,
 }: SiapkerjaConnectCardProps) {
   const {
     state,
@@ -57,6 +59,7 @@ export function SiapkerjaConnectCard({
     const connected = await connect({ username, password });
     if (connected) {
       setPassword('');
+      onConnected?.();
     }
   };
 
