@@ -1,13 +1,21 @@
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, screen, waitFor } from '../../utils';
-import { FirstRunOnboarding } from '@/modules/onboarding';
+import {
+  FirstRunOnboarding,
+  useIsFirstRunOnboardingActive,
+} from '@/modules/onboarding';
+import { DashboardView } from '@/modules/dashboard';
 
 const SKIP_KEY = 'monevguard:onboarding-skipped';
 
 const mocks = vi.hoisted(() => ({
   connectionGet: vi.fn(),
   connectionPost: vi.fn(),
+  guardGet: vi.fn(),
+  logGet: vi.fn(),
+  attendanceGet: vi.fn(),
+  attendanceTodayGet: vi.fn(),
   toastSuccess: vi.fn(),
   auth: {
     user: {
@@ -24,6 +32,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api', () => ({
   api: {
+    guard: {
+      get: (...args: unknown[]) => mocks.guardGet(...args),
+      put: vi.fn(),
+    },
+    attendances: {
+      get: (...args: unknown[]) => mocks.attendanceGet(...args),
+      today: { get: (...args: unknown[]) => mocks.attendanceTodayGet(...args) },
+    },
+    'log-rotations': { get: (...args: unknown[]) => mocks.logGet(...args) },
     siapkerja: {
       connection: {
         get: (...args: unknown[]) => mocks.connectionGet(...args),
@@ -79,9 +96,22 @@ function renderGate() {
   );
 }
 
+function PhaseProbe() {
+  const active = useIsFirstRunOnboardingActive();
+  return <div>{active ? 'Phase 1 active' : 'Phase 1 inactive'}</div>;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
+  localStorage.clear();
+  mocks.guardGet.mockResolvedValue({ data: { data: null }, error: null });
+  mocks.logGet.mockResolvedValue({ data: { data: [] }, error: null });
+  mocks.attendanceGet.mockResolvedValue({ data: { data: [] }, error: null });
+  mocks.attendanceTodayGet.mockResolvedValue({
+    data: { data: [] },
+    error: null,
+  });
   dashboardMounts = 0;
   mocks.auth.user = {
     id: 'user-1',
@@ -237,5 +267,62 @@ describe('FirstRunOnboarding', () => {
     await user.click(screen.getByRole('button', { name: /skip for now/i }));
 
     expect(await screen.findByText('Dashboard overview')).toBeVisible();
+  });
+
+  it('defaults to inactive without a provider', () => {
+    renderWithProviders(<PhaseProbe />);
+
+    expect(screen.getByText('Phase 1 inactive')).toBeVisible();
+  });
+
+  it('reports inactive to children rendered normally for a connected user', async () => {
+    mocks.connectionGet.mockResolvedValue({
+      data: { data: CONNECTED },
+      error: null,
+    });
+
+    renderWithProviders(
+      <FirstRunOnboarding>
+        <PhaseProbe />
+      </FirstRunOnboarding>
+    );
+
+    expect(await screen.findByText('Phase 1 inactive')).toBeVisible();
+  });
+
+  it('reports inactive after skip and does not mount gated children while active', async () => {
+    const { user } = renderWithProviders(
+      <FirstRunOnboarding>
+        <PhaseProbe />
+      </FirstRunOnboarding>
+    );
+
+    expect(
+      await screen.findByRole('button', { name: /skip for now/i })
+    ).toBeVisible();
+    expect(screen.queryByText('Phase 1 inactive')).not.toBeInTheDocument();
+    expect(screen.queryByText('Phase 1 active')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /skip for now/i }));
+
+    expect(await screen.findByText('Phase 1 inactive')).toBeVisible();
+  });
+
+  it('gates the composed dashboard while Phase 1 is active with no How it works button', async () => {
+    renderWithProviders(
+      <FirstRunOnboarding>
+        <DashboardView />
+      </FirstRunOnboarding>
+    );
+
+    expect(
+      await screen.findByRole('button', { name: /skip for now/i })
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: /attendance timecard/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /how it works/i })
+    ).not.toBeInTheDocument();
   });
 });

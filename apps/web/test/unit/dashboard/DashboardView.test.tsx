@@ -152,6 +152,15 @@ let monthRecords: MagangHubAttendance[] = [];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
+  mocks.auth.user = {
+    id: 'user-1',
+    email: 'user@example.com',
+    name: 'Regular User',
+    role: 'user',
+  };
+  mocks.auth.isAuthenticated = true;
+  mocks.auth.isRegularUser = true;
   const today = jakartaToday();
   const day = (prefix: string) => `${today.slice(0, 8)}${prefix}`;
   monthRecords = [
@@ -435,5 +444,238 @@ describe('DashboardView (attendance timecard)', () => {
     expect(
       screen.queryByRole('link', { name: /fill the report today/i })
     ).not.toBeInTheDocument();
+  });
+});
+
+const READINESS_DISMISSED_KEY = 'monevguard:setup-readiness-dismissed';
+
+const INCOMPLETE_GUARD = {
+  ...GUARD_CONFIG,
+  autoAbsen: false,
+  location: null,
+  latitude: null,
+  longitude: null,
+  siapkerjaConnected: false,
+};
+
+async function renderChecklist() {
+  renderWithProviders(<DashboardView />);
+  return screen.findByRole('region', { name: /live setup readiness/i });
+}
+
+function stepItem(checklist: HTMLElement, title: RegExp): HTMLElement {
+  const item = within(checklist).getByText(title).closest('li');
+  expect(item).not.toBeNull();
+  return item as HTMLElement;
+}
+
+describe('Setup readiness checklist and How it works dialog', () => {
+  it('shows 0/3 with all steps pending and links for incomplete steps', async () => {
+    mocks.guardGet.mockResolvedValue(response(INCOMPLETE_GUARD));
+    mocks.logGet.mockResolvedValue(response([]));
+
+    const checklist = await renderChecklist();
+
+    expect(within(checklist).getByText('0/3')).toBeVisible();
+    for (const title of [
+      /connect siapkerja/i,
+      /stock your logbook queue/i,
+      /configure location & arm auto-absen/i,
+    ]) {
+      expect(stepItem(checklist, title)).toHaveTextContent(/pending/i);
+      expect(stepItem(checklist, title)).not.toHaveTextContent(/complete/i);
+    }
+    expect(
+      within(stepItem(checklist, /connect siapkerja/i)).getByRole('link', {
+        name: /account settings/i,
+      })
+    ).toHaveAttribute('href', '/profile');
+    expect(
+      within(stepItem(checklist, /stock your logbook queue/i)).getByRole(
+        'link',
+        { name: /log rotation/i }
+      )
+    ).toHaveAttribute('href', '/log-rotations');
+    expect(
+      within(
+        stepItem(checklist, /configure location & arm auto-absen/i)
+      ).getByRole('link', { name: /auto-absen guard/i })
+    ).toHaveAttribute('href', '/guard');
+  });
+
+  it('shows 1/3 when only SiapKerja is connected', async () => {
+    mocks.guardGet.mockResolvedValue(
+      response({ ...INCOMPLETE_GUARD, siapkerjaConnected: true })
+    );
+    mocks.logGet.mockResolvedValue(response([]));
+
+    const checklist = await renderChecklist();
+
+    expect(within(checklist).getByText('1/3')).toBeVisible();
+    expect(stepItem(checklist, /connect siapkerja/i)).toHaveTextContent(
+      /complete/i
+    );
+    expect(
+      within(stepItem(checklist, /connect siapkerja/i)).queryByRole('link')
+    ).not.toBeInTheDocument();
+    expect(stepItem(checklist, /stock your logbook queue/i)).toHaveTextContent(
+      /pending/i
+    );
+    expect(
+      stepItem(checklist, /configure location & arm auto-absen/i)
+    ).toHaveTextContent(/pending/i);
+  });
+
+  it('shows 2/3 when SiapKerja is connected and the queue is stocked', async () => {
+    mocks.guardGet.mockResolvedValue(
+      response({ ...INCOMPLETE_GUARD, siapkerjaConnected: true })
+    );
+    mocks.logGet.mockResolvedValue(response(QUEUE_ENTRIES));
+
+    const checklist = await renderChecklist();
+
+    expect(within(checklist).getByText('2/3')).toBeVisible();
+    expect(stepItem(checklist, /connect siapkerja/i)).toHaveTextContent(
+      /complete/i
+    );
+    expect(stepItem(checklist, /stock your logbook queue/i)).toHaveTextContent(
+      /complete/i
+    );
+    expect(
+      stepItem(checklist, /configure location & arm auto-absen/i)
+    ).toHaveTextContent(/pending/i);
+  });
+
+  it('hides the checklist at 3/3 with the all-complete fixture', async () => {
+    renderWithProviders(<DashboardView />);
+
+    const tonight = await screen.findByRole('region', { name: /tonight/i });
+    expect(await within(tonight).findByText('Armed')).toBeVisible();
+    expect(
+      screen.queryByRole('region', { name: /live setup readiness/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('3/3')).not.toBeInTheDocument();
+  });
+
+  it('marks step 3 complete independently of SiapKerja and queue progress', async () => {
+    mocks.guardGet.mockResolvedValue(
+      response({ ...GUARD_CONFIG, siapkerjaConnected: false })
+    );
+    mocks.logGet.mockResolvedValue(response([]));
+
+    const checklist = await renderChecklist();
+
+    expect(within(checklist).getByText('1/3')).toBeVisible();
+    expect(stepItem(checklist, /connect siapkerja/i)).toHaveTextContent(
+      /pending/i
+    );
+    expect(stepItem(checklist, /stock your logbook queue/i)).toHaveTextContent(
+      /pending/i
+    );
+    expect(
+      stepItem(checklist, /configure location & arm auto-absen/i)
+    ).toHaveTextContent(/complete/i);
+  });
+
+  it.each([
+    {
+      label: 'latitude is null',
+      config: { ...GUARD_CONFIG, latitude: null },
+    },
+    {
+      label: 'longitude is null',
+      config: { ...GUARD_CONFIG, longitude: null },
+    },
+    {
+      label: 'location is null',
+      config: { ...GUARD_CONFIG, location: null },
+    },
+  ])(
+    'keeps step 3 pending when $label despite Auto-Absen being on',
+    async ({ config }) => {
+      mocks.guardGet.mockResolvedValue(response(config));
+      mocks.logGet.mockResolvedValue(response(QUEUE_ENTRIES));
+
+      const checklist = await renderChecklist();
+
+      expect(within(checklist).getByText('2/3')).toBeVisible();
+      expect(
+        stepItem(checklist, /configure location & arm auto-absen/i)
+      ).toHaveTextContent(/pending/i);
+    }
+  );
+
+  it('dismisses the checklist, persists dismissal, and stays hidden after remount', async () => {
+    mocks.guardGet.mockResolvedValue(response(INCOMPLETE_GUARD));
+    mocks.logGet.mockResolvedValue(response([]));
+    const first = renderWithProviders(<DashboardView />);
+    const checklist = await screen.findByRole('region', {
+      name: /live setup readiness/i,
+    });
+
+    await first.user.click(
+      within(checklist).getByRole('button', { name: /dismiss/i })
+    );
+
+    expect(
+      screen.queryByRole('region', { name: /live setup readiness/i })
+    ).not.toBeInTheDocument();
+    expect(localStorage.getItem(READINESS_DISMISSED_KEY)).toBe('true');
+
+    first.unmount();
+    renderWithProviders(<DashboardView />);
+    const tonight = await screen.findByRole('region', { name: /tonight/i });
+    expect(await within(tonight).findByText('Paused')).toBeVisible();
+    expect(
+      screen.queryByRole('region', { name: /live setup readiness/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows neither checklist nor How it works button to an admin', async () => {
+    mocks.auth.user = {
+      id: 'admin-1',
+      email: 'admin@example.com',
+      name: 'Admin',
+      role: 'admin',
+    };
+    mocks.auth.isRegularUser = false;
+    mocks.guardGet.mockResolvedValue(response(INCOMPLETE_GUARD));
+    mocks.logGet.mockResolvedValue(response([]));
+
+    renderWithProviders(<DashboardView />);
+
+    expect(
+      await screen.findByRole('heading', { name: /attendance timecard/i })
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('region', { name: /live setup readiness/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /how it works/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens the How it works dialog with the shared 3-step explainer', async () => {
+    const { user } = renderWithProviders(<DashboardView />);
+
+    const trigger = await screen.findByRole('button', {
+      name: /how it works/i,
+    });
+    expect(trigger).toBeVisible();
+    await user.click(trigger);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('heading', { name: /how it works/i })
+    ).toBeVisible();
+    expect(within(dialog).getByText(/17:00–23:00 WIB/)).toBeVisible();
+    expect(within(dialog).getByText(/≥100 characters/)).toBeVisible();
+    expect(within(dialog).getByText(/encrypted/i)).toBeVisible();
+    expect(within(dialog).getByText(/SSO/)).toBeVisible();
+
+    await user.click(within(dialog).getByRole('button', { name: /close/i }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
   });
 });
