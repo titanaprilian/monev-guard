@@ -3,7 +3,22 @@ import { toast } from 'sonner';
 import { useAuth } from '@/modules/auth';
 import { useSiapkerjaConnection } from '@/modules/siapkerja';
 import { OnboardingCanvas } from './OnboardingCanvas';
+import { FirstRunPhaseContext } from './first-run-phase';
 import { hasSkippedOnboarding, markOnboardingSkipped } from './skip-storage';
+
+function FirstRunPhaseProvider({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <FirstRunPhaseContext.Provider value={active}>
+      {children}
+    </FirstRunPhaseContext.Provider>
+  );
+}
 
 export interface FirstRunOnboardingProps {
   children: ReactNode;
@@ -34,12 +49,13 @@ export function FirstRunOnboarding({ children }: FirstRunOnboardingProps) {
     }
   }, []);
 
-  if (!shouldGate || skipped || connectedViaCanvas) {
-    return <>{children}</>;
-  }
+  const isReadyConnected =
+    state.status === 'ready' && state.connection.connected;
 
-  if (state.status === 'ready' && state.connection.connected) {
-    return <>{children}</>;
+  if (!shouldGate || skipped || connectedViaCanvas || isReadyConnected) {
+    return (
+      <FirstRunPhaseProvider active={false}>{children}</FirstRunPhaseProvider>
+    );
   }
 
   if (state.status === 'loading') {
