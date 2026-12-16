@@ -16,8 +16,7 @@ export function FirstRunOnboarding({ children }: FirstRunOnboardingProps) {
   const toastedRef = useRef(false);
 
   const shouldGate = isAuthenticated && isRegularUser;
-  const shouldCheckConnection =
-    shouldGate && !skipped && !connectedViaCanvas;
+  const shouldCheckConnection = shouldGate && !skipped && !connectedViaCanvas;
   const { state } = useSiapkerjaConnection(shouldCheckConnection);
 
   const handleSkip = useCallback(() => {

@@ -114,9 +114,7 @@ describe('FirstRunOnboarding', () => {
       await screen.findByLabelText(/siapkerja username or email/i)
     ).toBeVisible();
     expect(screen.getByLabelText(/siapkerja password/i)).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: /skip for now/i })
-    ).toBeVisible();
+    expect(screen.getByRole('button', { name: /skip for now/i })).toBeVisible();
     expect(screen.queryByText('Dashboard overview')).not.toBeInTheDocument();
     expect(dashboardMounts).toBe(0);
   });
@@ -130,7 +128,9 @@ describe('FirstRunOnboarding', () => {
     renderGate();
 
     expect(await screen.findByText('Dashboard overview')).toBeVisible();
-    expect(screen.queryByText(/≥100 characters per field/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/≥100 characters per field/)
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /skip for now/i })
     ).not.toBeInTheDocument();
@@ -184,7 +184,9 @@ describe('FirstRunOnboarding', () => {
     expect(
       screen.queryByRole('button', { name: /skip for now/i })
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/≥100 characters per field/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/≥100 characters per field/)
+    ).not.toBeInTheDocument();
   });
 
   it('transitions to a freshly mounted dashboard with a confirmation toast on connect', async () => {

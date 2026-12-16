@@ -90,8 +90,8 @@ export function OnboardingCanvas({
               Skip for now
             </Button>
             <p className="text-xs text-muted">
-              Explore the app now. You can connect SiapKerja later from
-              Account Settings, even if Kemnaker SSO is unavailable today.
+              Explore the app now. You can connect SiapKerja later from Account
+              Settings, even if Kemnaker SSO is unavailable today.
             </p>
           </div>
         </div>

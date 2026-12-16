@@ -34,6 +34,23 @@ export function useE2eUser(
   return user;
 }
 
+export async function dismissOnboardingIfPresent(page: Page): Promise<void> {
+  const skip = page.getByRole('button', { name: 'Skip for now' });
+  const heading = page.getByRole('heading', { name: 'Attendance Timecard' });
+  await expect
+    .poll(
+      async () => {
+        if (await skip.isVisible()) {
+          await skip.click();
+          return true;
+        }
+        return heading.isVisible();
+      },
+      { timeout: 15000 }
+    )
+    .toBe(true);
+}
+
 export async function loginThroughUi(
   page: Page,
   user: Pick<E2eUser, 'email' | 'password'>
@@ -43,6 +60,7 @@ export async function loginThroughUi(
   await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL('/');
+  await dismissOnboardingIfPresent(page);
   await expect(
     page.getByRole('heading', { name: 'Attendance Timecard' })
   ).toBeVisible();

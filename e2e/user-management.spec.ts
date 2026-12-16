@@ -5,6 +5,7 @@ import {
   getE2eDatabaseUrl,
   updateE2eUserRole,
 } from './db';
+import { dismissOnboardingIfPresent } from './helper';
 
 interface SeededAccount {
   id: string;
@@ -38,6 +39,7 @@ async function loginThroughUi(page: Page, email: string, password: string) {
 
 async function expectDashboard(page: Page) {
   await expect(page).toHaveURL('/');
+  await dismissOnboardingIfPresent(page);
   await expect(
     page.getByRole('heading', { name: 'Attendance Timecard' })
   ).toBeVisible();
