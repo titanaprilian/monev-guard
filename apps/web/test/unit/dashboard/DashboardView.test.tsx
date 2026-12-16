@@ -362,9 +362,7 @@ describe('DashboardView (attendance timecard)', () => {
     mocks.guardGet.mockResolvedValue(
       response({ ...GUARD_CONFIG, siapkerjaConnected: false })
     );
-    mocks.attendanceGet.mockRejectedValue(
-      new Error('SIAPKERJA_NOT_CONNECTED')
-    );
+    mocks.attendanceGet.mockRejectedValue(new Error('SIAPKERJA_NOT_CONNECTED'));
 
     renderWithProviders(<DashboardView />);
 

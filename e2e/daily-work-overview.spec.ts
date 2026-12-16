@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginThroughUi, useE2eUser } from './helper';
+import { loginThroughUi, mockConnectedGuardRoute, useE2eUser } from './helper';
 
 test.describe('Daily-work Overview and navigation hygiene', () => {
   const e2eUser = useE2eUser('daily-work-overview');
@@ -8,6 +8,7 @@ test.describe('Daily-work Overview and navigation hygiene', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    await mockConnectedGuardRoute(page);
     await loginThroughUi(page, e2eUser);
 
     const main = page.getByRole('main');

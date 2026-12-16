@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { loginThroughUi, mockJsonRoute, useE2eUser } from './helper';
+import {
+  loginThroughUi,
+  mockConnectedGuardRoute,
+  mockJsonRoute,
+  useE2eUser,
+} from './helper';
 import type { MagangHubAttendance } from '../packages/contracts/src/index';
 
 function jakartaToday(): string {
@@ -60,6 +65,7 @@ test.describe('Attendance calendar on Overview', () => {
         });
       }
     );
+    await mockConnectedGuardRoute(page);
     await loginThroughUi(page, user);
     await rangeRequested;
 
@@ -93,6 +99,7 @@ test.describe('Attendance calendar on Overview', () => {
       'GET',
       [attendance]
     );
+    await mockConnectedGuardRoute(page);
     await loginThroughUi(page, user);
 
     for (const width of [390, 1280]) {

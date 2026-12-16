@@ -13,8 +13,7 @@ export type SourceState<T> =
   | { status: 'ready'; data: T };
 
 export type MonthSourceState =
-  | SourceState<MagangHubAttendance[]>
-  | { status: 'disconnected' };
+  SourceState<MagangHubAttendance[]> | { status: 'disconnected' };
 
 export interface DashboardSummary {
   guard: SourceState<GuardConfig>;
@@ -86,10 +85,7 @@ export function useDashboardSummary() {
     if (request !== requestId.current) return;
     const guardState = toSourceState<GuardConfig>(guard, GUARD_ERROR);
     const queueState = toSourceState<LogRotationEntry[]>(queue, QUEUE_ERROR);
-    if (
-      guardState.status === 'ready' &&
-      !guardState.data.siapkerjaConnected
-    ) {
+    if (guardState.status === 'ready' && !guardState.data.siapkerjaConnected) {
       setSummary({
         guard: guardState,
         queue: queueState,
