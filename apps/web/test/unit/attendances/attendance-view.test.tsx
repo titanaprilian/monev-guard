@@ -11,6 +11,7 @@ import { AttendanceHistory, TodayAttendanceCard } from '@/modules/attendances';
 const mocks = vi.hoisted(() => ({
   todayGet: vi.fn(),
   rangeGet: vi.fn(),
+  guardGet: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -19,6 +20,7 @@ vi.mock('@/lib/api', () => ({
       today: { get: mocks.todayGet },
       get: mocks.rangeGet,
     },
+    guard: { get: mocks.guardGet },
   },
 }));
 
@@ -79,6 +81,18 @@ function response<T>(data: T) {
   return { data: { data }, error: null };
 }
 
+const GUARD_CONFIG = {
+  autoAbsen: true,
+  clockInTime: '17:00',
+  offDays: ['saturday', 'sunday'],
+  skipNationalHolidays: true,
+  location: 'Office Jakarta',
+  latitude: -6.2,
+  longitude: 106.8,
+  siapkerjaConnected: true,
+  locationFromProfile: false,
+};
+
 function detailPanel() {
   return screen.getByRole('region', { name: /selected day details/i });
 }
@@ -94,6 +108,7 @@ beforeEach(() => {
     } satisfies TodayAttendanceStatus)
   );
   mocks.rangeGet.mockResolvedValue(response([]));
+  mocks.guardGet.mockResolvedValue(response(GUARD_CONFIG));
 });
 
 describe('today attendance', () => {
@@ -541,5 +556,46 @@ describe('attendance history', () => {
     expect(
       screen.queryByRole('button', { name: 'Today' })
     ).not.toBeInTheDocument();
+  });
+
+  it('shows a calm disconnected empty state without calling the range endpoint when the guard reports no SiapKerja connection', async () => {
+    mocks.guardGet.mockResolvedValue(
+      response({ ...GUARD_CONFIG, siapkerjaConnected: false })
+    );
+    mocks.rangeGet.mockRejectedValue(new Error('SIAPKERJA_NOT_CONNECTED'));
+
+    renderWithProviders(<AttendanceHistory />);
+
+    expect(
+      await screen.findByText(/connect your siapkerja account/i)
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', {
+        name: /connect siapkerja in account settings/i,
+      })
+    ).toHaveAttribute('href', '/profile');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Retry' })
+    ).not.toBeInTheDocument();
+    expect(mocks.rangeGet).not.toHaveBeenCalled();
+  });
+
+  it('skips the range endpoint while disconnected via prop and fetches once connected', async () => {
+    const { rerender } = renderWithProviders(
+      <AttendanceHistory siapkerjaConnected={false} />
+    );
+
+    expect(
+      await screen.findByText(/connect your siapkerja account/i)
+    ).toBeVisible();
+    expect(mocks.rangeGet).not.toHaveBeenCalled();
+
+    rerender(<AttendanceHistory siapkerjaConnected={true} />);
+
+    expect(
+      await screen.findByText('No attendance records for this month.')
+    ).toBeVisible();
+    expect(mocks.rangeGet).toHaveBeenCalledTimes(1);
   });
 });

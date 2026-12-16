@@ -12,10 +12,13 @@ export type SourceState<T> =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: T };
 
+export type MonthSourceState =
+  SourceState<MagangHubAttendance[]> | { status: 'disconnected' };
+
 export interface DashboardSummary {
   guard: SourceState<GuardConfig>;
   queue: SourceState<LogRotationEntry[]>;
-  month: SourceState<MagangHubAttendance[]>;
+  month: MonthSourceState;
 }
 
 const GUARD_ERROR = 'Failed to load guard settings.';
@@ -75,15 +78,28 @@ export function useDashboardSummary() {
       month: { status: 'loading' },
     });
     const range = currentMonthRange();
-    const [guard, queue, month] = await Promise.allSettled([
+    const [guard, queue] = await Promise.allSettled([
       api.guard.get(),
       api['log-rotations'].get(),
+    ]);
+    if (request !== requestId.current) return;
+    const guardState = toSourceState<GuardConfig>(guard, GUARD_ERROR);
+    const queueState = toSourceState<LogRotationEntry[]>(queue, QUEUE_ERROR);
+    if (guardState.status === 'ready' && !guardState.data.siapkerjaConnected) {
+      setSummary({
+        guard: guardState,
+        queue: queueState,
+        month: { status: 'disconnected' },
+      });
+      return;
+    }
+    const [month] = await Promise.allSettled([
       api.attendances.get({ $query: range }),
     ]);
     if (request !== requestId.current) return;
     setSummary({
-      guard: toSourceState<GuardConfig>(guard, GUARD_ERROR),
-      queue: toSourceState<LogRotationEntry[]>(queue, QUEUE_ERROR),
+      guard: guardState,
+      queue: queueState,
       month: toSourceState<MagangHubAttendance[]>(month, MONTH_ERROR),
     });
   }, []);

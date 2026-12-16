@@ -19,11 +19,15 @@ function jakartaTodayLabel(): string {
 
 function UserOverview() {
   const { summary, refresh } = useDashboardSummary();
+  const siapkerjaConnected =
+    summary.guard.status === 'ready'
+      ? summary.guard.data.siapkerjaConnected
+      : undefined;
   return (
     <div className="space-y-4">
       <SummarySheets summary={summary} onRetry={() => void refresh()} />
       <GuardOverview />
-      <AttendanceHistory />
+      <AttendanceHistory siapkerjaConnected={siapkerjaConnected} />
     </div>
   );
 }

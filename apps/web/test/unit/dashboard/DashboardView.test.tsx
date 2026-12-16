@@ -358,6 +358,67 @@ describe('DashboardView (attendance timecard)', () => {
     );
   });
 
+  it('shows calm disconnected empty states and never calls the attendance endpoint when SiapKerja is disconnected', async () => {
+    mocks.guardGet.mockResolvedValue(
+      response({ ...GUARD_CONFIG, siapkerjaConnected: false })
+    );
+    mocks.attendanceGet.mockRejectedValue(new Error('SIAPKERJA_NOT_CONNECTED'));
+
+    renderWithProviders(<DashboardView />);
+
+    const monthly = await screen.findByRole('region', {
+      name: /this month/i,
+    });
+    expect(
+      await within(monthly).findByText(/connect your siapkerja account/i)
+    ).toBeVisible();
+    expect(
+      within(monthly).getByRole('link', {
+        name: /connect siapkerja in account settings/i,
+      })
+    ).toHaveAttribute('href', '/profile');
+    expect(within(monthly).queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      within(monthly).queryByRole('button', { name: 'Retry' })
+    ).not.toBeInTheDocument();
+
+    const history = screen
+      .getByRole('heading', { name: /attendance history/i })
+      .closest('section');
+    expect(history).not.toBeNull();
+    expect(
+      within(history!).getByText(/connect your siapkerja account/i)
+    ).toBeVisible();
+    expect(
+      within(history!).getByRole('link', {
+        name: /connect siapkerja in account settings/i,
+      })
+    ).toHaveAttribute('href', '/profile');
+    expect(within(history!).queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      within(history!).queryByRole('button', { name: 'Retry' })
+    ).not.toBeInTheDocument();
+
+    expect(mocks.attendanceGet).not.toHaveBeenCalled();
+  });
+
+  it('fetches and renders attendance normally when SiapKerja is connected', async () => {
+    renderWithProviders(<DashboardView />);
+
+    const monthly = await screen.findByRole('region', {
+      name: /this month/i,
+    });
+    expect(await within(monthly).findByText(/2 present/)).toBeVisible();
+    expect(mocks.attendanceGet).toHaveBeenCalled();
+    const history = screen
+      .getByRole('heading', { name: /attendance history/i })
+      .closest('section')!;
+    expect(
+      (await within(history).findAllByRole('button', { name: /present/i }))
+        .length
+    ).toBeGreaterThan(0);
+  });
+
   it('does not expose diagnostics, system settings, or manual report actions', async () => {
     renderWithProviders(<DashboardView />);
 

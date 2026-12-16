@@ -34,6 +34,20 @@ export function useE2eUser(
   return user;
 }
 
+export async function mockConnectedGuardRoute(page: Page): Promise<void> {
+  await mockJsonRoute(page, (url) => url.pathname === '/guard', 'GET', {
+    autoAbsen: true,
+    siapkerjaConnected: true,
+    clockInTime: '17:00',
+    offDays: ['saturday', 'sunday'],
+    skipNationalHolidays: true,
+    location: 'Office Jakarta',
+    locationFromProfile: false,
+    latitude: -6.2,
+    longitude: 106.8,
+  });
+}
+
 export async function dismissOnboardingIfPresent(page: Page): Promise<void> {
   const skip = page.getByRole('button', { name: 'Skip for now' });
   const heading = page.getByRole('heading', { name: 'Attendance Timecard' });

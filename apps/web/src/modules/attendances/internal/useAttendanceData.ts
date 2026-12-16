@@ -82,7 +82,11 @@ export function useTodayAttendance() {
   return { state, refresh };
 }
 
-export function useAttendanceRange(startDate: string, endDate: string) {
+export function useAttendanceRange(
+  startDate: string,
+  endDate: string,
+  enabled = true
+) {
   const range = { startDate, endDate };
   const [result, setResult] = useState<AttendanceRangeSnapshot>(() => ({
     range,
@@ -95,6 +99,7 @@ export function useAttendanceRange(startDate: string, endDate: string) {
       : { status: 'loading' };
 
   const refresh = useCallback(async () => {
+    if (!enabled) return;
     const request = ++requestId.current;
     setResult({
       range: { startDate, endDate },
@@ -108,7 +113,7 @@ export function useAttendanceRange(startDate: string, endDate: string) {
       errorMessage: RANGE_ERROR,
       load: () => api.attendances.get({ $query: { startDate, endDate } }),
     });
-  }, [endDate, startDate]);
+  }, [enabled, endDate, startDate]);
 
   useEffect(() => {
     void refresh();
