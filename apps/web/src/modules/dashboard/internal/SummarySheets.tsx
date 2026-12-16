@@ -193,6 +193,20 @@ export function SummarySheets({
           {summary.month.status === 'loading' && (
             <SummaryLoading label="Loading this month’s record…" />
           )}
+          {summary.month.status === 'disconnected' && (
+            <div className="space-y-2">
+              <p className="text-sm text-muted">
+                Connect your SiapKerja account to load this month’s attendance
+                records.
+              </p>
+              <Link
+                to="/profile"
+                className="inline-block text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4"
+              >
+                Connect SiapKerja in Account Settings
+              </Link>
+            </div>
+          )}
           {summary.month.status === 'error' && (
             <SummaryError message={summary.month.message} onRetry={onRetry} />
           )}

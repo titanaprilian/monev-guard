@@ -6,6 +6,7 @@ import type {
   TodayAttendanceStatus,
 } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
+import { useGuardConfig } from '@/modules/guard';
 import { useAttendanceRange, useTodayAttendance } from './useAttendanceData';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -472,13 +473,31 @@ function DayDetailPanel({
   );
 }
 
-export function AttendanceHistory() {
+export function AttendanceHistory({
+  siapkerjaConnected,
+}: {
+  siapkerjaConnected?: boolean;
+} = {}) {
+  const { state: guardState } = useGuardConfig();
+  const lookupConnected =
+    guardState.status === 'ready'
+      ? guardState.config.siapkerjaConnected
+      : undefined;
+  const disconnected =
+    siapkerjaConnected === false ||
+    (siapkerjaConnected === undefined && lookupConnected === false);
+  const effectiveConnected =
+    siapkerjaConnected ?? lookupConnected ?? guardState.status === 'error';
   const [month, setMonth] = useState(() => monthFromDate(currentJakartaDate()));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const today = currentJakartaDate();
   const currentMonth = monthFromDate(today);
   const { startDate, endDate } = monthRange(month);
-  const { state, refresh } = useAttendanceRange(startDate, endDate);
+  const { state, refresh } = useAttendanceRange(
+    startDate,
+    endDate,
+    effectiveConnected
+  );
   const recordsByDate = useMemo(() => {
     if (state.status !== 'ready') return new Map<string, MagangHubAttendance>();
     return new Map<string, MagangHubAttendance>(
@@ -500,6 +519,33 @@ export function AttendanceHistory() {
   const openDay = (date: string) => {
     setSelectedDate(date);
   };
+
+  if (disconnected) {
+    return (
+      <section aria-labelledby="attendance-history-heading" className="sheet">
+        <div className="px-4 py-3 border-b border-c">
+          <h2
+            id="attendance-history-heading"
+            className="text-sm font-medium text-fg"
+          >
+            Attendance history
+          </h2>
+          <p className="text-xs text-muted">Read-only records from Monev.</p>
+        </div>
+        <div className="space-y-3 p-4">
+          <p className="text-sm text-muted">
+            Connect your SiapKerja account to load attendance records.
+          </p>
+          <Link
+            to="/profile"
+            className="inline-block text-xs font-medium text-[var(--primary)] hover:underline underline-offset-4"
+          >
+            Connect SiapKerja in Account Settings
+          </Link>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="attendance-history-heading" className="sheet">
