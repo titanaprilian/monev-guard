@@ -372,7 +372,7 @@ export function GuardNotificationsCard() {
           </div>
         )}
 
-        {config && draft && (
+        {config && (
           <>
             <TelegramConnectionPanel
               config={config}
@@ -387,97 +387,101 @@ export function GuardNotificationsCard() {
               onDisconnect={() => void handleDisconnect()}
             />
 
-            <form
-              onSubmit={(event) => void handleSubmit(event)}
-              className="space-y-4 pt-1 border-t border-c"
-            >
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <Label htmlFor="notif-remind-before-guard">
-                      Remind before Guard
-                    </Label>
-                    <p className="text-xs text-muted">
-                      Send reminders before your scheduled Auto-Absen run.
-                    </p>
+            {draft && (
+              <form
+                onSubmit={(event) => void handleSubmit(event)}
+                className="space-y-4 pt-1 border-t border-c"
+              >
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <Label htmlFor="notif-remind-before-guard">
+                        Remind before Guard
+                      </Label>
+                      <p className="text-xs text-muted">
+                        Send reminders before your scheduled Auto-Absen run.
+                      </p>
+                    </div>
+                    <Switch
+                      id="notif-remind-before-guard"
+                      checked={draft.remindBeforeGuard}
+                      disabled={isBusy}
+                      onCheckedChange={(checked) =>
+                        patchDraft({ remindBeforeGuard: checked })
+                      }
+                    />
                   </div>
-                  <Switch
-                    id="notif-remind-before-guard"
-                    checked={draft.remindBeforeGuard}
-                    disabled={isBusy}
-                    onCheckedChange={(checked) =>
-                      patchDraft({ remindBeforeGuard: checked })
-                    }
-                  />
+
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <Label htmlFor="notif-auto-absen-outcome">
+                        Notify Auto-Absen outcome
+                      </Label>
+                      <p className="text-xs text-muted">
+                        Send a summary after Auto-Absen succeeds or fails.
+                      </p>
+                    </div>
+                    <Switch
+                      id="notif-auto-absen-outcome"
+                      checked={draft.notifyAutoAbsenOutcome}
+                      disabled={isBusy}
+                      onCheckedChange={(checked) =>
+                        patchDraft({ notifyAutoAbsenOutcome: checked })
+                      }
+                    />
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <Label htmlFor="notif-auto-absen-outcome">
-                      Notify Auto-Absen outcome
-                    </Label>
-                    <p className="text-xs text-muted">
-                      Send a summary after Auto-Absen succeeds or fails.
-                    </p>
-                  </div>
-                  <Switch
-                    id="notif-auto-absen-outcome"
-                    checked={draft.notifyAutoAbsenOutcome}
-                    disabled={isBusy}
-                    onCheckedChange={(checked) =>
-                      patchDraft({ notifyAutoAbsenOutcome: checked })
-                    }
-                  />
-                </div>
-              </div>
+                <PresetGroup
+                  legend="Reminder lead time"
+                  values={NOTIFICATION_LEAD_MINUTE_PRESETS}
+                  selected={draft.leadMinutes}
+                  disabled={isBusy}
+                  formatLabel={formatLeadPreset}
+                  onSelect={(leadMinutes) => patchDraft({ leadMinutes })}
+                />
 
-              <PresetGroup
-                legend="Reminder lead time"
-                values={NOTIFICATION_LEAD_MINUTE_PRESETS}
-                selected={draft.leadMinutes}
-                disabled={isBusy}
-                formatLabel={formatLeadPreset}
-                onSelect={(leadMinutes) => patchDraft({ leadMinutes })}
-              />
+                <PresetGroup
+                  legend="Reminder interval"
+                  values={NOTIFICATION_INTERVAL_MINUTE_PRESETS}
+                  selected={draft.intervalMinutes}
+                  disabled={isBusy}
+                  formatLabel={(value) => `${value}m`}
+                  onSelect={(intervalMinutes) =>
+                    patchDraft({ intervalMinutes })
+                  }
+                />
 
-              <PresetGroup
-                legend="Reminder interval"
-                values={NOTIFICATION_INTERVAL_MINUTE_PRESETS}
-                selected={draft.intervalMinutes}
-                disabled={isBusy}
-                formatLabel={(value) => `${value}m`}
-                onSelect={(intervalMinutes) => patchDraft({ intervalMinutes })}
-              />
-
-              {actionError && (
-                <p
-                  role="alert"
-                  className="rounded-control border border-[var(--error)] bg-panel px-3 py-2 shadow-sm text-xs text-[var(--error)]"
-                >
-                  {actionError}
-                </p>
-              )}
-
-              {notice && (
-                <p
-                  role="status"
-                  className="rounded-control border border-[var(--success)] bg-panel px-3 py-2 shadow-sm text-xs text-[var(--success)]"
-                >
-                  {notice}
-                </p>
-              )}
-
-              <div className="border-t border-c pt-3 flex flex-wrap items-center gap-2">
-                <Button type="submit" disabled={isBusy} aria-busy={isSaving}>
-                  {isSaving ? 'Saving...' : 'Save notification settings'}
-                </Button>
-                {isDirty(draft, config) && (
-                  <span className="text-xs rounded-full border border-[var(--warning)] bg-panel px-2 py-0.5 mono tabular-nums text-[var(--warning)]">
-                    Unsaved changes
-                  </span>
+                {actionError && (
+                  <p
+                    role="alert"
+                    className="rounded-control border border-[var(--error)] bg-panel px-3 py-2 shadow-sm text-xs text-[var(--error)]"
+                  >
+                    {actionError}
+                  </p>
                 )}
-              </div>
-            </form>
+
+                {notice && (
+                  <p
+                    role="status"
+                    className="rounded-control border border-[var(--success)] bg-panel px-3 py-2 shadow-sm text-xs text-[var(--success)]"
+                  >
+                    {notice}
+                  </p>
+                )}
+
+                <div className="border-t border-c pt-3 flex flex-wrap items-center gap-2">
+                  <Button type="submit" disabled={isBusy} aria-busy={isSaving}>
+                    {isSaving ? 'Saving...' : 'Save notification settings'}
+                  </Button>
+                  {isDirty(draft, config) && (
+                    <span className="text-xs rounded-full border border-[var(--warning)] bg-panel px-2 py-0.5 mono tabular-nums text-[var(--warning)]">
+                      Unsaved changes
+                    </span>
+                  )}
+                </div>
+              </form>
+            )}
           </>
         )}
       </div>
