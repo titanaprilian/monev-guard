@@ -20,6 +20,23 @@ vi.mock('@/lib/api', () => ({
       get: (...args: unknown[]) => mockGet(...args),
       put: (...args: unknown[]) => mockPut(...args),
     },
+    notifications: {
+      get: () =>
+        Promise.resolve({
+          data: {
+            data: {
+              telegramConfigured: false,
+              telegramConnected: false,
+              telegramChatId: null,
+              remindBeforeGuard: true,
+              notifyAutoAbsenOutcome: true,
+              leadMinutes: 180,
+              intervalMinutes: 30,
+            },
+          },
+          error: null,
+        }),
+    },
   },
 }));
 

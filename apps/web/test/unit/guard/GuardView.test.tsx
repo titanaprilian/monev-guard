@@ -8,12 +8,19 @@ import { resetFakeLeaflet } from '../../utils/fakeLeaflet';
 
 const mockGet = vi.fn();
 const mockPut = vi.fn();
+const mockNotifGet = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
     guard: {
       get: (...args: unknown[]) => mockGet(...args),
       put: (...args: unknown[]) => mockPut(...args),
+    },
+    notifications: {
+      get: (...args: unknown[]) => mockNotifGet(...args),
+      put: vi.fn(),
+      test: { post: vi.fn() },
+      telegram: { link: { post: vi.fn() }, delete: vi.fn() },
     },
   },
 }));
@@ -69,6 +76,20 @@ describe('GuardView', () => {
     resetFakeLeaflet();
     mockGet.mockResolvedValue(envelope(CONFIG));
     mockPut.mockResolvedValue(envelope(CONFIG));
+    mockNotifGet.mockResolvedValue({
+      data: {
+        data: {
+          telegramConfigured: false,
+          telegramConnected: false,
+          telegramChatId: null,
+          remindBeforeGuard: true,
+          notifyAutoAbsenOutcome: true,
+          leadMinutes: 180,
+          intervalMinutes: 30,
+        },
+      },
+      error: null,
+    });
   });
 
   it('renders the saved guard settings form', async () => {

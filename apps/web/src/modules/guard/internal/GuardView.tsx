@@ -22,6 +22,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { GuardCoordinatePicker } from './GuardCoordinatePicker';
 import { GuardNextRunPreview } from './GuardNextRunPreview';
+import { GuardNotificationsCard } from './GuardNotificationsCard';
 import { GuardStatusBadge } from './GuardStatusBadge';
 import {
   computeNextScheduledRun,
@@ -720,6 +721,7 @@ export function GuardView() {
               onReset={handleReset}
               onSubmit={(event) => void handleSubmit(event)}
             />
+            <GuardNotificationsCard />
           </div>
 
           <GuardNextRunPreview
