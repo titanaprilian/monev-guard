@@ -1,5 +1,9 @@
 import type { createApp } from '@/app';
-import type { ClockInService, SiapkerjaService } from '@repo/contracts';
+import type {
+  ClockInService,
+  NotificationsService,
+  SiapkerjaService,
+} from '@repo/contracts';
 import type { AttendanceService } from '../../src/modules/attendances';
 import type { SiapkerjaMonevAccessProvider } from '../../src/modules/siapkerja';
 
@@ -24,6 +28,7 @@ export interface BuildAppOverrides {
   siapkerja?: SiapkerjaService & SiapkerjaMonevAccessProvider;
   attendance?: AttendanceService;
   clockIn?: ClockInService;
+  notifications?: NotificationsService;
 }
 
 /**
@@ -41,6 +46,8 @@ export async function buildApp(
   const { createAttendanceService } = await import('@/modules/attendances');
   const { createClockInService } = await import('@/modules/clock-in');
   const { createGuardService } = await import('@/modules/guard');
+  const { createNotificationsService, createTelegramChannel } =
+    await import('@/modules/notifications');
   const { createSiapkerjaService } = await import('@/modules/siapkerja');
   const { createDbClient } = await import('@repo/db');
 
@@ -61,8 +68,13 @@ export async function buildApp(
   const clockIn =
     overrides.clockIn ??
     createClockInService(db, { guard, magangHub, siapkerja });
+  const notifications =
+    overrides.notifications ??
+    createNotificationsService(db, {
+      channel: createTelegramChannel(),
+    });
 
-  return createApp({ db, auth, siapkerja, attendance, clockIn });
+  return createApp({ db, auth, siapkerja, attendance, clockIn, notifications });
 }
 
 /**

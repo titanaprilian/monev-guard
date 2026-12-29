@@ -1,7 +1,11 @@
 import { Elysia } from 'elysia';
-import type { AuthenticationService, SiapkerjaService } from '@repo/contracts';
+import type {
+  AuthenticationService,
+  ClockInService,
+  NotificationsService,
+  SiapkerjaService,
+} from '@repo/contracts';
 import type { AttendanceService } from './modules/attendances';
-import type { ClockInService } from '@repo/contracts';
 import type { DbClient } from '@repo/db';
 import { cors } from '@elysiajs/cors';
 import { rateLimit } from '@elysiajs/rate-limit';
@@ -12,6 +16,7 @@ import { authRoutes } from './modules/authentication/http';
 import { guardRoutes } from './modules/guard/http';
 import { healthRoutes } from './modules/health/http';
 import { logRotationRoutes } from './modules/log-rotation/http';
+import { notificationsRoutes } from './modules/notifications/http';
 import { siapkerjaRoutes } from './modules/siapkerja/http';
 import { usersRoutes } from './modules/users/http';
 import { InternalServerError } from './lib/errors';
@@ -22,6 +27,7 @@ export interface CreateAppDeps {
   siapkerja: SiapkerjaService;
   attendance: AttendanceService;
   clockIn: ClockInService;
+  notifications: NotificationsService;
 }
 
 function getAllowedOrigin(): string | undefined {
@@ -32,7 +38,7 @@ function getAllowedOrigin(): string | undefined {
 }
 
 export const createApp = (deps: CreateAppDeps) => {
-  const { db, auth, siapkerja, attendance, clockIn } = deps;
+  const { db, auth, siapkerja, attendance, clockIn, notifications } = deps;
   const allowedOrigin = getAllowedOrigin();
 
   return new Elysia({ name: 'app' })
@@ -109,7 +115,8 @@ export const createApp = (deps: CreateAppDeps) => {
     .use(guardRoutes({ db }))
     .use(siapkerjaRoutes({ db, siapkerjaService: siapkerja }))
     .use(attendanceRoutes({ db, attendanceService: attendance }))
-    .use(clockInRoutes({ db, clockInService: clockIn }));
+    .use(clockInRoutes({ db, clockInService: clockIn }))
+    .use(notificationsRoutes({ db, notificationsService: notifications }));
 };
 
 export type App = ReturnType<typeof createApp>;

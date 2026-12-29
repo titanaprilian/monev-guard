@@ -4,6 +4,7 @@ import type { DbClient } from '@repo/db';
 import type {
   AuthenticationService,
   ClockInService,
+  NotificationsService,
   SiapkerjaService,
 } from '@repo/contracts';
 import type { AttendanceService } from '@/modules/attendances';
@@ -11,6 +12,7 @@ import type { AttendanceService } from '@/modules/attendances';
 const siapkerja = {} as SiapkerjaService;
 const attendance = {} as AttendanceService;
 const clockIn = {} as ClockInService;
+const notifications = {} as NotificationsService;
 
 describe('composition root global error handler', () => {
   it('passes through 404 for unknown routes (NOT_FOUND)', async () => {
@@ -20,6 +22,7 @@ describe('composition root global error handler', () => {
       siapkerja,
       attendance,
       clockIn,
+      notifications,
     });
 
     const response = await app.handle(
@@ -45,6 +48,7 @@ describe('composition root global error handler', () => {
       siapkerja,
       attendance,
       clockIn,
+      notifications,
     });
 
     const response = await app.handle(new Request('http://localhost/health'));

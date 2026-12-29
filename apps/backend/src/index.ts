@@ -9,6 +9,11 @@ import { createAttendanceService } from './modules/attendances';
 import { createClockInService } from './modules/clock-in';
 import { createAutoAbsenScheduler } from './modules/auto-absen-scheduler';
 import { createGuardService } from './modules/guard';
+import {
+  createNotificationsService,
+  createTelegramChannel,
+  createTelegramPoller,
+} from './modules/notifications';
 import { createSiapkerjaService } from './modules/siapkerja';
 import { registerShutdownSignals } from './lib/process-signals';
 
@@ -39,12 +44,28 @@ const guard = createGuardService(db);
 const attendance = createAttendanceService({ guard, magangHub, siapkerja });
 const clockIn = createClockInService(db, { guard, magangHub, siapkerja });
 const autoAbsenScheduler = createAutoAbsenScheduler({ db, runner: clockIn });
+const telegramChannel = createTelegramChannel({
+  botToken: process.env.TELEGRAM_BOT_TOKEN,
+  botUsername: process.env.TELEGRAM_BOT_USERNAME,
+});
+const notifications = createNotificationsService(db, {
+  channel: telegramChannel,
+});
+const telegramPoller = createTelegramPoller({
+  channel: telegramChannel,
+  service: notifications,
+});
 
 const port = Number(process.env.PORT ?? 3000);
 
-const app = createApp({ db, auth, siapkerja, attendance, clockIn }).listen(
-  port
-);
+const app = createApp({
+  db,
+  auth,
+  siapkerja,
+  attendance,
+  clockIn,
+  notifications,
+}).listen(port);
 
 console.log(
   `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`
@@ -59,6 +80,7 @@ function shutdown(signal: 'SIGINT' | 'SIGTERM'): Promise<void> {
     console.log(`Received ${signal}; shutting down`);
     const results = await Promise.allSettled([
       autoAbsenScheduler.stop(),
+      telegramPoller.stop(),
       app.stop(),
     ]);
     try {
@@ -81,5 +103,6 @@ function shutdown(signal: 'SIGINT' | 'SIGTERM'): Promise<void> {
 
 registerShutdownSignals(shutdown);
 autoAbsenScheduler.start();
+telegramPoller.start();
 
 export type { App } from './app';

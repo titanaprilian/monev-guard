@@ -3,6 +3,7 @@ import * as fc from 'fast-check';
 import type {
   AuthenticationService,
   ClockInService,
+  NotificationsService,
   SiapkerjaService,
 } from '@repo/contracts';
 import type { AttendanceService } from '@/modules/attendances';
@@ -28,6 +29,7 @@ function createTestApp() {
     siapkerja: {} as SiapkerjaService,
     attendance: {} as AttendanceService,
     clockIn: {} as ClockInService,
+    notifications: {} as NotificationsService,
   });
 }
 
