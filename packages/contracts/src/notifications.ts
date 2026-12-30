@@ -1,3 +1,5 @@
+import type { ClockInOutcome } from './clock-in';
+
 export const NOTIFICATION_LEAD_MINUTE_PRESETS = [60, 120, 180, 240] as const;
 
 export const NOTIFICATION_INTERVAL_MINUTE_PRESETS = [15, 30, 45, 60] as const;
@@ -74,6 +76,14 @@ export interface NotificationChannel {
 
 export type TelegramStartConsumeResult = 'linked' | 'invalid_or_expired';
 
+export type AutoAbsenOutcomeEvent = {
+  userId: string;
+  date: string;
+  outcome: ClockInOutcome;
+  reason: string | null;
+  monevAttendanceId: string | null;
+};
+
 export interface NotificationsService {
   getConfig(userId: string): Promise<NotificationConfig>;
   updateConfig(
@@ -87,6 +97,7 @@ export interface NotificationsService {
     token: string,
     chatId: string
   ): Promise<TelegramStartConsumeResult>;
+  notifyAutoAbsenOutcome(event: AutoAbsenOutcomeEvent): Promise<void>;
 }
 
 export class InvalidNotificationInputError extends Error {

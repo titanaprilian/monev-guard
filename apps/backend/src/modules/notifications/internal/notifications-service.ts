@@ -12,6 +12,7 @@ import {
   TelegramDeliveryFailedError,
   TelegramNotConfiguredError,
   TelegramNotConnectedError,
+  type AutoAbsenOutcomeEvent,
   type NotificationConfig,
   type NotificationsService,
   type SendTestNotificationResponse,
@@ -25,6 +26,7 @@ import {
   type NotificationConfigRow,
 } from '@repo/db';
 import type { TelegramChannel } from './telegram-channel';
+import { formatAutoAbsenOutcomeMessage } from './auto-absen-outcome';
 
 function hashLinkToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -295,6 +297,53 @@ export function createNotificationsServiceInternal<
 
         return 'linked';
       });
+    },
+
+    async notifyAutoAbsenOutcome(event: AutoAbsenOutcomeEvent): Promise<void> {
+      if (!channel.isConfigured()) {
+        return;
+      }
+
+      const message = formatAutoAbsenOutcomeMessage(event);
+      if (message === null) {
+        return;
+      }
+
+      try {
+        const [row] = await db
+          .select({
+            telegramChatId: notificationConfigs.telegramChatId,
+            notifyAutoAbsenOutcome: notificationConfigs.notifyAutoAbsenOutcome,
+          })
+          .from(notificationConfigs)
+          .where(eq(notificationConfigs.userId, event.userId));
+
+        if (!row?.telegramChatId || !row.notifyAutoAbsenOutcome) {
+          return;
+        }
+
+        const result = await channel.sendMessage(row.telegramChatId, message);
+
+        if (result.status === 'blocked') {
+          console.warn(
+            `[notifications] Telegram returned 403 for user ${event.userId}; unlinking chat`
+          );
+          await clearTelegramChatId(event.userId);
+          return;
+        }
+
+        if (result.status === 'failed') {
+          console.error(
+            `[notifications] Auto-absen outcome delivery failed for user ${event.userId}:`,
+            result.description
+          );
+        }
+      } catch (error) {
+        console.error(
+          `[notifications] Auto-absen outcome notification failed for user ${event.userId}:`,
+          error
+        );
+      }
     },
   };
 }
