@@ -11,6 +11,7 @@ import { createAutoAbsenScheduler } from './modules/auto-absen-scheduler';
 import { createGuardService } from './modules/guard';
 import {
   createNotificationsService,
+  createReminderScheduler,
   createTelegramChannel,
   createTelegramPoller,
 } from './modules/notifications';
@@ -55,6 +56,12 @@ const telegramPoller = createTelegramPoller({
   channel: telegramChannel,
   service: notifications,
 });
+const reminderScheduler = createReminderScheduler({
+  db,
+  channel: telegramChannel,
+  attendance,
+  monevWebUrl: process.env.MONEV_WEB_URL,
+});
 
 const port = Number(process.env.PORT ?? 3000);
 
@@ -80,6 +87,7 @@ function shutdown(signal: 'SIGINT' | 'SIGTERM'): Promise<void> {
     console.log(`Received ${signal}; shutting down`);
     const results = await Promise.allSettled([
       autoAbsenScheduler.stop(),
+      reminderScheduler.stop(),
       telegramPoller.stop(),
       app.stop(),
     ]);
@@ -103,6 +111,7 @@ function shutdown(signal: 'SIGINT' | 'SIGTERM'): Promise<void> {
 
 registerShutdownSignals(shutdown);
 autoAbsenScheduler.start();
+reminderScheduler.start();
 telegramPoller.start();
 
 export type { App } from './app';

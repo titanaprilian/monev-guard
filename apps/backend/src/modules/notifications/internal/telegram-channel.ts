@@ -1,6 +1,7 @@
 import type {
   NotificationChannel,
   NotificationDeliveryResult,
+  SendMessageOptions,
 } from '@repo/contracts';
 
 export type TelegramUpdateMessage = {
@@ -235,13 +236,19 @@ export function createTelegramChannelInternal(
 
     async sendMessage(
       target: string,
-      text: string
+      text: string,
+      sendOptions?: SendMessageOptions
     ): Promise<NotificationDeliveryResult> {
-      const response = await callApi<unknown>(
-        'sendMessage',
-        { chat_id: target, text },
-        timeoutMs
-      );
+      const body: Record<string, unknown> = { chat_id: target, text };
+      if (sendOptions?.buttons && sendOptions.buttons.length > 0) {
+        body.reply_markup = {
+          inline_keyboard: sendOptions.buttons.map((button) => [
+            { text: button.text, url: button.url },
+          ]),
+        };
+      }
+
+      const response = await callApi<unknown>('sendMessage', body, timeoutMs);
 
       if (response.ok) {
         return { status: 'sent' };
