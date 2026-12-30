@@ -10,12 +10,19 @@ import {
   type TelegramChannel,
 } from './internal/telegram-channel';
 import {
+  createReminderSchedulerInternal,
+  formatReminderMessage,
+  type CreateReminderSchedulerDeps,
+  type ReminderScheduler,
+} from './internal/reminder-scheduler';
+import {
   createTelegramPollerInternal,
   type CreateTelegramPollerDeps,
   type TelegramPoller,
 } from './internal/telegram-poller';
 
-export type { TelegramChannel, TelegramPoller };
+export type { ReminderScheduler, TelegramChannel, TelegramPoller };
+export { formatReminderMessage };
 
 export function createTelegramChannel(
   options?: CreateTelegramChannelOptions
@@ -37,4 +44,10 @@ export function createTelegramPoller(
   deps: CreateTelegramPollerDeps
 ): TelegramPoller {
   return createTelegramPollerInternal(deps);
+}
+
+export function createReminderScheduler(
+  deps: CreateReminderSchedulerDeps
+): ReminderScheduler {
+  return createReminderSchedulerInternal(deps);
 }

@@ -15,6 +15,17 @@ export const DEFAULT_NOTIFICATION_INTERVAL_MINUTES = 30;
 
 export const TELEGRAM_LINK_TOKEN_TTL_MS = 10 * 60 * 1000;
 
+export const DEFAULT_MONEV_WEB_URL = 'https://monev.maganghub.kemnaker.go.id';
+
+export type NotificationButton = {
+  text: string;
+  url: string;
+};
+
+export type SendMessageOptions = {
+  buttons?: readonly NotificationButton[];
+};
+
 export type NotificationConfig = {
   telegramConfigured: boolean;
   telegramConnected: boolean;
@@ -56,7 +67,8 @@ export interface NotificationChannel {
   isConfigured(): boolean;
   sendMessage(
     target: string,
-    text: string
+    text: string,
+    options?: SendMessageOptions
   ): Promise<NotificationDeliveryResult>;
 }
 

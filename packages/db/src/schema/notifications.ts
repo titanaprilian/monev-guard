@@ -2,9 +2,11 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
 } from 'drizzle-orm/pg-core';
@@ -59,7 +61,36 @@ export const telegramLinkTokens = pgTable(
   (table) => [index('telegram_link_tokens_user_id_idx').on(table.userId)]
 );
 
+export const clockInReminderStates = pgTable(
+  'clock_in_reminder_states',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, {
+        onDelete: 'cascade',
+        onUpdate: 'no action',
+      }),
+    localDate: date('local_date').notNull(),
+    lastNotifiedAt: timestamp('last_notified_at', { withTimezone: true }),
+    sentCount: integer('sent_count').notNull().default(0),
+    clockedInDetectedAt: timestamp('clocked_in_detected_at', {
+      withTimezone: true,
+    }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.localDate] }),
+    index('clock_in_reminder_states_local_date_idx').on(table.localDate),
+    check(
+      'clock_in_reminder_states_sent_count_non_negative',
+      sql`${table.sentCount} >= 0`
+    ),
+  ]
+);
+
 export type NotificationConfigRow = typeof notificationConfigs.$inferSelect;
 export type NewNotificationConfigRow = typeof notificationConfigs.$inferInsert;
 export type TelegramLinkTokenRow = typeof telegramLinkTokens.$inferSelect;
 export type NewTelegramLinkTokenRow = typeof telegramLinkTokens.$inferInsert;
+export type ClockInReminderStateRow = typeof clockInReminderStates.$inferSelect;
+export type NewClockInReminderStateRow =
+  typeof clockInReminderStates.$inferInsert;

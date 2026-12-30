@@ -127,4 +127,42 @@ describe('TelegramChannel', () => {
       allowed_updates: ['message'],
     });
   });
+
+  it('sends inline keyboard URL buttons when provided', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, result: { message_id: 2 } }), {
+        status: 200,
+      })
+    );
+    const channel = createTelegramChannel({
+      botToken: 'test-token',
+      fetchImpl: fetchMock,
+    });
+
+    const result = await channel.sendMessage('12345', 'reminder text', {
+      buttons: [
+        {
+          text: 'Open Monev Official',
+          url: 'https://monev.maganghub.kemnaker.go.id',
+        },
+      ],
+    });
+
+    expect(result).toEqual({ status: 'sent' });
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(String(init?.body))).toEqual({
+      chat_id: '12345',
+      text: 'reminder text',
+      reply_markup: {
+        inline_keyboard: [
+          [
+            {
+              text: 'Open Monev Official',
+              url: 'https://monev.maganghub.kemnaker.go.id',
+            },
+          ],
+        ],
+      },
+    });
+  });
 });

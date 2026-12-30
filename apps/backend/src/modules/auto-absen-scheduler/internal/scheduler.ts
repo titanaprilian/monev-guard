@@ -7,6 +7,7 @@ import {
   guardConfigs,
   type DbClient,
 } from '@repo/db';
+import { withAdvisoryLock } from '../../../lib/advisory-lock';
 
 const JAKARTA_TIME_ZONE = 'Asia/Jakarta';
 const JAKARTA_OFFSET_HOURS = 7;
@@ -195,120 +196,108 @@ export function createAutoAbsenScheduler(input: {
             eq(clockInLogs.mode, 'auto')
           )
         );
-    const session = await input.db.$client.reserve();
-    let lockAcquired = false;
+    await withAdvisoryLock(
+      input.db,
+      ADVISORY_LOCK_NAMESPACE,
+      ADVISORY_LOCK_ID,
+      async () => {
+        await input.db
+          .delete(autoAbsenRetryStates)
+          .where(lt(autoAbsenRetryStates.date, localTime.date));
 
-    try {
-      const lockRows = await session`
-        SELECT pg_try_advisory_lock(${ADVISORY_LOCK_NAMESPACE}, ${ADVISORY_LOCK_ID}) AS acquired
-      `;
-      lockAcquired = lockRows[0]?.acquired === true;
-      if (!lockAcquired) return;
-
-      await input.db
-        .delete(autoAbsenRetryStates)
-        .where(lt(autoAbsenRetryStates.date, localTime.date));
-
-      await input.db
-        .delete(autoAbsenRetryStates)
-        .where(
-          and(
-            eq(autoAbsenRetryStates.date, localTime.date),
-            exists(autoLogQuery(autoAbsenRetryStates.userId))
-          )
-        );
-
-      const retryCandidates = await input.db
-        .select({
-          userId: autoAbsenRetryStates.userId,
-          date: autoAbsenRetryStates.date,
-          attemptsCompleted: autoAbsenRetryStates.attemptsCompleted,
-          scheduledAt: autoAbsenRetryStates.scheduledAt,
-        })
-        .from(autoAbsenRetryStates)
-        .innerJoin(
-          guardConfigs,
-          eq(guardConfigs.userId, autoAbsenRetryStates.userId)
-        )
-        .where(
-          and(
-            eq(autoAbsenRetryStates.date, localTime.date),
-            lte(autoAbsenRetryStates.nextAttemptAt, now),
-            eq(guardConfigs.autoAbsen, true),
-            notExists(autoLogQuery(autoAbsenRetryStates.userId))
-          )
-        )
-        .orderBy(asc(autoAbsenRetryStates.userId));
-
-      const retryUserIds = new Set(retryCandidates.map(({ userId }) => userId));
-      for (const retry of retryCandidates) {
-        try {
-          await attemptUser(
-            retry.userId,
-            retry.date,
-            retry.scheduledAt,
-            retry.attemptsCompleted,
-            now
+        await input.db
+          .delete(autoAbsenRetryStates)
+          .where(
+            and(
+              eq(autoAbsenRetryStates.date, localTime.date),
+              exists(autoLogQuery(autoAbsenRetryStates.userId))
+            )
           );
-        } catch (error) {
-          console.error('Auto-absen run failed for user', {
-            userId: retry.userId,
-            error,
-          });
-        }
-      }
 
-      const candidates = await input.db
-        .select({
-          userId: guardConfigs.userId,
-          clockInTime: guardConfigs.clockInTime,
-        })
-        .from(guardConfigs)
-        .where(
-          and(
-            eq(guardConfigs.autoAbsen, true),
-            lte(guardConfigs.clockInTime, localTime.time),
-            notExists(autoLogQuery(guardConfigs.userId)),
-            notExists(
-              input.db
-                .select({ userId: autoAbsenRetryStates.userId })
-                .from(autoAbsenRetryStates)
-                .where(
-                  and(
-                    eq(autoAbsenRetryStates.userId, guardConfigs.userId),
-                    eq(autoAbsenRetryStates.date, localTime.date)
-                  )
-                )
+        const retryCandidates = await input.db
+          .select({
+            userId: autoAbsenRetryStates.userId,
+            date: autoAbsenRetryStates.date,
+            attemptsCompleted: autoAbsenRetryStates.attemptsCompleted,
+            scheduledAt: autoAbsenRetryStates.scheduledAt,
+          })
+          .from(autoAbsenRetryStates)
+          .innerJoin(
+            guardConfigs,
+            eq(guardConfigs.userId, autoAbsenRetryStates.userId)
+          )
+          .where(
+            and(
+              eq(autoAbsenRetryStates.date, localTime.date),
+              lte(autoAbsenRetryStates.nextAttemptAt, now),
+              eq(guardConfigs.autoAbsen, true),
+              notExists(autoLogQuery(autoAbsenRetryStates.userId))
             )
           )
-        )
-        .orderBy(asc(guardConfigs.userId));
+          .orderBy(asc(autoAbsenRetryStates.userId));
 
-      for (const { userId, clockInTime } of candidates) {
-        if (retryUserIds.has(userId)) continue;
-        try {
-          await attemptUser(
-            userId,
-            localTime.date,
-            jakartaDateTimeToInstant(localTime.date, clockInTime),
-            0,
-            now
-          );
-        } catch (error) {
-          console.error('Auto-absen run failed for user', { userId, error });
+        const retryUserIds = new Set(
+          retryCandidates.map(({ userId }) => userId)
+        );
+        for (const retry of retryCandidates) {
+          try {
+            await attemptUser(
+              retry.userId,
+              retry.date,
+              retry.scheduledAt,
+              retry.attemptsCompleted,
+              now
+            );
+          } catch (error) {
+            console.error('Auto-absen run failed for user', {
+              userId: retry.userId,
+              error,
+            });
+          }
+        }
+
+        const candidates = await input.db
+          .select({
+            userId: guardConfigs.userId,
+            clockInTime: guardConfigs.clockInTime,
+          })
+          .from(guardConfigs)
+          .where(
+            and(
+              eq(guardConfigs.autoAbsen, true),
+              lte(guardConfigs.clockInTime, localTime.time),
+              notExists(autoLogQuery(guardConfigs.userId)),
+              notExists(
+                input.db
+                  .select({ userId: autoAbsenRetryStates.userId })
+                  .from(autoAbsenRetryStates)
+                  .where(
+                    and(
+                      eq(autoAbsenRetryStates.userId, guardConfigs.userId),
+                      eq(autoAbsenRetryStates.date, localTime.date)
+                    )
+                  )
+              )
+            )
+          )
+          .orderBy(asc(guardConfigs.userId));
+
+        for (const { userId, clockInTime } of candidates) {
+          if (retryUserIds.has(userId)) continue;
+          try {
+            await attemptUser(
+              userId,
+              localTime.date,
+              jakartaDateTimeToInstant(localTime.date, clockInTime),
+              0,
+              now
+            );
+          } catch (error) {
+            console.error('Auto-absen run failed for user', { userId, error });
+          }
         }
       }
-    } finally {
-      try {
-        if (lockAcquired) {
-          await session`
-            SELECT pg_advisory_unlock(${ADVISORY_LOCK_NAMESPACE}, ${ADVISORY_LOCK_ID})
-          `;
-        }
-      } finally {
-        await session.release();
-      }
-    }
+    );
   }
 
   async function tick(now = new Date()): Promise<void> {
