@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, exists, lt, lte, notExists } from 'drizzle-orm';
-import type { AutoClockInResult, AutoClockInRunner } from '@repo/contracts';
+import type {
+  AutoAbsenOutcomeEvent,
+  AutoClockInResult,
+  AutoClockInRunner,
+} from '@repo/contracts';
 import {
   autoAbsenRetryStates,
   clockInLogs,
@@ -95,9 +99,39 @@ function nextRetryAt(
 export function createAutoAbsenScheduler(input: {
   db: DbClient;
   runner: Pick<AutoClockInRunner, 'run'>;
+  onOutcome?: (event: AutoAbsenOutcomeEvent) => Promise<void>;
 }): AutoAbsenScheduler {
   let interval: ReturnType<typeof setInterval> | undefined;
   let activeTick: Promise<void> | undefined;
+  const pendingOutcomes = new Set<Promise<void>>();
+
+  function emitOutcome(event: AutoAbsenOutcomeEvent): void {
+    if (!input.onOutcome) return;
+
+    let delivery: Promise<void>;
+    try {
+      delivery = Promise.resolve(input.onOutcome(event));
+    } catch (error) {
+      console.error('Auto-absen outcome notification failed', {
+        userId: event.userId,
+        error,
+      });
+      return;
+    }
+
+    const tracked = delivery
+      .catch((error: unknown) => {
+        console.error('Auto-absen outcome notification failed', {
+          userId: event.userId,
+          error,
+        });
+      })
+      .finally(() => {
+        pendingOutcomes.delete(tracked);
+      });
+
+    pendingOutcomes.add(tracked);
+  }
 
   async function finishWithFailure(
     userId: string,
@@ -152,6 +186,13 @@ export function createAutoAbsenScheduler(input: {
             eq(autoAbsenRetryStates.date, date)
           )
         );
+      emitOutcome({
+        userId,
+        date: result.log.date,
+        outcome: result.outcome,
+        reason: result.log.reason,
+        monevAttendanceId: result.log.monevAttendanceId,
+      });
       return;
     }
 
@@ -159,6 +200,13 @@ export function createAutoAbsenScheduler(input: {
     const nextAttemptAt = nextRetryAt(scheduledAt, date, completed, now);
     if (completed >= MAX_ATTEMPTS || nextAttemptAt === null) {
       await finishWithFailure(userId, date, result.reason, now);
+      emitOutcome({
+        userId,
+        date,
+        outcome: 'failed',
+        reason: result.reason,
+        monevAttendanceId: null,
+      });
       return;
     }
 
@@ -331,6 +379,9 @@ export function createAutoAbsenScheduler(input: {
       interval = undefined;
     }
     await activeTick;
+    if (pendingOutcomes.size > 0) {
+      await Promise.allSettled([...pendingOutcomes]);
+    }
   }
 
   return { start, stop, tick };

@@ -9,6 +9,7 @@ import {
   type CreateTelegramChannelOptions,
   type TelegramChannel,
 } from './internal/telegram-channel';
+import { formatAutoAbsenOutcomeMessage } from './internal/auto-absen-outcome';
 import {
   createReminderSchedulerInternal,
   formatReminderMessage,
@@ -22,7 +23,7 @@ import {
 } from './internal/telegram-poller';
 
 export type { ReminderScheduler, TelegramChannel, TelegramPoller };
-export { formatReminderMessage };
+export { formatAutoAbsenOutcomeMessage, formatReminderMessage };
 
 export function createTelegramChannel(
   options?: CreateTelegramChannelOptions

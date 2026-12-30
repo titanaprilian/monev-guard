@@ -44,13 +44,17 @@ const siapkerja = createSiapkerjaService(db, {
 const guard = createGuardService(db);
 const attendance = createAttendanceService({ guard, magangHub, siapkerja });
 const clockIn = createClockInService(db, { guard, magangHub, siapkerja });
-const autoAbsenScheduler = createAutoAbsenScheduler({ db, runner: clockIn });
 const telegramChannel = createTelegramChannel({
   botToken: process.env.TELEGRAM_BOT_TOKEN,
   botUsername: process.env.TELEGRAM_BOT_USERNAME,
 });
 const notifications = createNotificationsService(db, {
   channel: telegramChannel,
+});
+const autoAbsenScheduler = createAutoAbsenScheduler({
+  db,
+  runner: clockIn,
+  onOutcome: (event) => notifications.notifyAutoAbsenOutcome(event),
 });
 const telegramPoller = createTelegramPoller({
   channel: telegramChannel,
